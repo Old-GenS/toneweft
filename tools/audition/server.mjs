@@ -53,9 +53,10 @@ function readSongs(dir) {
 /**
  * Starts the audition page on `dir` and returns its URL and a close function.
  * @param {string} dir folder holding the `.song` files
- * @param {{ port?: number }} [options]
+ * @param {{ port?: number, host?: boolean | string }} [options] `host: true` listens on every
+ *   network interface so other devices on the LAN can open the page.
  */
-export async function startAudition(dir, { port = 0 } = {}) {
+export async function startAudition(dir, { port = 0, host } = {}) {
   const folder = resolve(dir);
   if (!existsSync(folder)) throw new Error(`no song folder at ${folder}`);
   let balanceRunning = false;
@@ -63,7 +64,7 @@ export async function startAudition(dir, { port = 0 } = {}) {
   const server = await createServer({
     root: REPO,
     logLevel: 'error',
-    server: { port, strictPort: port !== 0 },
+    server: { port, strictPort: port !== 0, host },
     plugins: [
       {
         name: 'toneweft-audition',
@@ -158,22 +159,27 @@ export async function startAudition(dir, { port = 0 } = {}) {
   const url = `http://localhost:${actualPort}/`;
   return {
     url,
+    networkUrls: server.resolvedUrls?.network ?? [],
     close: () => server.close(),
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const dir = resolve(process.argv[2] ?? 'examples');
+  // `--host` exposes the page on the LAN, like `vite --host`.
+  const args = process.argv.slice(2);
+  const host = args.includes('--host') ? true : undefined;
+  const dir = resolve(args.find((arg) => !arg.startsWith('--')) ?? 'examples');
   const start = async () => {
     try {
-      return await startAudition(dir, { port: 5180 });
+      return await startAudition(dir, { port: 5180, host });
     } catch (error) {
       if (error?.code !== 'EADDRINUSE') throw error;
-      return startAudition(dir, { port: 0 });
+      return startAudition(dir, { port: 0, host });
     }
   };
   const running = await start();
   console.log(`Audition: ${running.url}`);
+  for (const url of running.networkUrls) console.log(`Network: ${url}`);
   console.log(`Folder: ${dir}`);
   const stop = async () => {
     await running.close();

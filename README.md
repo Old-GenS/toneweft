@@ -30,7 +30,8 @@ npm run audition -- examples
 ```
 
 Open the printed `Audition:` URL. It reads `.song` files and `notes.md` from that folder on every
-request. The page is for review only: it is not an editor and never ships in the package.
+request. Add `--host` to open it from another device on the same network. The page is for review
+only: it is not an editor and never ships in the package.
 
 ## Library API
 

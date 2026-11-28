@@ -62,7 +62,8 @@ npm run audition -- examples
 ```
 
 It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
-`Audition: <url>` and the folder, and runs until Ctrl+C. The page reads the `.song` files and
+`Audition: <url>` and the folder, and runs until Ctrl+C. Add `--host`
+(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
