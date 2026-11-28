@@ -26,3 +26,7 @@ track drums role=drums
 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 |
 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 |
 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 | [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 |
+
+track boss role=lead2 layer=boss
+| A4/1 | E5/2 C5/2 | C5/1 | A4/1 |
+| E5/1 | D5/1 | E5/2 C5/2 | A4/1 |

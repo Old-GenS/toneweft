@@ -1,0 +1,202 @@
+// Game API check: routes music through an injected node, plays a bar loop, fades a boss layer off
+// and on, and disposes the engine. Each sub-check gets a fresh AudioContext and Engine; the result
+// is one JSON line per check and a final {"ok":true|false}.
+// It starts its own Vite server on a free port, uses headless Chromium, and stops both when done.
+//   npm run check:game-api
+import { openEdge, sleep } from './cdp.mjs';
+import { startServer } from './server.mjs';
+
+const server = await startServer();
+let b;
+try {
+  b = await openEdge();
+  await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    window.__late = { n: 0, late: 0, min: 1 };
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (when = 0, ...rest) {
+      const lead = when - this.context.currentTime;
+      const s = window.__late; s.n++; if (lead < 0) s.late++; if (lead < s.min) s.min = lead;
+      return start.call(this, when, ...rest);
+    };
+  })()` });
+  await b.goto(server.url, 2500);
+  const base = new URL(server.url).pathname;
+  const setup = await b.ev(`(async () => {
+    try {
+      const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
+      const { Engine } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      function songText(options) {
+        const restBase = options && options.baseRest;
+        const bars = [];
+        for (let i = 0; i < 4; i += 1) bars.push(restBase ? '| r/1 |' : '| [C4 E4 G4]/1 |');
+        const bossBars = [];
+        for (let i = 0; i < 4; i += 1) bossBars.push('| C5/4 E5/4 G5/4 E5/4 |');
+        return [
+          'title: Game API check',
+          'composer: original',
+          'year: 2026',
+          'source: original',
+          'category: originals',
+          'style: synthwave',
+          'key: C major',
+          'tempo: 240',
+          'time: 4/4',
+          '',
+          'track base role=pad',
+          ...bars,
+          '',
+          'track boss role=lead layer=boss',
+          ...bossBars,
+        ].join('\\n');
+      }
+
+      async function fresh(text, options) {
+        const ctx = new AudioContext();
+        if (ctx.state === 'suspended') await ctx.resume();
+        const destination = ctx.createGain();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        destination.connect(analyser);
+        analyser.connect(ctx.destination);
+        const parsed = parseSong(text);
+        if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+        const engine = new Engine(ctx, Object.assign({ destination: destination }, options || {}));
+        engine.load(parsed.song);
+        return { ctx, engine, analyser };
+      }
+
+      async function rmsWindow(analyser, ms) {
+        const data = new Float32Array(analyser.fftSize);
+        const end = performance.now() + ms;
+        let max = 0;
+        do {
+          analyser.getFloatTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 1) sum += data[i] * data[i];
+          max = Math.max(max, Math.sqrt(sum / data.length));
+          await sleep(50);
+        } while (performance.now() < end);
+        return max;
+      }
+
+      async function routing() {
+        const results = {};
+        for (const masterChain of [true, false]) {
+          const f = await fresh(songText(), { masterChain });
+          window.__late = { n: 0, late: 0, min: 1 };
+          f.engine.play();
+          await sleep(1000);
+          results[masterChain ? 'masterRms' : 'directRms'] = await rmsWindow(f.analyser, 500);
+          f.engine.dispose();
+          await f.ctx.close();
+        }
+        const pass = results.masterRms > 0.001 && results.directRms > 0.001;
+        return { check: 'routing', pass, masterRms: results.masterRms, directRms: results.directRms };
+      }
+
+      async function loop() {
+        const f = await fresh(songText());
+        window.__late = { n: 0, late: 0, min: 1 };
+        let ended = false;
+        f.engine.onEnded = () => { ended = true; };
+        f.engine.setLoop({ fromBar: 2, toBar: 3 });
+        f.engine.play();
+        await sleep(5500);
+        const result = {
+          check: 'loop',
+          playing: f.engine.playing,
+          ended,
+          position: f.engine.position,
+          late: window.__late.late,
+        };
+        result.pass = result.playing && !result.ended && result.position >= 1 && result.position < 3 && result.late === 0;
+        f.engine.dispose();
+        await f.ctx.close();
+        return result;
+      }
+
+      async function layers() {
+        const f = await fresh(songText({ baseRest: true }));
+        f.engine.setLayerVolume('boss', 0);
+        f.engine.play();
+        await sleep(1000);
+        const quietRms = await rmsWindow(f.analyser, 500);
+        f.engine.setLayerVolume('boss', 1, 0.3);
+        await sleep(600);
+        const loudRms = await rmsWindow(f.analyser, 500);
+        const pass = quietRms < 0.0005 && loudRms > 0.001;
+        f.engine.dispose();
+        await f.ctx.close();
+        return { check: 'layers', pass, quietRms, loudRms };
+      }
+
+      async function dispose() {
+        const f = await fresh(songText());
+        window.__late = { n: 0, late: 0, min: 1 };
+        f.engine.play();
+        await sleep(1000);
+        f.engine.dispose();
+        await sleep(300);
+        const nBefore = window.__late.n;
+        const quietRms = await rmsWindow(f.analyser, 500);
+        const nAfter = window.__late.n;
+        let replayThrew = false;
+        try {
+          f.engine.play();
+        } catch {
+          replayThrew = true;
+        }
+        const nBeforeReplay = window.__late.n;
+        await sleep(300);
+        const nAfterReplay = window.__late.n;
+        const pass =
+          quietRms < 0.0005 &&
+          nAfter === nBefore &&
+          !replayThrew &&
+          f.engine.disposed === true &&
+          nAfterReplay === nBeforeReplay;
+        const result = {
+          check: 'dispose',
+          pass,
+          quietRms,
+          nBefore,
+          nAfter,
+          replayThrew,
+          disposed: f.engine.disposed,
+          replayStart: nAfterReplay - nBeforeReplay,
+        };
+        await f.ctx.close();
+        return result;
+      }
+
+      window.__checks = { routing, loop, layers, dispose };
+      return { ok: true };
+    } catch (e) {
+      return { error: String(e && e.stack || e) };
+    }
+  })()`);
+  if (setup?.error) throw new Error(setup.error);
+
+  let ok = true;
+  for (const name of ['routing', 'loop', 'layers', 'dispose']) {
+    const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
+    let result;
+    try {
+      result = await b.ev(expression);
+    } catch (error) {
+      result = { check: name, pass: false, error: String(error) };
+    }
+    if (!result || result.pass !== true) ok = false;
+    console.log(JSON.stringify(result ?? { check: name, pass: false, error: 'no result' }));
+  }
+  console.log(JSON.stringify({ ok }));
+  process.exitCode = ok ? 0 : 1;
+} catch (error) {
+  console.error('game-api failed:', error);
+  process.exitCode = 1;
+} finally {
+  await b?.close().catch(() => {});
+  await server.close();
+}

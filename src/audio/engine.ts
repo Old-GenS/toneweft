@@ -2,8 +2,17 @@ import { airSamples, crackleSamples, crushCurve, noteGain, softClipCurve } from 
 import type { StyleId } from '../music/roles';
 import type { Song, Track } from '../music/song';
 import { resolvePatch, STYLE_DEFS, trackVolume, withBankInstruments } from './styles';
-import { buildTimeline, notesBetween, VOLUME_GLIDE, volumeAt, volumeCurve } from '../music/timing';
-import type { ScheduledNote, Timeline, VolumePoint } from '../music/timing';
+import {
+  buildTimeline,
+  loopedPosition,
+  loopRegion,
+  notesBetween,
+  playSegments,
+  VOLUME_GLIDE,
+  volumeAt,
+  volumeCurve,
+} from '../music/timing';
+import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
 import { createVoiceKit, playDrum, playSynth } from './voices';
 import type { Voice, VoiceKit } from './voices';
 
@@ -12,6 +21,7 @@ interface TrackChannel {
   /** The track's `vol@` automation in song seconds; the fader is its style volume times this. */
   curve: VolumePoint[];
   gain: GainNode;
+  layerGain: GainNode;
   pan: StereoPannerNode;
   reverbSend: GainNode;
   delaySend: GainNode;
@@ -37,6 +47,13 @@ const RENDER_RATE = 44100;
 /** How much of an offline render is booked at once, in seconds. */
 const RENDER_CHUNK = 2;
 
+export interface EngineOptions {
+  /** The node the music is routed to; defaults to the context destination. */
+  destination?: AudioNode;
+  /** Include Toneweft's compressor, limiter and soft clip; defaults to true. */
+  masterChain?: boolean;
+}
+
 export class Engine {
   private readonly ctx: BaseAudioContext;
   private readonly voiceKit: VoiceKit;
@@ -61,6 +78,14 @@ export class Engine {
   private readonly crackleBuffer: AudioBuffer;
   private readonly crackleGain: GainNode;
   private readonly reverbImpulses = new Map<number, AudioBuffer>();
+  /** Every fixed node this engine created, disconnected on `dispose()`. */
+  private readonly ownedNodes = new Set<AudioNode>();
+  /** Every live track-channel node, including channels in their post-load grace period. */
+  private readonly channelNodes = new Set<AudioNode>();
+  private readonly channelTimers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly layerVolumes = new Map<string, number>();
+  private loopValue: LoopRegion | null = null;
+  private disposedValue = false;
 
   private songValue: Song | null = null;
   private timelineValue: Timeline | null = null;
@@ -82,9 +107,15 @@ export class Engine {
 
   onEnded: (() => void) | null = null;
 
-  constructor(ctx: BaseAudioContext) {
+  constructor(ctx: BaseAudioContext, options: EngineOptions = {}) {
     this.ctx = ctx;
     this.voiceKit = createVoiceKit(ctx);
+    const destination = options.destination ?? ctx.destination;
+    const masterChain = options.masterChain ?? true;
+    const own = <T extends AudioNode>(node: T): T => {
+      this.ownedNodes.add(node);
+      return node;
+    };
 
     const crackleLength = Math.round(4 * ctx.sampleRate);
     this.crackleBuffer = ctx.createBuffer(2, crackleLength, ctx.sampleRate);
@@ -99,24 +130,24 @@ export class Engine {
       this.airBuffer.getChannelData(channel).set(airSamples(airLength, ctx.sampleRate, Math.random));
     }
 
-    this.mix = ctx.createGain();
+    this.mix = own(ctx.createGain());
     this.mix.gain.value = 1;
 
-    this.dryGain = ctx.createGain();
+    this.dryGain = own(ctx.createGain());
     this.dryGain.gain.value = 1;
-    this.wetGain = ctx.createGain();
+    this.wetGain = own(ctx.createGain());
     this.wetGain.gain.value = 0;
     // The wet level is applied after the crusher. Turning the signal down before it would leave
     // quiet music on only a few of its fixed steps, which buzzes.
-    this.crush = ctx.createWaveShaper();
+    this.crush = own(ctx.createWaveShaper());
     this.crush.curve = crushCurve();
 
-    this.lowpass = ctx.createBiquadFilter();
+    this.lowpass = own(ctx.createBiquadFilter());
     this.lowpass.type = 'lowpass';
     this.lowpass.frequency.value = 18000;
     this.lowpass.Q.value = 0.7;
 
-    this.compressor = ctx.createDynamicsCompressor();
+    this.compressor = own(ctx.createDynamicsCompressor());
     this.compressor.threshold.value = -20;
     this.compressor.knee.value = 6;
     this.compressor.ratio.value = 3;
@@ -124,35 +155,37 @@ export class Engine {
     this.compressor.release.value = 0.25;
 
     // Makeup gain after the compressor brings songs up to normal music loudness.
-    this.makeup = ctx.createGain();
+    this.makeup = own(ctx.createGain());
     this.makeup.gain.value = MAKEUP_GAIN;
 
-    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter = own(ctx.createDynamicsCompressor());
     this.limiter.threshold.value = -3;
     this.limiter.knee.value = 0;
     this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0.003;
     this.limiter.release.value = 0.15;
 
-    this.clip = ctx.createWaveShaper();
+    this.clip = own(ctx.createWaveShaper());
     this.clip.curve = softClipCurve();
     this.clip.oversample = '4x';
 
-    this.crackleGain = ctx.createGain();
-    this.crackleGain.gain.value = 0;
-    this.crackleGain.connect(this.clip);
-
-    this.airGain = ctx.createGain();
-    this.airGain.gain.value = 0;
-    this.airGain.connect(this.clip);
-
-    this.volume = ctx.createGain();
+    this.volume = own(ctx.createGain());
     this.volume.gain.value = this.volumeValue;
 
-    this.splitter = ctx.createChannelSplitter(2);
-    this.leftAnalyser = ctx.createAnalyser();
+    // With no master chain the meter taps the lowpass and the beds bypass it into the volume.
+    const masterOut: AudioNode = masterChain ? this.clip : this.lowpass;
+    this.crackleGain = own(ctx.createGain());
+    this.crackleGain.gain.value = 0;
+    this.crackleGain.connect(masterChain ? this.clip : this.volume);
+
+    this.airGain = own(ctx.createGain());
+    this.airGain.gain.value = 0;
+    this.airGain.connect(masterChain ? this.clip : this.volume);
+
+    this.splitter = own(ctx.createChannelSplitter(2));
+    this.leftAnalyser = own(ctx.createAnalyser());
     this.leftAnalyser.fftSize = 1024;
-    this.rightAnalyser = ctx.createAnalyser();
+    this.rightAnalyser = own(ctx.createAnalyser());
     this.rightAnalyser.fftSize = 1024;
     this.leftData = new Float32Array(this.leftAnalyser.fftSize);
     this.rightData = new Float32Array(this.rightAnalyser.fftSize);
@@ -162,20 +195,24 @@ export class Engine {
     this.mix.connect(this.crush);
     this.crush.connect(this.wetGain);
     this.wetGain.connect(this.lowpass);
-    this.lowpass.connect(this.compressor);
-    this.compressor.connect(this.makeup);
-    this.makeup.connect(this.limiter);
-    this.limiter.connect(this.clip);
-    this.clip.connect(this.volume);
-    this.volume.connect(ctx.destination);
-    this.clip.connect(this.splitter);
+    if (masterChain) {
+      this.lowpass.connect(this.compressor);
+      this.compressor.connect(this.makeup);
+      this.makeup.connect(this.limiter);
+      this.limiter.connect(this.clip);
+      this.clip.connect(this.volume);
+    } else {
+      this.lowpass.connect(this.volume);
+    }
+    this.volume.connect(destination);
+    masterOut.connect(this.splitter);
     this.splitter.connect(this.leftAnalyser, 0);
     this.splitter.connect(this.rightAnalyser, 1);
 
-    this.reverb = ctx.createConvolver();
+    this.reverb = own(ctx.createConvolver());
     this.reverb.connect(this.mix);
-    this.delay = ctx.createDelay(2);
-    this.delayFeedback = ctx.createGain();
+    this.delay = own(ctx.createDelay(2));
+    this.delayFeedback = own(ctx.createGain());
     this.delayFeedback.gain.value = 0.35;
     this.delay.connect(this.delayFeedback);
     this.delayFeedback.connect(this.delay);
@@ -202,15 +239,32 @@ export class Engine {
 
   get position(): number {
     if (!this.playingValue) return this.positionValue;
-    const elapsed = Math.max(0, this.ctx.currentTime - this.startCtx);
-    return this.startPos + elapsed;
+    return loopedPosition(this.virtualTime(), this.startPos, this.loopValue);
   }
 
   get duration(): number {
     return this.timelineValue?.duration ?? 0;
   }
 
+  get disposed(): boolean {
+    return this.disposedValue;
+  }
+
+  get loop(): LoopRegion | null {
+    return this.loopValue;
+  }
+
+  get layers(): string[] {
+    if (!this.songValue) return [];
+    return Array.from(new Set(this.songValue.tracks.map((track) => track.layer)));
+  }
+
+  getLayerVolume(layer: string): number {
+    return this.layerVolumes.get(layer) ?? 1;
+  }
+
   load(loaded: Song): void {
+    if (this.disposedValue) return;
     const song = withBankInstruments(loaded);
     this.stopAll();
     this.playingValue = false;
@@ -218,6 +272,7 @@ export class Engine {
     this.startPos = 0;
     this.startCtx = this.ctx.currentTime;
     this.scheduledUntil = 0;
+    this.loopValue = null;
 
     this.songValue = song;
     this.timelineValue = buildTimeline(song);
@@ -228,15 +283,42 @@ export class Engine {
   }
 
   setStyle(id: StyleId): void {
+    if (this.disposedValue) return;
     this.styleValue = id;
     this.applyStyleFx();
-    this.scheduleTrackVolumes(this.ctx.currentTime, this.position, this.playingValue);
     this.rebook();
   }
 
-  /** Cancels the notes booked but not yet started and books them again, in the current style. */
+  setLoop(loop: { fromBar: number; toBar: number } | null): void {
+    if (this.disposedValue) return;
+    if (!this.songValue) throw new Error('no song loaded');
+    this.loopValue = loop === null ? null : loopRegion(this.songValue, loop.fromBar, loop.toBar);
+    this.rebook();
+  }
+
+  setLayerVolume(layer: string, value: number, fadeSeconds = 0): void {
+    if (this.disposedValue) return;
+    const level = Math.min(Math.max(value, 0), 1);
+    this.layerVolumes.set(layer, level);
+    const now = this.ctx.currentTime;
+    for (const channel of this.channels) {
+      if (channel.track.layer !== layer) continue;
+      const gain = channel.layerGain.gain;
+      if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(now);
+      else {
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(gain.value, now);
+      }
+      gain.linearRampToValueAtTime(level, now + Math.max(fadeSeconds, VOLUME_GLIDE));
+    }
+  }
+
+  /**
+   * Restarts booking at the current song position without stopping sounding voices. Used when a
+   * style or loop changes, so already-booked notes after now can be replaced.
+   */
   private rebook(): void {
-    if (!this.playingValue || !this.timelineValue || this.timer === null) return;
+    if (!this.timelineValue) return;
     const now = this.ctx.currentTime;
     const from = this.position;
     for (const [voice, start] of this.voices) {
@@ -245,9 +327,17 @@ export class Engine {
         this.voices.delete(voice);
       }
     }
-    for (const note of notesBetween(this.timelineValue, from, this.scheduledUntil)) {
-      if (this.startCtx + (note.start - this.startPos) > now) this.scheduleNote(note);
-    }
+    this.startPos = from;
+    this.startCtx = now;
+    this.scheduledUntil = from;
+    this.scheduleTrackVolumes(now, from, this.playingValue);
+    if (!this.playingValue || this.timer === null) return;
+    this.tick();
+  }
+
+  /** The virtual playback clock: song seconds since playback began, plus the start position. */
+  private virtualTime(): number {
+    return this.startPos + Math.max(0, this.ctx.currentTime - this.startCtx);
   }
 
   /** @internal Books the loaded song for an offline render; used by `renderSong`. */
@@ -297,7 +387,7 @@ export class Engine {
   }
 
   play(): void {
-    if (!this.songValue || this.playingValue) return;
+    if (this.disposedValue || !this.songValue || this.playingValue) return;
     if (this.positionValue >= this.duration) this.positionValue = 0;
     this.playingValue = true;
     this.startPos = this.positionValue;
@@ -322,7 +412,12 @@ export class Engine {
         fade.gain.linearRampToValueAtTime(1, now + STOP_FADE);
         source.connect(fade);
         fade.connect(gain);
-        source.onended = () => fade.disconnect();
+        this.ownedNodes.add(fade);
+        source.onended = () => {
+          fade.disconnect();
+          source.disconnect();
+          this.ownedNodes.delete(fade);
+        };
         source.start();
         this.beds.push({ source, fade });
       }
@@ -335,7 +430,7 @@ export class Engine {
   }
 
   pause(): void {
-    if (!this.playingValue) return;
+    if (this.disposedValue || !this.playingValue) return;
     this.positionValue = Math.min(this.position, this.duration);
     this.playingValue = false;
     this.scheduledUntil = this.positionValue;
@@ -344,6 +439,7 @@ export class Engine {
   }
 
   seek(seconds: number): void {
+    if (this.disposedValue) return;
     const wasPlaying = this.playingValue;
     const clamped = Math.min(Math.max(seconds, 0), this.duration);
     this.positionValue = clamped;
@@ -355,8 +451,24 @@ export class Engine {
   }
 
   setVolume(value: number): void {
+    if (this.disposedValue) return;
     this.volumeValue = Math.min(Math.max(value, 0), 1);
     this.volume.gain.setTargetAtTime(this.volumeValue, this.ctx.currentTime, 0.05);
+  }
+
+  /** Stops timers, voices and beds and disconnects every node this engine created. Idempotent. */
+  dispose(): void {
+    if (this.disposedValue) return;
+    this.disposedValue = true;
+    this.stopAll();
+    for (const timer of this.channelTimers) clearTimeout(timer);
+    this.channelTimers.clear();
+    for (const node of this.channelNodes) node.disconnect();
+    this.channelNodes.clear();
+    this.channels = [];
+    for (const node of this.ownedNodes) node.disconnect();
+    this.ownedNodes.clear();
+    this.onEnded = null;
   }
 
   levels(): [number, number] {
@@ -374,36 +486,44 @@ export class Engine {
     // The old channels stay connected a moment, so voices still fading out of them finish their fade
     // instead of being cut off.
     const old = this.channels;
-    setTimeout(() => {
-      for (const channel of old) {
-        channel.gain.disconnect();
-        channel.pan.disconnect();
-        channel.reverbSend.disconnect();
-        channel.delaySend.disconnect();
-      }
-    }, CHANNEL_GRACE_MS);
+    if (old.length > 0) {
+      const timer = setTimeout(() => {
+        this.channelTimers.delete(timer);
+        for (const channel of old) {
+          for (const node of [channel.gain, channel.layerGain, channel.pan, channel.reverbSend, channel.delaySend]) {
+            node.disconnect();
+            this.channelNodes.delete(node);
+          }
+        }
+      }, CHANNEL_GRACE_MS);
+      this.channelTimers.add(timer);
+    }
     this.channels = [];
 
     for (const track of song.tracks) {
       const curve = volumeCurve(song, track.volumeChanges);
       const gain = this.ctx.createGain();
       gain.gain.value = trackVolume(track, song.meta.style) * volumeAt(curve, 0);
+      const layerGain = this.ctx.createGain();
+      layerGain.gain.value = this.layerVolumes.get(track.layer) ?? 1;
       const pan = this.ctx.createStereoPanner();
       pan.pan.value = track.pan;
-      gain.connect(pan);
+      gain.connect(layerGain);
+      layerGain.connect(pan);
       pan.connect(this.mix);
 
       const reverbSend = this.ctx.createGain();
       reverbSend.gain.value = 0;
-      gain.connect(reverbSend);
+      layerGain.connect(reverbSend);
       reverbSend.connect(this.reverb);
 
       const delaySend = this.ctx.createGain();
       delaySend.gain.value = 0;
-      gain.connect(delaySend);
+      layerGain.connect(delaySend);
       delaySend.connect(this.delay);
 
-      this.channels.push({ track, curve, gain, pan, reverbSend, delaySend });
+      for (const node of [gain, layerGain, pan, reverbSend, delaySend]) this.channelNodes.add(node);
+      this.channels.push({ track, curve, gain, layerGain, pan, reverbSend, delaySend });
     }
   }
 
@@ -471,23 +591,50 @@ export class Engine {
     return impulse;
   }
 
+  /**
+   * Books one loop pass's `vol@` curve at the context time where that pass starts. This cancels the
+   * curve already booked for the previous pass, and skips the loop end so the next pass can reset.
+   */
+  private scheduleLoopVolumes(segment: PlaySegment, region: LoopRegion): void {
+    const at = this.startCtx + (segment.songFrom + segment.offset - this.startPos);
+    for (const channel of this.channels) {
+      const volume = trackVolume(channel.track, this.styleValue);
+      const gain = channel.gain.gain;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(volume * volumeAt(channel.curve, segment.songFrom), at);
+      for (const point of channel.curve) {
+        if (point.time <= segment.songFrom + VOLUME_GLIDE) continue;
+        if (point.time >= region.end) break;
+        gain.linearRampToValueAtTime(volume * point.factor, at + point.time - segment.songFrom);
+      }
+    }
+  }
+
   private tick(): void {
     if (!this.playingValue || !this.timelineValue) return;
-    const position = this.position;
+    const v = this.virtualTime();
+    const position = loopedPosition(v, this.startPos, this.loopValue);
     const now = this.ctx.currentTime;
 
-    if (position + LOOKAHEAD > this.scheduledUntil) {
-      const from = Math.max(this.scheduledUntil, position - LATE_OK);
-      const notes = notesBetween(this.timelineValue, from, position + LOOKAHEAD);
-      for (const note of notes) this.scheduleNote(note);
-      this.scheduledUntil = position + LOOKAHEAD;
+    if (v + LOOKAHEAD > this.scheduledUntil) {
+      const from = Math.max(this.scheduledUntil, v - LATE_OK);
+      const to = v + LOOKAHEAD;
+      const segments = playSegments(from, to, this.startPos, this.loopValue, this.timelineValue.duration);
+      for (const segment of segments) {
+        if (segment.offset > 0 && this.loopValue) this.scheduleLoopVolumes(segment, this.loopValue);
+        for (const note of notesBetween(this.timelineValue, segment.songFrom, segment.songTo)) {
+          this.scheduleNote(note, segment.offset);
+        }
+      }
+      this.scheduledUntil = to;
     }
 
     for (const voice of this.voices.keys()) {
       if (voice.end < now) this.voices.delete(voice);
     }
 
-    if (position >= this.timelineValue.duration + 0.5) {
+    const looping = this.loopValue !== null && this.startPos < this.loopValue.end;
+    if (!looping && position >= this.timelineValue.duration + 0.5) {
       this.positionValue = this.timelineValue.duration;
       this.playingValue = false;
       this.scheduledUntil = this.positionValue;
@@ -498,13 +645,13 @@ export class Engine {
     }
   }
 
-  private scheduleNote(note: ScheduledNote): void {
+  private scheduleNote(note: ScheduledNote, offset = 0): void {
     const song = this.songValue;
     const channel = this.channels[note.track];
     if (!song || !channel) return;
     const patch = resolvePatch(STYLE_DEFS[this.styleValue], channel.track);
     const gain = noteGain(patch.gain, note.velocity, note.pitches.length);
-    const when = this.startCtx + (note.start - this.startPos);
+    const when = this.startCtx + (note.start + offset - this.startPos);
     for (const pitch of note.pitches) {
       const voice =
         patch.kind === 'drums'

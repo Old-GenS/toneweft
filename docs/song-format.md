@@ -56,6 +56,8 @@ track lead role=lead inst=saw-lead vol=0.7 pan=-0.25
 - `role` is required: `lead`, `lead2`, `counter`, `pad`, `chords`, `bass`, `arp`, or `drums`.
 - `inst` is optional. A plain name picks the current style's instrument; `inst.<style>` overrides
   one style; `bank:<id>` picks a bank instrument in every style.
+- `layer` is optional and matches `^[a-z][a-z0-9-]*$`, default `base`. Tracks with the same layer
+  share a layer fader, which the engine can fade with `setLayerVolume()`.
 - `vol` is optional, 0 to 1, default 0.8. `vol.<style>` overrides one style.
 - `vol@N=X` and `vol@N-M=A..B` automate the track's level by bar.
 - `pan` is optional, -1 to 1, default 0.

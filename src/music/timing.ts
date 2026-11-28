@@ -119,6 +119,95 @@ export function buildTimeline(song: Song): Timeline {
   };
 }
 
+/** A bar-based loop in both bar numbers and song seconds; bars are inclusive. */
+export interface LoopRegion {
+  fromBar: number;
+  toBar: number;
+  start: number;
+  end: number;
+}
+
+/** Validates a bar range and turns it into the song-second region the engine loops. */
+export function loopRegion(song: Song, fromBar: number, toBar: number): LoopRegion {
+  if (!Number.isInteger(fromBar) || !Number.isInteger(toBar)) {
+    throw new RangeError('loop bars must be integers');
+  }
+  const from = song.bars.find((bar) => bar.number === fromBar);
+  const to = song.bars.find((bar) => bar.number === toBar);
+  if (!from || !to) throw new RangeError(`loop bars must be in the song (${fromBar}-${toBar})`);
+  if (fromBar > toBar) throw new RangeError(`loop starts after it ends (${fromBar}-${toBar})`);
+  return {
+    fromBar,
+    toBar,
+    start: tickToSeconds(song, from.startTick),
+    end: tickToSeconds(song, to.startTick + to.ticks),
+  };
+}
+
+/**
+ * One pass of playback in a virtual-time window. `songFrom`/`songTo` are song seconds; the pass
+ * sounds at virtual time `song time + offset`.
+ */
+export interface PlaySegment {
+  songFrom: number;
+  songTo: number;
+  offset: number;
+}
+
+/**
+ * Maps a virtual-time window `[from, to)` onto the song. Until the loop end, virtual time is song
+ * time. From `region.end` on it wraps around the region; `offset` carries the accumulated distance
+ * so callers can convert a note's song start back to virtual time.
+ */
+export function playSegments(
+  from: number,
+  to: number,
+  startPos: number,
+  region: LoopRegion | null,
+  duration: number,
+): PlaySegment[] {
+  if (from >= to) return [];
+  if (!region || startPos >= region.end) {
+    if (from >= duration) return [];
+    return [{ songFrom: from, songTo: Math.min(to, duration), offset: 0 }];
+  }
+
+  const segments: PlaySegment[] = [];
+  const add = (songFrom: number, songTo: number, offset: number): void => {
+    if (songTo > songFrom) segments.push({ songFrom, songTo, offset });
+  };
+
+  // The first pass runs straight from wherever playback starts to the loop end.
+  const firstEnd = Math.min(to, region.end);
+  if (from < firstEnd) add(from, firstEnd, 0);
+
+  const length = region.end - region.start;
+  if (length <= 0) return segments;
+
+  // Each later pass has the same length: virtual region.end + k*L + x is song region.start + x.
+  let pos = Math.max(from, region.end);
+  while (pos < to) {
+    const wrapped = pos - region.end;
+    const pass = Math.floor(wrapped / length);
+    const x = wrapped - pass * length;
+    const passEnd = region.end + (pass + 1) * length;
+    const next = Math.min(to, passEnd);
+    add(region.start + x, region.start + x + (next - pos), (pass + 1) * length);
+    if (next <= pos) break;
+    pos = next;
+  }
+  return segments;
+}
+
+/** The song position that virtual time `v` maps to, following the same loop rules as playback. */
+export function loopedPosition(v: number, startPos: number, region: LoopRegion | null): number {
+  if (!region || startPos >= region.end || v < region.end) return v;
+  const length = region.end - region.start;
+  if (length <= 0) return region.start;
+  const wrapped = v - region.end;
+  return region.start + (wrapped - Math.floor(wrapped / length) * length);
+}
+
 export function notesBetween(timeline: Timeline, from: number, to: number): ScheduledNote[] {
   const notes = timeline.notes;
   let low = 0;

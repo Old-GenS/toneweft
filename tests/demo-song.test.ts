@@ -7,6 +7,7 @@ describe('the demo song', () => {
     const result = parseSong(demo);
     if (!result.ok) throw new Error(result.errors.join('; '));
     expect(result.song.meta.title).toBe('Toneweft Demo');
-    expect(result.song.tracks).toHaveLength(4);
+    expect(result.song.tracks).toHaveLength(5);
+    expect(result.song.tracks[4].layer).toBe('boss');
   });
 });

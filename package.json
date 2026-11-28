@@ -41,7 +41,8 @@
     "check:late": "node tools/browser/late.mjs",
     "check:stall": "node tools/browser/stall.mjs",
     "levels": "node tools/browser/levels.mjs",
-    "timbre": "node tools/browser/timbre.mjs"
+    "timbre": "node tools/browser/timbre.mjs",
+    "check:game-api": "node tools/browser/game-api.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

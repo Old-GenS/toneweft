@@ -1,6 +1,6 @@
 # Toneweft: design, research and delivery plan
 
-Status: initial extraction complete; game-facing API is next
+Status: game API (routing, dispose, loops, layers) done; custom styles next
 Last updated: 2026-11-28
 
 ## 1. What Toneweft is
@@ -157,20 +157,16 @@ Key properties:
 - `renderSong()` is browser-only because it needs `OfflineAudioContext`.
 - Voices are synthesized from patch data; there are no samples or runtime audio assets.
 - Styles map roles to bank instruments and set shared effects.
-- The engine currently connects its master chain to `ctx.destination`.
+- The engine routes its master chain to an injected destination node (default `ctx.destination`).
 - The engine uses a 25 ms scheduler timer and 0.5 s lookahead; notes more than 0.3 s late are skipped.
 - Offline rendering uses 44.1 kHz and a 3 s tail after the song.
 
 ### Current limitations to fix in Toneweft
 
-- No injected output bus. Games cannot route music through their own mixer.
-- No `dispose()`.
-- No loop points.
-- No track/layer volume API for intensity changes.
 - No custom style registration; styles are a fixed union.
 - No SFX system (by design; SFX stay in the host app for now).
 - No package publish yet.
-- `src/index.ts` exports the current core; the public game-facing facade is still to be designed.
+- `src/index.ts` exports the current core and the game API types; there is no separate facade.
 
 ## 7. Target game: Emberfall
 
@@ -347,18 +343,18 @@ is the better long-term design.
 - Build, tests, demo.
 - No radio code.
 
-### Phase 1 — Toneweft game API
+### Phase 1 — Toneweft game API (done)
 
-- `MusicEngine(ctx, { destination, styles, masterChain })`
+- `Engine(ctx, { destination, masterChain })`
 - `dispose()`
 - output routing
-- tests for lifecycle and routing where possible
+- browser check for lifecycle and routing
 
-### Phase 2 — loops, layers, styles
+### Phase 2 — loops, layers, styles (done except custom styles)
 
 - bar loop API and tests
 - layer volume/fade API and tests
-- custom style registration or a built-in dark-fantasy style
+- custom style registration or a built-in dark-fantasy style (next)
 - browser demo showing a loop + layer fade
 
 ### Phase 3 — Emberfall adapter
@@ -449,12 +445,12 @@ Internally:
 
 ## 13. Next steps
 
-1. Implement `MusicEngine(ctx, { destination, styles, masterChain })`.
-2. Implement `dispose()`.
-3. Add bar loop points.
-4. Add layer volumes and fades.
+1. Implement `Engine(ctx, { destination, masterChain })` — done.
+2. Implement `dispose()` — done.
+3. Add bar loop points — done.
+4. Add layer volumes and fades — done.
 5. Add custom style registration or a dark-fantasy style.
-6. Extend the demo to show loop + boss layer.
+6. Extend the demo to show loop + boss layer — done.
 7. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
    layer-balance check (balance with the boss layer off and on), and a headroom check (music
    loudness under a target so host SFX sit on top).

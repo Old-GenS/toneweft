@@ -122,6 +122,25 @@ describe('the format fixture', () => {
     ]);
   });
 
+  it('defaults every track to the base layer', () => {
+    const song = parseFixture();
+    expect(song.tracks.map((track) => track.layer)).toEqual(['base', 'base', 'base']);
+  });
+
+  it('reads a layer option', () => {
+    const result = parseSong(`${HEADER}\ntrack boss role=lead layer=boss\n| C4/1 |`);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.song.tracks[0].layer).toBe('boss');
+  });
+
+  it('names the line for an invalid layer', () => {
+    for (const value of ['Boss', '']) {
+      const errors = errorsFor(`track boss role=lead layer=${value}\n| C4/1 |`);
+      expect(errors).toContain(`line 10: invalid layer '${value}'`);
+    }
+  });
+
   it('reads the drum track', () => {
     const song = parseFixture();
     const beat = song.tracks[2];

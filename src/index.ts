@@ -12,6 +12,7 @@ export * from './music/song';
 export * from './music/timing';
 
 export { Engine, renderSong } from './audio/engine';
+export type { EngineOptions } from './audio/engine';
 export { createVoiceKit, playDrum, playSynth } from './audio/voices';
 export type { Voice, VoiceKit } from './audio/voices';
 export {

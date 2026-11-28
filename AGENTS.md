@@ -28,15 +28,17 @@ npm run report:song                  # per-track song report
 npm run balance -- examples/demo.song  # per-track offline balance check
 npm run check:late                   # scheduler late-note browser check
 npm run check:stall                  # scheduler stall browser check
+npm run check:game-api               # routing, loop, layer and dispose browser check
 npm run levels -- saw-lead:67        # patch level check
 npm run timbre -- synthwave saw-lead # patch timbre check
 ```
 
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
 song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
-`npm run check:late` and `npm run check:stall`. For changes to audio scheduling, voices, style
-effects or `dispose()`, also run the browser demo and listen to it. Vitest has no Web Audio or DOM,
-so unit tests cannot prove that a change sounds or schedules correctly.
+`npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`.
+For changes to audio scheduling, voices, style effects or `dispose()`, also run the browser demo and
+listen to it. Vitest has no Web Audio or DOM, so unit tests cannot prove that a change sounds or
+schedules correctly.
 
 ## Layout
 
@@ -85,26 +87,17 @@ The initial extraction is complete:
 
 Current known limitations, in priority order:
 
-1. `Engine` connects to `ctx.destination`; games need an injected output node.
-2. No `dispose()`.
-3. No bar-based loop points.
-4. No track/layer volume API for boss/intensity changes.
-5. No custom style registration.
-6. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-7. No package is published yet.
-8. There is no SFX API, by design.
+1. No custom style registration.
+2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
+3. No package is published yet.
+4. There is no SFX API, by design.
 
 ## Next milestone
 
-Implement the game-facing API described in [docs/plan.md](docs/plan.md):
+Extend the engine in [docs/plan.md](docs/plan.md):
 
-- `MusicEngine(ctx, { destination, styles, masterChain })` or an equivalent small facade
-- `dispose()`
-- `setLoop({ fromBar, toBar })`
-- `setLayerVolume(layer, value, fadeSeconds)`
 - custom style registration, or a built-in dark-fantasy style
-- a demo that exercises loop + layer fade
-- tests and docs for each feature
+- game checks for headroom and layer balance
 
 Keep the public API small. Do not add radio/playlist/editing features.
 

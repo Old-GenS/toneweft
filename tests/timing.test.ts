@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/features.song?raw';
 import { parseSong } from '../src/music/song';
 import type { Song } from '../src/music/song';
-import { barAt, buildTimeline, notesBetween, secondsToTick, tickToSeconds, VOLUME_GLIDE, volumeAt, volumeCurve } from '../src/music/timing';
+import { barAt, buildTimeline, loopedPosition, loopRegion, notesBetween, playSegments, secondsToTick, tickToSeconds, VOLUME_GLIDE, volumeAt, volumeCurve } from '../src/music/timing';
 
 function fixtureSong(): Song {
   const result = parseSong(fixture);
@@ -198,6 +198,104 @@ describe('bend times', () => {
     expect(plain).toBeDefined();
     expect(plain?.bends).toBeUndefined();
     expect('bends' in (plain as object)).toBe(false);
+  });
+});
+
+describe('loop regions', () => {
+  // 4/4 at 120 BPM with no pickup: bar N starts at 2 * (N - 1) seconds.
+  function song(pickup = false): Song {
+    const bars = [
+      pickup ? '| C4/4 |' : '| C4/1 |',
+      ...Array.from({ length: 3 }, () => '| C4/1 |'),
+    ].join('\n');
+    const text = `title: T\ncomposer: original\nyear: 2026\nsource: original\ncategory: originals\nstyle: chiptune\nkey: C major\ntempo: 120\ntime: 4/4\n${pickup ? 'pickup: /4\n' : ''}track a role=lead\n${bars}`;
+    const result = parseSong(text);
+    if (!result.ok) throw new Error(result.errors.join('; '));
+    return result.song;
+  }
+
+  it('turns inclusive bar numbers into song seconds', () => {
+    const s = song();
+    expect(loopRegion(s, 2, 3)).toEqual({ fromBar: 2, toBar: 3, start: 2, end: 6 });
+  });
+
+  it('handles a pickup as bar 0', () => {
+    const s = song(true);
+    expect(loopRegion(s, 0, 1)).toEqual({ fromBar: 0, toBar: 1, start: 0, end: 2.5 });
+    expect(loopRegion(s, 1, 2)).toEqual({ fromBar: 1, toBar: 2, start: 0.5, end: 4.5 });
+  });
+
+  it('rejects bars that are not an inclusive ordered pair in the song', () => {
+    const s = song();
+    expect(() => loopRegion(s, 1.5, 2)).toThrow(RangeError);
+    expect(() => loopRegion(s, 1, 9)).toThrow(RangeError);
+    expect(() => loopRegion(s, 3, 2)).toThrow(RangeError);
+    expect(() => loopRegion(song(true), 0, 2)).not.toThrow();
+    const noPickup = song();
+    expect(() => loopRegion(noPickup, 0, 1)).toThrow(RangeError);
+  });
+});
+
+describe('playSegments', () => {
+  const region = { fromBar: 2, toBar: 3, start: 2, end: 6 };
+
+  it('plays straight through without a loop', () => {
+    expect(playSegments(1, 3, 0, null, 10)).toEqual([{ songFrom: 1, songTo: 3, offset: 0 }]);
+    expect(playSegments(9, 12, 0, null, 8)).toEqual([]);
+  });
+
+  it('stays in one pass inside the loop end', () => {
+    expect(playSegments(3, 5, 2, region, 10)).toEqual([{ songFrom: 3, songTo: 5, offset: 0 }]);
+  });
+
+  it('returns one segment per pass when a window crosses a wrap', () => {
+    expect(playSegments(5, 7, 2, region, 10)).toEqual([
+      { songFrom: 5, songTo: 6, offset: 0 },
+      { songFrom: 2, songTo: 3, offset: 4 },
+    ]);
+  });
+
+  it('returns every pass when a window spans more than two', () => {
+    expect(playSegments(5, 11, 2, region, 10)).toEqual([
+      { songFrom: 5, songTo: 6, offset: 0 },
+      { songFrom: 2, songTo: 6, offset: 4 },
+      { songFrom: 2, songTo: 3, offset: 8 },
+    ]);
+  });
+
+  it('maps a window that starts in a later pass', () => {
+    expect(playSegments(7, 9, 2, region, 10)).toEqual([{ songFrom: 3, songTo: 5, offset: 4 }]);
+  });
+
+  it('does not loop when playback started at or past the loop end', () => {
+    expect(playSegments(7, 9, 6, region, 10)).toEqual([{ songFrom: 7, songTo: 9, offset: 0 }]);
+    expect(playSegments(7, 9, 8, region, 10)).toEqual([{ songFrom: 7, songTo: 9, offset: 0 }]);
+  });
+
+  it('never returns a zero-length segment', () => {
+    expect(playSegments(4, 4, 2, region, 10)).toEqual([]);
+    expect(playSegments(6, 6, 2, region, 10)).toEqual([]);
+  });
+});
+
+describe('loopedPosition', () => {
+  const region = { fromBar: 2, toBar: 3, start: 2, end: 6 };
+
+  it('runs straight before the loop end', () => {
+    expect(loopedPosition(1, 0, region)).toBe(1);
+    expect(loopedPosition(5.5, 0, region)).toBe(5.5);
+  });
+
+  it('wraps at the end and after several passes', () => {
+    expect(loopedPosition(6, 0, region)).toBe(2);
+    expect(loopedPosition(7, 0, region)).toBe(3);
+    expect(loopedPosition(18, 0, region)).toBe(2);
+    expect(loopedPosition(19.5, 0, region)).toBe(3.5);
+  });
+
+  it('ignores the loop once playback started at or past its end', () => {
+    expect(loopedPosition(7, 6, region)).toBe(7);
+    expect(loopedPosition(7, 9, null)).toBe(7);
   });
 });
 

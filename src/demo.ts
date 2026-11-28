@@ -15,6 +15,7 @@ const stop = document.querySelector<HTMLButtonElement>('#stop')!;
 const style = document.querySelector<HTMLSelectElement>('#style')!;
 const volume = document.querySelector<HTMLInputElement>('#volume')!;
 const loop = document.querySelector<HTMLInputElement>('#loop')!;
+const boss = document.querySelector<HTMLInputElement>('#boss')!;
 const status = document.querySelector<HTMLParagraphElement>('#status')!;
 
 for (const id of STYLES) {
@@ -25,13 +26,14 @@ for (const id of STYLES) {
 }
 style.value = parsed.song.meta.style;
 
+engine.setLayerVolume('boss', 0);
+const applyLoop = (): void => {
+  engine.setLoop(loop.checked ? { fromBar: 1, toBar: 8 } : null);
+};
+applyLoop();
+
 engine.onEnded = () => {
-  if (!loop.checked) {
-    status.textContent = 'Ended.';
-    return;
-  }
-  engine.seek(0);
-  engine.play();
+  status.textContent = 'Ended.';
 };
 
 play.addEventListener('click', () => {
@@ -53,4 +55,8 @@ style.addEventListener('change', () => {
 });
 volume.addEventListener('input', () => {
   engine.setVolume(Number(volume.value));
+});
+loop.addEventListener('change', applyLoop);
+boss.addEventListener('change', () => {
+  engine.setLayerVolume('boss', boss.checked ? 1 : 0, 1.5);
 });

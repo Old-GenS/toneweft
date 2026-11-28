@@ -12,8 +12,8 @@ Agents should start with [AGENTS.md](AGENTS.md).
 
 ## Status
 
-This is the initial extraction. It builds, tests and runs a browser demo. The game-facing API
-(output routing, disposal, loop points, layers and custom style registration) is the next step.
+The initial extraction and the game API are complete: output routing, disposal, bar loops and
+layer fades work, with a browser check for each. Custom style registration is the next step.
 
 ## Quick start
 
@@ -32,10 +32,20 @@ import { Engine, parseSong } from 'toneweft';
 const parsed = parseSong(songText);
 if (!parsed.ok) throw new Error(parsed.errors.join('; '));
 
-const engine = new Engine(new AudioContext());
+const ctx = new AudioContext();
+const musicBus = ctx.createGain();
+musicBus.connect(ctx.destination);
+
+// Skip Toneweft's compressor/limiter when the host already has a master chain.
+const engine = new Engine(ctx, { destination: musicBus, masterChain: false });
 engine.load(parsed.song);
 engine.setStyle('cinematic');
+engine.setLoop({ fromBar: 1, toBar: 8 });
+engine.setLayerVolume('boss', 1, 1.5);
 engine.play();
+
+// Later: stops timers, voices and beds without closing the host context.
+engine.dispose();
 ```
 
 Render a song offline:
@@ -63,6 +73,7 @@ const wav = encodeWav(
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check |
 | `npm run check:late` | Browser scheduler late-note check |
 | `npm run check:stall` | Browser scheduler stall check |
+| `npm run check:game-api` | Browser routing, loop, layer and dispose check |
 | `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check |
 | `npm run timbre -- <style> <patch,...>` | Patch harmonic-timbre check |
 
@@ -80,12 +91,8 @@ tools/        song checks, report, browser balance/scheduler checks
 
 ## Roadmap
 
-- `Engine(context, destination?)` so games can route music through their own bus
-- `dispose()` for clean teardown
-- bar-based loop points
-- track/layer volume fades for boss/intensity changes
-- custom style registration
-- a small game-facing `MusicEngine` facade
+- custom style registration and a dark-fantasy style
+- a `loop:` song header
 
 ## License
 

@@ -6,7 +6,7 @@ Dev scripts for writing and checking Toneweft songs. None of this ships in the l
 |---|---|
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
-| `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, patch levels, patch timbre |
+| `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, game API, patch levels, patch timbre |
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
 and need no server running; each closes its server and browser when it finishes, fails, or is
@@ -103,6 +103,11 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **stall:** blocks the main thread for 1.5 s while a song plays and counts sounds booked in the past
   afterwards. Only notes up to 0.3 s late may play late; the rest of the gap is skipped, so there is
   no burst: `npm run check:stall`.
+- **game-api:** builds a short inline song and checks the game-facing engine API in headless
+  Chromium: music reaches an injected destination with and without the master chain, a bar loop
+  keeps playing without ending or booking notes late, a boss layer fades off and on, and `dispose()`
+  silences the engine and ignores later calls. It prints one JSON line per sub-check and a final
+  `{ "ok": true|false }`: `npm run check:game-api`.
 - **levels:** renders the same four-note phrase on each bank patch offline and prints its RMS and
   peak, to level-match a new patch to the one it replaces before a style swaps it in. Match RMS
   within about 1 dB; for a plucked or struck patch that rings out, split the difference with the

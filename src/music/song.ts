@@ -49,6 +49,8 @@ export interface Track {
   id: string;
   role: Role;
   inst: string | null;
+  /** The track's layer name from `layer=`; the engine's layer fader groups tracks by it. */
+  layer: string;
   vol: number;
   /** Per-style volumes from `vol.<style>=`, present only when the track sets one. */
   styleVol?: Partial<Record<StyleId, number>>;
@@ -382,6 +384,7 @@ interface RawTrack {
   id: string;
   role: Role;
   inst: string | null;
+  layer: string;
   vol: number;
   styleVol?: Partial<Record<StyleId, number>>;
   volumeChanges?: VolumeChange[];
@@ -414,6 +417,7 @@ export function parseSong(text: string): ParseResult {
       id,
       role: 'lead',
       inst: null,
+      layer: 'base',
       vol: 0.8,
       pan: 0,
       tokens: [],
@@ -443,6 +447,9 @@ export function parseSong(text: string): ParseResult {
       } else if (key === 'inst') {
         if (!/^(bank:)?[a-z0-9-]+$/.test(value)) err(lineNumber, `invalid inst '${value}'`);
         else track.inst = value;
+      } else if (key === 'layer') {
+        if (!/^[a-z][a-z0-9-]*$/.test(value)) err(lineNumber, `invalid layer '${value}'`);
+        else track.layer = value;
       } else if (key === 'vol') {
         const volume = Number(value);
         if (!/^-?\d+(\.\d+)?$/.test(value) || !Number.isFinite(volume) || volume < 0 || volume > 1) {
@@ -1094,6 +1101,7 @@ export function parseSong(text: string): ParseResult {
       id: raw.id,
       role: raw.role,
       inst: raw.inst,
+      layer: raw.layer,
       vol: raw.vol,
       ...(raw.styleVol ? { styleVol: raw.styleVol } : {}),
       ...(raw.volumeChanges ? { volumeChanges: raw.volumeChanges } : {}),
