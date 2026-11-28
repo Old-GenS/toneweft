@@ -17,8 +17,15 @@
   ],
   "files": [
     "dist",
+    "bin",
+    "src",
+    "tools/audition",
+    "tools/browser",
+    "tools/check/analyze.ts",
+    "tools/analysis/report.ts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs"
   ],
   "main": "./dist/toneweft.js",
   "module": "./dist/toneweft.js",
@@ -31,7 +38,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build && tsc -p tsconfig.types.json",
+    "build": "npm run typecheck && npm run build:lib && npm run build:cli",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "preview": "vite preview",
@@ -44,7 +51,10 @@
     "timbre": "node tools/browser/timbre.mjs",
     "check:game-api": "node tools/browser/game-api.mjs",
     "audition": "node tools/audition/server.mjs",
-    "check:audition": "node tools/browser/audition.mjs"
+    "check:audition": "node tools/browser/audition.mjs",
+    "build:lib": "vite build && tsc -p tsconfig.types.json",
+    "build:cli": "vite build -c vite.cli.config.ts",
+    "prepare": "npm run build:lib && npm run build:cli"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
@@ -59,5 +69,16 @@
   "homepage": "https://github.com/Old-GenS/toneweft#readme",
   "bugs": {
     "url": "https://github.com/Old-GenS/toneweft/issues"
+  },
+  "bin": {
+    "toneweft": "./bin/toneweft.mjs"
+  },
+  "peerDependencies": {
+    "vite": ">=6"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }

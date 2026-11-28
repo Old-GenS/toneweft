@@ -63,8 +63,9 @@ export async function startAudition(dir, { port = 0, host } = {}) {
 
   const server = await createServer({
     root: REPO,
+    configFile: false,
     logLevel: 'error',
-    server: { port, strictPort: port !== 0, host },
+    server: { port, strictPort: port !== 0, host, fs: { allow: [REPO, folder] } },
     plugins: [
       {
         name: 'toneweft-audition',
@@ -164,9 +165,13 @@ export async function startAudition(dir, { port = 0, host } = {}) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  // `--host` exposes the page on the LAN, like `vite --host`.
-  const args = process.argv.slice(2);
+/**
+ * Starts the audition page from a command-line argv, as `npm run audition` and
+ * `toneweft audition` do. `--host` exposes the page on the LAN, like `vite --host`.
+ * @param {string[]} argv arguments after the script or command name
+ */
+export async function main(argv) {
+  const args = argv ?? [];
   const host = args.includes('--host') ? true : undefined;
   const dir = resolve(args.find((arg) => !arg.startsWith('--')) ?? 'examples');
   const start = async () => {
@@ -187,4 +192,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main(process.argv.slice(2));
 }

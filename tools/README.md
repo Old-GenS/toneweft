@@ -1,6 +1,9 @@
 # Tools
 
-Dev scripts for writing and checking Toneweft songs. None of this ships in the library.
+Dev scripts for writing and checking Toneweft songs. They are not part of the library bundle.
+`tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and `tools/analysis/report.ts` do ship
+in the package so its CLI can use them; `tools/check/songs.check.ts`, the vitest configs and the
+tests do not ship.
 
 | Folder | What it does |
 |---|---|
@@ -8,6 +11,11 @@ Dev scripts for writing and checking Toneweft songs. None of this ships in the l
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
 | `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, game API, audition page, patch levels, patch timbre |
+
+A game project runs the installed package with `npx toneweft check <dir>`,
+`npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]` and
+`npx toneweft audition <dir> [--host]`. The `npm run` commands below are for working inside the
+Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
 and need no server running; each closes its server and browser when it finishes, fails, or is

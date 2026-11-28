@@ -57,22 +57,27 @@ signature, and it reports the line and the tokens in that bar.
 
 ## 3. Check the songs
 
+From the game repository, run the installed CLI against the folder that holds the `.song` files:
+
 ```bash
-npm run check:songs
-npm run report:song
-npm run balance -- examples/ashen-gate.song
+npx toneweft check music
+npx toneweft report music/ashen-gate.song
+npx toneweft balance music/ashen-gate.song
 ```
 
-- `check:songs` parses every song in `examples/` and reports long semitone clashes and, when the
-  song has a `# chords:` map, off-chord notes. Parse errors fail the check. Use `SONG=ashen-gate`
-  to check one file, `CHECK_DIR=<dir>` for another folder, and `CHECK_DETAIL=1` for every detail
-  line.
-- `report:song` prints one song's per-track density, register, velocity spread and energy map.
-  `SONG=examples/ashen-gate.song npm run report:song` is the usual form.
-- `balance -- <song>` renders the song offline in a browser and compares each track's playing
-  loudness with the lead per section. It reports flags rather than failing unless
-  `BALANCE_STRICT=1` is set. Fix a flag with `vol=` on the track or `vol.<style>=` for one style;
-  use a `# balance-ok` comment when the imbalance is deliberate.
+- `check` parses every `.song` directly in the folder (or one song) and reports long semitone
+  clashes and, when the song has a `# chords:` map, off-chord notes. Parse errors fail the command.
+  Use `--detail` for every detail line. It exits nonzero on a parse error or an empty folder.
+- `report` prints one song's per-track density, register, velocity spread and energy map.
+  `npx toneweft report music/ashen-gate.song --verbose` also lists the track order.
+- `balance` renders the song offline in a browser and compares each track's playing loudness with
+  the lead per section. It reports flags rather than failing unless `BALANCE_STRICT=1` is set. Fix a
+  flag with `vol=` on the track or `vol.<style>=` for one style; use a `# balance-ok` comment when
+  the imbalance is deliberate.
+
+Inside the Toneweft repo itself, the equivalents are `npm run check:songs`,
+`npm run report:song`, and `npm run balance -- <song>`, with `SONG`, `CHECK_DIR` and
+`CHECK_DETAIL` narrowing the first two.
 
 A clash or off-chord count is a report, not a failure. If a note is intentional, explain it in the
 song with a `# ok @<bar> <track> <note>: <reason>` line. The reason should say what the note is
@@ -80,9 +85,13 @@ doing, not just “intentional”.
 
 ## 4. Listen in the audition page
 
+From the game repository:
+
 ```bash
-npm run audition -- examples
+npx toneweft audition music
 ```
+
+Inside the Toneweft repo, `npm run audition -- examples` does the same for the example songs.
 
 Open the printed `Audition:` URL, or the one it prints when port 5180 is busy. The page lists every
 `.song` directly in the folder as a cue card. For each card:
@@ -127,7 +136,8 @@ Bar 7 feels empty after the drums drop out.
 ```
 
 An agent reads `notes.md` after the listening pass, changes the named bars or tracks, runs
-`npm run check:songs` and `npm run balance -- <song>`, and then asks for another listen. Keep the
+`npx toneweft check music` and `npx toneweft balance music/<song>.song`, and then asks for another
+listen. Keep the
 section heading exactly the file name so the page and the agent agree on which song a note belongs
 to.
 

@@ -1,6 +1,6 @@
 # Toneweft: design, research and delivery plan
 
-Status: game API and audition page done; custom styles next
+Status: game API, audition page, GitHub install and CLI done; custom styles next
 Last updated: 2026-11-28
 
 ## 1. What Toneweft is
@@ -131,6 +131,35 @@ Rejected names and why:
 - Game API browser check passes for routing, loops, loop-volume rebooking, layers and `dispose()`.
 - Dev-only audition page starts with `npm run audition -- <dir>`; its browser check passes cards,
   playback, layers, notes and live reload.
+- The package installs from a GitHub commit and runs its song tools through `npx toneweft`.
+
+### 5.4 Packaging and CLI
+
+The package is consumed as a Git dependency:
+
+```bash
+npm install github:Old-GenS/toneweft#<commit>
+```
+
+Publishing to npm is still planned, but is not a prerequisite for using Toneweft in a game. A Git
+install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
+`dist/cli.js`; the committed source has no built output. Vite stays an optional peer dependency:
+the library never imports it, and only `balance` and `audition` need it.
+
+`bin/toneweft.mjs` is plain ESM and exposes the tools against the consumer's files:
+
+```bash
+npx toneweft check <dir|song> [--detail]
+npx toneweft report <song> [--verbose]
+npx toneweft balance <song> [style|all] [bars]
+npx toneweft audition <dir> [--host]
+```
+
+The tool modules that ship (`tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and
+`tools/analysis/report.ts`) resolve the package root from their own file location and start Vite
+with `configFile: false`, so they work from `node_modules/toneweft` without loading a consumer's
+Vite config. The repo-only scripts (`check:songs`, `report:song`, `balance`, `audition` and the
+browser checks) keep working for development inside Toneweft.
 
 ## 6. Architecture
 
@@ -171,7 +200,7 @@ Key properties:
 - No headroom or layer-balance game checks yet.
 - `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
 - No SFX system (by design; SFX stay in the host app for now).
-- No package publish yet.
+- No npm publish yet; installs use a GitHub commit, which runs `prepare` to build.
 - `src/index.ts` exports the current core and the game API types; there is no separate facade.
 
 ## 7. Target game: Emberfall
@@ -452,8 +481,8 @@ Internally:
 - **SFX scope:** Keep SFX out of Toneweft v1. It is a music engine, not a general sound system.
 - **Radio drift:** Drumline Radio remains a separate app. Cherry-pick generic engine fixes when
   useful; do not try to keep both products in lockstep.
-- **Package publishing:** `toneweft` is not published yet. Decide whether to publish, use a Git
-  dependency, or vendor the package into games.
+- **Package publishing:** `toneweft` is not published yet. It installs from a pinned GitHub commit
+  for now; publish to npm later, once the API settles.
 - **Naming:** Toneweft passed a quick availability check, not legal trademark clearance.
 
 ## 13. Next steps
@@ -469,7 +498,7 @@ Internally:
 9. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
    layer-balance check (balance with the boss layer off and on), and a headroom check (music
    loudness under a target so host SFX sit on top).
-10. Validate the package against a fresh Vite consumer.
+10. Validate the package against a fresh Vite consumer. — done (GitHub-style `npm pack` install with `check`, `report`, `balance`, `audition` and library imports).
 11. Integrate behind a flag in Emberfall.
 12. Compose the 7 Emberfall songs.
 13. Remove the old Emberfall music engine after parity.
@@ -494,6 +523,10 @@ npm run build
 The song-quality tools were ported from Drumline Radio's `tools/`, with Toneweft paths, commands,
 and a shared browser-server helper. They are dev-only and do not ship in the library.
 
+- **CLI** (`npx toneweft <command>`): runs `check`, `report`, `balance` and `audition` against the
+  consumer's own song files. `check` and `report` are Node-only; `balance` and `audition` need the
+  optional `vite` peer dependency. Paths resolve from the caller's cwd, and `--help` lists the
+  commands.
 - **Audition page** (`npm run audition -- <songs dir>`): a dev-only page that lists every `.song` in
   a folder as a cue card, with playback, style, bar-loop and seam controls, layer checkboxes, live
   reload, check results, an on-demand balance run and per-song notes saved to `notes.md`. The page

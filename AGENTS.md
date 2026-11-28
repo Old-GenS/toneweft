@@ -24,7 +24,11 @@ npm run dev        # browser demo
 npm run preview    # preview a production build
 npm test           # unit tests
 npm run typecheck  # strict TypeScript check
-npm run build      # library bundle + .d.ts files
+npm run build      # typecheck + library bundle + .d.ts files + CLI bundle
+npm run build:lib  # library bundle + .d.ts files
+npm run build:cli  # Node CLI bundle at dist/cli.js
+npx toneweft --help                 # installed CLI: check, report, balance, audition
+npx toneweft check examples         # check songs from outside the repo too
 npm run audition -- examples         # dev-only audition page for a song folder
 npm run check:audition               # browser check of the audition page
 npm run check:songs                  # parse every song, report clashes and off-chord notes
@@ -51,10 +55,12 @@ src/music/    parser, timing, pitch, roles, chords
 src/audio/    engine, voices, instruments, patches, styles, curves, strings, wav
 src/index.ts  public exports
 src/demo.ts   browser demo
+bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan, song format and workflow
-tools/        song checks, audition page, browser balance/scheduler checks
+tools/        song checks, audition page, browser balance/scheduler checks, CLI bodies
+tools/cli/    check and report command bodies used by the CLI bundle
 ```
 
 ## Product boundary
@@ -167,6 +173,17 @@ The current format is documented in `docs/song-format.md`. Do not add a second f
 - Browser autoplay requires a user gesture. Do not try to start audio before the host resumes the
   context.
 - Avoid adding a second compressor/limiter by default when the host has its own master chain.
+
+## Packaging rule
+
+- Anything under `tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and
+  `tools/analysis/report.ts` ships in the package. It must work from `node_modules/toneweft`:
+  resolve the package root from the file, keep Vite `configFile: false`, and do not assume the
+  consumer's cwd is the repo.
+- `src/` and `dist/toneweft.js` stay runtime-dependency-free. `vite` is an optional peer dependency
+  used only by `balance` and `audition`.
+- The CLI entry is `bin/toneweft.mjs`; `dist/cli.js` is built from `tools/cli/index.ts` and must
+  stay runnable with plain Node (no TypeScript at runtime).
 
 ## Testing
 

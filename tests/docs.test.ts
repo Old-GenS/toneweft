@@ -39,4 +39,11 @@ describe('docs coverage', () => {
     const workflow = read('docs/workflow.md');
     expect(workflow).toContain('npm run audition');
   });
+
+  it('documents every CLI command in the README', () => {
+    const readme = read('README.md');
+    const missing = ['check', 'report', 'balance', 'audition']
+      .filter((command) => !readme.includes(`npx toneweft ${command}`));
+    expect(missing).toEqual([]);
+  });
 });

@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+// Toneweft command line: check and report songs, run the browser balance check, or start the
+// dev-only audition page for a folder of songs.
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const CLI = pathToFileURL(resolve(ROOT, 'dist/cli.js')).href;
+const BALANCE = resolve(ROOT, 'tools/browser/balance.mjs');
+const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
+
+const USAGE = `Usage: toneweft <command> [arguments]
+
+Commands:
+  check <dir|song> [--detail]            Parse songs, report clashes and off-chord notes
+  report <song> [--verbose]              Report one song's density, register and energy
+  balance <song> [style|all] [bars]      Render a song offline and report track balance
+  audition <dir> [--host]                Start the dev-only audition page for a song folder
+
+Options:
+  -h, --help                             Show this help
+`;
+
+/** The CLI bundle is built by `prepare`; a source checkout needs `npm run build:cli`. */
+async function loadCli() {
+  try {
+    return await import(CLI);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`toneweft: cannot load ${CLI}: ${detail}`);
+    console.error('Run `npm run build:cli` in the Toneweft checkout, or reinstall the package.');
+    process.exit(1);
+  }
+}
+
+/** `balance` and `audition` need the optional peer dependency. */
+async function requireVite(command) {
+  try {
+    await import('vite');
+  } catch {
+    console.error(`toneweft ${command} needs vite: npm install -D vite`);
+    process.exit(1);
+  }
+}
+
+function fail(message) {
+  console.error(message);
+  console.error(USAGE);
+  process.exit(2);
+}
+
+async function main(argv) {
+  const [command, ...args] = argv;
+  if (!command || command === '--help' || command === '-h') {
+    process.stdout.write(USAGE);
+    return;
+  }
+  if (command === 'check') {
+    const target = args.find((arg) => !arg.startsWith('-'));
+    if (!target) fail('toneweft check: missing <dir|song>');
+    const detail = args.includes('--detail');
+    const { runCheck } = await loadCli();
+    const result = runCheck(resolve(process.cwd(), target), { detail });
+    console.log(result.output);
+    process.exitCode = result.code;
+    return;
+  }
+  if (command === 'report') {
+    const file = args.find((arg) => !arg.startsWith('-'));
+    if (!file) fail('toneweft report: missing <song>');
+    const verbose = args.includes('--verbose');
+    const { runReport } = await loadCli();
+    const result = runReport(resolve(process.cwd(), file), { verbose });
+    console.log(result.output);
+    process.exitCode = result.code;
+    return;
+  }
+  if (command === 'balance') {
+    const [song, ...rest] = args;
+    if (!song) fail('toneweft balance: missing <song>');
+    await requireVite('balance');
+    const result = spawnSync(process.execPath, [BALANCE, resolve(process.cwd(), song), ...rest], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exitCode = result.status ?? 1;
+    return;
+  }
+  if (command === 'audition') {
+    const dir = args.find((arg) => !arg.startsWith('-'));
+    if (!dir) fail('toneweft audition: missing <dir>');
+    await requireVite('audition');
+    const { main: startAudition } = await import(AUDITION);
+    await startAudition([resolve(process.cwd(), dir), ...args.filter((arg) => arg.startsWith('-'))]);
+    return;
+  }
+  console.error(`toneweft: unknown command: ${command}`);
+  console.error(USAGE);
+  process.exit(2);
+}
+
+await main(process.argv.slice(2));

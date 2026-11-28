@@ -14,7 +14,54 @@ and layer fades, each with a browser check. Custom style registration and a dark
 the next milestone. The audition page is a dev-only review tool; it is not part of the library
 bundle.
 
-## Quick start
+## Install
+
+Install Toneweft straight from GitHub at a commit:
+
+```bash
+npm install github:Old-GenS/toneweft#<commit>
+```
+
+A git install runs the package's `prepare` script, so it builds `dist/` and the CLI bundle before
+the package lands in `node_modules`. The library has no runtime dependencies. The `balance` and
+`audition` commands need Vite, which is an optional peer dependency; add it to the project that uses
+them:
+
+```bash
+npm install -D vite
+```
+
+Toneweft is not published to npm yet. Pinning a commit is deliberate: the package has no tagged
+release.
+
+## Command line
+
+The `toneweft` command runs the song tools against a game project's own files. Paths are resolved
+from the current directory, so these examples work from a game repository:
+
+```bash
+npx toneweft check music
+npx toneweft check music --detail
+npx toneweft report music/theme.song
+npx toneweft report music/theme.song --verbose
+npx toneweft balance music/theme.song
+npx toneweft balance music/theme.song lofi 16
+npx toneweft audition music
+npx toneweft audition music --host
+```
+
+- `check <dir|song>` parses every `.song` directly in a folder (sorted) or one song, reports each
+  song's length, clashes, explained clashes and off-chord count, and exits nonzero on a parse error
+  or an empty folder. `--detail` adds every clash and off-chord line.
+- `report <song>` prints the per-track density, register, velocity spread, repetition and energy
+  report. `--verbose` adds the track order.
+- `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
+  track's playing loudness per section, the same check as `npm run balance`. It needs `vite`.
+- `audition <dir> [--host]` starts the dev-only audition page for a folder of songs. It needs
+  `vite`; `--host` also listens on the LAN.
+- `toneweft --help` lists the commands. Unknown commands exit with status 2.
+
+## Quick start (working on Toneweft itself)
 
 ```bash
 npm install
@@ -143,13 +190,19 @@ from cue sheet to game wiring, is in [docs/workflow.md](docs/workflow.md).
 
 ## Scripts
 
+These scripts are for working on Toneweft itself. A game that installs the package should use the
+`npx toneweft` commands above.
+
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests. |
 | `npm run dev` | Browser demo. |
 | `npm run preview` | Preview a production build. |
 | `npm run typecheck` | Strict TypeScript check for the library and tools. |
-| `npm run build` | Library bundle and type declarations. |
+| `npm run build` | Typecheck, library bundle, type declarations and CLI bundle. |
+| `npm run build:lib` | Library bundle and type declarations only. |
+| `npm run build:cli` | Node CLI bundle (`dist/cli.js`). |
+| `npm run prepare` | Build the library and CLI, as a git install does. |
 | `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
 | `npm run report:song` | Per-track density, register, dynamics and energy report. |
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
@@ -168,10 +221,11 @@ src/music/    song parser, timing, pitch, roles, chords
 src/audio/    engine, voices, patches, instruments, styles, curves, strings, WAV
 src/index.ts  public exports
 src/demo.ts   browser demo
+bin/          `toneweft` command
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan, song format and workflow
-tools/        song checks, audition page, browser checks
+tools/        song checks, audition page, browser checks, CLI command bodies
 ```
 
 ## Roadmap
@@ -180,7 +234,7 @@ tools/        song checks, audition page, browser checks
 - a `loop:` song header
 - optional radio metadata headers
 - headroom and layer-balance checks
-- publish the package
+- publish the package to npm
 
 ## License
 
