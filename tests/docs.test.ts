@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseSong } from '../src/music/song';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
@@ -45,5 +46,20 @@ describe('docs coverage', () => {
     const missing = ['check', 'report', 'balance', 'audition']
       .filter((command) => !readme.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
+  });
+
+  it('ships an agent skill that matches the CLI and song format', () => {
+    const skill = read('skills/toneweft/SKILL.md');
+    expect(skill).toMatch(/^---\nname: toneweft\ndescription: .+\n---\n/);
+    const missing = ['check', 'report', 'balance', 'audition']
+      .filter((command) => !skill.includes(`npx toneweft ${command}`));
+    expect(missing).toEqual([]);
+    const example = skill.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
+    const parsed = parseSong(example);
+    expect(parsed.ok ? [] : parsed.errors).toEqual([]);
+    for (const ref of ['references/composing.md', 'references/integration.md']) {
+      expect(skill).toContain(ref);
+      expect(read(`skills/toneweft/${ref}`).length).toBeGreaterThan(200);
+    }
   });
 });

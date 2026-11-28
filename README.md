@@ -188,6 +188,21 @@ resumes the context.
 The score format is documented in [docs/song-format.md](docs/song-format.md). The composing workflow,
 from cue sheet to game wiring, is in [docs/workflow.md](docs/workflow.md).
 
+## Agent skill
+
+The package ships an [Agent Skills](https://agentskills.io) skill in `skills/toneweft/` that teaches
+a coding agent (Claude Code or any harness that reads `SKILL.md`) the Toneweft loop: cue sheet,
+`.song` writing, `npx toneweft check` / `report` / `balance`, listening with the audition page, and
+wiring songs into a game. It points at the installed docs, so it always matches the installed
+version. Copy it into the project after installing Toneweft:
+
+```bash
+mkdir -p .claude/skills && cp -r node_modules/toneweft/skills/toneweft .claude/skills/
+```
+
+For a personal install across projects, copy it to `~/.claude/skills/` instead. Re-copy after
+upgrading Toneweft.
+
 ## Scripts
 
 These scripts are for working on Toneweft itself. A game that installs the package should use the
@@ -225,6 +240,7 @@ bin/          `toneweft` command
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan, song format and workflow
+skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies
 ```
 

@@ -59,6 +59,7 @@ bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan, song format and workflow
+skills/       agent skill (SKILL.md + references), shipped in the package
 tools/        song checks, audition page, browser balance/scheduler checks, CLI bodies
 tools/cli/    check and report command bodies used by the CLI bundle
 ```
@@ -149,6 +150,14 @@ When changing the parser or format:
   extensible
 
 The current format is documented in `docs/song-format.md`. Do not add a second format.
+
+## Agent skill
+
+`skills/toneweft/` ships in the package for agents that compose songs in other projects. When you
+change the CLI, the song format, the composing workflow or the `Engine` API, update `SKILL.md` and
+its `references/` in the same commit. Keep it short and point at `node_modules/toneweft/docs/` for
+full syntax instead of copying it. `tests/docs.test.ts` checks that the skill names every CLI
+command and that its example song parses.
 
 ## Instruments, styles and patches
 

@@ -25,7 +25,8 @@
     "tools/analysis/report.ts",
     "README.md",
     "LICENSE",
-    "docs"
+    "docs",
+    "skills"
   ],
   "main": "./dist/toneweft.js",
   "module": "./dist/toneweft.js",
