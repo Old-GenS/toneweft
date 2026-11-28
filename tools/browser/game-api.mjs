@@ -117,6 +117,40 @@ try {
         return result;
       }
 
+      async function loopVolumes() {
+        const f = await fresh(songText().replace('track base role=pad', 'track base role=pad vol@2-3=0.3..1'));
+        window.__late = { n: 0, late: 0, min: 1 };
+        window.__cancel = { n: 0 };
+        const cancel = AudioParam.prototype.cancelScheduledValues;
+        AudioParam.prototype.cancelScheduledValues = function (...args) {
+          window.__cancel.n += 1;
+          return cancel.apply(this, args);
+        };
+        let result;
+        try {
+          f.engine.setLoop({ fromBar: 2, toBar: 3 });
+          f.engine.play();
+          await sleep(1000);
+          window.__cancel.n = 0;
+          await sleep(4000);
+          const tracks = f.engine.song.tracks.length;
+          const count = window.__cancel.n;
+          result = {
+            check: 'loop-volumes',
+            pass: count <= 3 * tracks * 3 && window.__late.late === 0,
+            count,
+            limit: 3 * tracks * 3,
+            tracks,
+            late: window.__late.late,
+          };
+        } finally {
+          AudioParam.prototype.cancelScheduledValues = cancel;
+          f.engine.dispose();
+          await f.ctx.close();
+        }
+        return result;
+      }
+
       async function layers() {
         const f = await fresh(songText({ baseRest: true }));
         f.engine.setLayerVolume('boss', 0);
@@ -171,7 +205,7 @@ try {
         return result;
       }
 
-      window.__checks = { routing, loop, layers, dispose };
+      window.__checks = { routing, loop, loopVolumes, layers, dispose };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -180,7 +214,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['routing', 'loop', 'layers', 'dispose']) {
+  for (const name of ['routing', 'loop', 'loopVolumes', 'layers', 'dispose']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

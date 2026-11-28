@@ -1,0 +1,168 @@
+# Composing workflow
+
+This is the practical path from an idea to a song that a game can play. It works the same whether a
+person or an agent writes the song; the audition page is where both listen and leave notes.
+
+## 1. Write a cue sheet first
+
+A cue sheet is one short brief per piece of music. Fill it in before writing notes, so the song has
+a job instead of only a mood. Every cue gets its own `.song` file later.
+
+```text
+Cue name:
+Game state:
+Mood:
+Tempo (BPM):
+Key / mode:
+Bars:
+Loop bars:
+Layers:
+  base —
+  boss —
+Style:
+Notes:
+```
+
+- **Cue name** becomes the song title and the file name, for example `ashen-gate` and
+  `ashen-gate.song`.
+- **Game state** is when the cue plays: menu, map, a realm, a boss fight, a victory screen.
+- **Mood** is a few concrete words, not a genre. “Cold, exposed, waiting” is more useful than
+  “dark fantasy”.
+- **Tempo and key/mode** set the identity. Reuse a realm's tempo and key across its cues so the
+  realm stays recognisable.
+- **Bars** is the full length; **loop bars** is the part a game repeats. A loop should start and end
+  on bar boundaries.
+- **Layers** name what enters and leaves. `base` always plays; `boss` is the common second layer, but
+  any lowercase name works. Say what each layer adds, for example “boss: low brass and double kick”.
+- **Style** is one of the built-in styles. Pick the closest one; the audition page can preview the
+  others without changing the file.
+- **Notes** holds constraints such as “leave room for SFX” or “no lead in the first four bars”.
+
+## 2. Write the `.song` files
+
+Use [song-format.md](song-format.md) as the syntax reference. Start with the header, then one
+`track` line per part. Keep the parts in a stable order, usually lead or pad, bass, drums, then
+layers, so diffs are easy to read.
+
+A useful first draft:
+
+1. Write the pad and bass for the whole loop. They define the harmony and the low end.
+2. Write the lead or melody for the bars where it should be present.
+3. Add drums at the density the game state needs. A menu cue usually needs less than a boss cue.
+4. Put movable parts on a named layer, for example `track brass role=lead2 layer=boss`.
+5. Mark the loop in the cue sheet, not in the song yet: there is no `loop:` header.
+
+Keep each track's bars the same length. The parser rejects a bar that does not add up to the time
+signature, and it reports the line and the tokens in that bar.
+
+## 3. Check the songs
+
+```bash
+npm run check:songs
+npm run report:song
+npm run balance -- examples/ashen-gate.song
+```
+
+- `check:songs` parses every song in `examples/` and reports long semitone clashes and, when the
+  song has a `# chords:` map, off-chord notes. Parse errors fail the check. Use `SONG=ashen-gate`
+  to check one file, `CHECK_DIR=<dir>` for another folder, and `CHECK_DETAIL=1` for every detail
+  line.
+- `report:song` prints one song's per-track density, register, velocity spread and energy map.
+  `SONG=examples/ashen-gate.song npm run report:song` is the usual form.
+- `balance -- <song>` renders the song offline in a browser and compares each track's playing
+  loudness with the lead per section. It reports flags rather than failing unless
+  `BALANCE_STRICT=1` is set. Fix a flag with `vol=` on the track or `vol.<style>=` for one style;
+  use a `# balance-ok` comment when the imbalance is deliberate.
+
+A clash or off-chord count is a report, not a failure. If a note is intentional, explain it in the
+song with a `# ok @<bar> <track> <note>: <reason>` line. The reason should say what the note is
+doing, not just “intentional”.
+
+## 4. Listen in the audition page
+
+```bash
+npm run audition -- examples
+```
+
+Open the printed `Audition:` URL, or the one it prints when port 5180 is busy. The page lists every
+`.song` directly in the folder as a cue card. For each card:
+
+- **Play/Stop** starts and stops that song. Playing another card stops the first one.
+- **Style** switches the instrument bank and effects while the page plays.
+- **Loop** takes `from` and `to` bar numbers, defaulting to the whole song. **Seam** turns the loop
+  on, seeks to two bars before its end and plays, so the loop point can be judged quickly.
+- **Layer checkboxes** fade a layer in or out. Unchecking a layer is the same as a game fading it
+  out with `setLayerVolume(layer, 0, 1.5)`.
+- **Position** shows the current bar and time.
+- **Run balance** runs the balance check for that song and shows its output on the card.
+- **Notes** saves a note to `<songs dir>/notes.md` when **Save note** is clicked.
+
+The page watches the folder. When a `.song` file changes, its card reloads; if that song is playing,
+the page keeps its position, loop and layer volumes, then resumes. This makes the edit-listen loop
+short without a separate editor.
+
+## 5. Write notes, then revise
+
+The notes box is for listening notes, not a second song file. Write what you hear and what to change:
+
+```text
+Too bright in bars 5-8; the lead sits above the pad.
+Boss layer needs to enter more slowly; try a longer fade in game.
+Bar 7 feels empty after the drums drop out.
+```
+
+`notes.md` is plain Markdown with one section per song file name:
+
+```markdown
+# Audition notes
+
+## ashen-gate.song
+
+Too bright in bars 5-8; the lead sits above the pad.
+Boss layer needs to enter more slowly; try a longer fade in game.
+
+## frost-hall.song
+
+Bar 7 feels empty after the drums drop out.
+```
+
+An agent reads `notes.md` after the listening pass, changes the named bars or tracks, runs
+`npm run check:songs` and `npm run balance -- <song>`, and then asks for another listen. Keep the
+section heading exactly the file name so the page and the agent agree on which song a note belongs
+to.
+
+## 6. Hand-editing tips
+
+- Keep the header keys in the documented order; the parser rejects unknown keys.
+- Keep one track's bars on the same line count as the others. Long lines are fine, but a newline
+  does not start a new bar.
+- Use `|` at every bar boundary. Let `check:songs` report a bar that does not add up.
+- Write the duration on the first note of a phrase and let later notes inherit it, unless the
+  rhythm changes.
+- Put a `# chords:` line above the tracks when the harmony is deliberate. It makes the off-chord
+  report useful.
+- Explain deliberate clashes where they happen, with `# ok`, so the next check run does not
+  re-report them as new.
+- Change one layer or one section per listening pass. A large rewrite makes the notes useless.
+
+## 7. Wire the songs into a game
+
+Load the parsed song once per cue and reuse the engine. Route it through the host music bus and
+disable Toneweft's master chain when the game already limits its mix:
+
+```ts
+const engine = new Engine(ctx, { destination: musicBus, masterChain: false });
+engine.load(parsed.song);
+engine.setLoop({ fromBar: 5, toBar: 12 });
+engine.setLayerVolume('boss', 0);
+engine.play();
+
+// The boss enters. Fade the layer instead of loading a second song.
+engine.setLayerVolume('boss', 1, 1.5);
+
+// The boss leaves.
+engine.setLayerVolume('boss', 0, 1.5);
+```
+
+Call `engine.dispose()` when the scene tears down. Do not close the host `AudioContext`; the game
+owns it and its SFX. Start playback only after the first user gesture has resumed the context.

@@ -13,16 +13,20 @@ Local checkout: `/home/sz/code/toneweft`
 2. [docs/plan.md](docs/plan.md) — the design decisions, Emberfall integration plan, current state,
    API roadmap and open questions.
 3. [docs/song-format.md](docs/song-format.md) — the text score format.
-4. The source files for the area you are changing.
+4. [docs/workflow.md](docs/workflow.md) — composing, checking, auditioning and wiring songs.
+5. The source files for the area you are changing.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # browser demo
+npm run preview    # preview a production build
 npm test           # unit tests
 npm run typecheck  # strict TypeScript check
 npm run build      # library bundle + .d.ts files
+npm run audition -- examples         # dev-only audition page for a song folder
+npm run check:audition               # browser check of the audition page
 npm run check:songs                  # parse every song, report clashes and off-chord notes
 npm run report:song                  # per-track song report
 npm run balance -- examples/demo.song  # per-track offline balance check
@@ -37,8 +41,8 @@ Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For 
 song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
 `npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`.
 For changes to audio scheduling, voices, style effects or `dispose()`, also run the browser demo and
-listen to it. Vitest has no Web Audio or DOM, so unit tests cannot prove that a change sounds or
-schedules correctly.
+listen to it. For changes to the audition page or server, run `npm run check:audition`. Vitest has
+no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedules correctly.
 
 ## Layout
 
@@ -49,8 +53,8 @@ src/index.ts  public exports
 src/demo.ts   browser demo
 examples/     demo song
 tests/        unit tests and fixture song
-docs/         plan and song format
-tools/        song checks, report, browser balance/scheduler checks
+docs/         plan, song format and workflow
+tools/        song checks, audition page, browser balance/scheduler checks
 ```
 
 ## Product boundary
@@ -66,10 +70,10 @@ Toneweft owns:
 Toneweft does **not** own:
 
 - a full app UI, dial, playlist, jukebox or PWA
+- an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
 - a song library
 - song-generation/arranger scripts
 - a general SFX system (keep host game SFX separate for now)
-- a DAW or editor
 
 Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
 this repo.
@@ -79,24 +83,30 @@ this repo.
 The initial extraction is complete:
 
 - core music/audio code copied from Drumline Radio
-- radio UI, song library, PWA and tools omitted
+- radio UI, song library, PWA and radio tools omitted
 - `src/index.ts` public exports
 - browser demo and demo song
 - unit tests and fixture song
 - library build with type declarations
+- game API: output routing, `dispose()`, bar loops and layer fades
+- dev-only audition page for listening, notes and balance runs
+- docs coverage test for npm scripts, `Engine` members and track options
 
 Current known limitations, in priority order:
 
-1. No custom style registration.
+1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. No package is published yet.
-4. There is no SFX API, by design.
+3. There is no `loop:` song header; loops are set through `Engine.setLoop()`.
+4. No package is published yet.
+5. There is no SFX API, by design.
 
 ## Next milestone
 
 Extend the engine in [docs/plan.md](docs/plan.md):
 
 - custom style registration, or a built-in dark-fantasy style
+- a `loop:` song header
+- optional radio metadata headers
 - game checks for headroom and layer balance
 
 Keep the public API small. Do not add radio/playlist/editing features.

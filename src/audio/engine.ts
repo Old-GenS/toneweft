@@ -621,7 +621,14 @@ export class Engine {
       const to = v + LOOKAHEAD;
       const segments = playSegments(from, to, this.startPos, this.loopValue, this.timelineValue.duration);
       for (const segment of segments) {
-        if (segment.offset > 0 && this.loopValue) this.scheduleLoopVolumes(segment, this.loopValue);
+        // Book a pass's `vol@` curve once, when that pass starts, not on every tick inside it.
+        if (
+          segment.offset > 0 &&
+          this.loopValue &&
+          segment.songFrom === this.loopValue.start
+        ) {
+          this.scheduleLoopVolumes(segment, this.loopValue);
+        }
         for (const note of notesBetween(this.timelineValue, segment.songFrom, segment.songTo)) {
           this.scheduleNote(note, segment.offset);
         }

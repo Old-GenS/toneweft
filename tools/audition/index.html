@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toneweft audition</title>
+    <style>
+      :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #0d0b12; color: #eee6d8; }
+      header { padding: 1.25rem 1rem .5rem; }
+      h1 { margin: 0; font-size: 1.35rem; letter-spacing: .04em; }
+      header p { margin: .35rem 0 0; color: #a79bb6; font-size: .8rem; line-height: 1.4; }
+      main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .9rem; padding: 1rem; }
+      .card { min-width: 0; border: 1px solid #3d3347; border-radius: .8rem; background: #16111d; padding: .85rem; }
+      .card h2 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+      .file { color: #d6b7ff; font-size: .72rem; overflow-wrap: anywhere; }
+      .meta { color: #a79bb6; font-size: .75rem; line-height: 1.5; margin: .35rem 0; overflow-wrap: anywhere; }
+      .check { color: #9fd0a5; font-size: .75rem; margin: .4rem 0; }
+      .check.bad { color: #ff9b9b; }
+      .row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .5rem; }
+      button, select, input, textarea { font: inherit; font-size: .78rem; }
+      button, select { padding: .4rem .6rem; border-radius: .4rem; border: 1px solid #5c4b6e; background: #241b2f; color: inherit; }
+      button { cursor: pointer; }
+      button:hover { background: #332542; }
+      button:disabled { opacity: .5; cursor: default; }
+      input[type="number"] { width: 4rem; padding: .3rem; border-radius: .35rem; border: 1px solid #5c4b6e; background: #1b1424; color: inherit; }
+      input[type="checkbox"] { accent-color: #c98cff; }
+      label { font-size: .75rem; color: #a79bb6; }
+      .position { min-height: 1.2em; color: #f0c98a; font-size: .75rem; margin-top: .4rem; }
+      .error { min-height: 1.1em; color: #ff9b9b; font-size: .72rem; }
+      .layers { display: flex; flex-wrap: wrap; gap: .2rem .8rem; margin-top: .4rem; }
+      textarea { width: 100%; min-height: 4.5rem; margin-top: .5rem; padding: .4rem; border-radius: .4rem; border: 1px solid #5c4b6e; background: #1b1424; color: inherit; resize: vertical; }
+      pre { max-height: 12rem; overflow: auto; margin: .5rem 0 0; padding: .5rem; border: 1px solid #3d3347; border-radius: .4rem; background: #0d0b12; color: #cfc4dc; font-size: .7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .status { color: #9fd0a5; font-size: .72rem; min-height: 1.1em; }
+      .hidden { display: none; }
+      @media (max-width: 400px) {
+        header, main { padding-left: .6rem; padding-right: .6rem; }
+        .card { padding: .7rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Toneweft audition</h1>
+      <p>Dev-only listening and review page. It loads the <code>.song</code> files in the folder you started it on; it never ships in the library.</p>
+    </header>
+    <main id="cards"></main>
+    <script type="module" src="/tools/audition/audition.ts"></script>
+  </body>
+</html>

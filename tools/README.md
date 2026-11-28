@@ -6,7 +6,8 @@ Dev scripts for writing and checking Toneweft songs. None of this ships in the l
 |---|---|
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
-| `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, game API, patch levels, patch timbre |
+| `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
+| `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, game API, audition page, patch levels, patch timbre |
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
 and need no server running; each closes its server and browser when it finishes, fails, or is
@@ -53,6 +54,26 @@ mean velocity and spread, and how many bars are unique (a low number means a loo
 adds the interval mix — repeats, steps, leaps — and how often the line rests. An 8-bar energy map
 shows where the song opens up and where it thins out. The flags at the end are heuristics (busy,
 flat velocity, never rests, high register), not failures; they point at something to listen for.
+
+## Audition page
+
+```bash
+npm run audition -- examples
+```
+
+It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
+`Audition: <url>` and the folder, and runs until Ctrl+C. The page reads the `.song` files and
+`notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
+title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
+`check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
+a position display, **Run balance**, and a notes box that saves a `## <file name>` section to
+`notes.md`. It watches the folder and reloads a changed card, keeping a playing song's position,
+loop and layer volumes. It is a review tool, not an editor.
+
+`npm run check:audition` copies `examples/demo.song` to a temp folder, starts this server and drives
+the page in headless Chromium: the card list, playback, a layer checkbox, saving a note, and live
+reload after the song file changes. It prints one JSON line per sub-check and a final
+`{ "ok": true|false }`.
 
 ## Browser checks
 
@@ -105,9 +126,10 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   no burst: `npm run check:stall`.
 - **game-api:** builds a short inline song and checks the game-facing engine API in headless
   Chromium: music reaches an injected destination with and without the master chain, a bar loop
-  keeps playing without ending or booking notes late, a boss layer fades off and on, and `dispose()`
-  silences the engine and ignores later calls. It prints one JSON line per sub-check and a final
-  `{ "ok": true|false }`: `npm run check:game-api`.
+  keeps playing without ending or booking notes late, a `vol@` loop does not cancel its scheduled
+  volumes on every tick, a boss layer fades off and on, and `dispose()` silences the engine and
+  ignores later calls. It prints one JSON line per sub-check and a final `{ "ok": true|false }`:
+  `npm run check:game-api`.
 - **levels:** renders the same four-note phrase on each bank patch offline and prints its RMS and
   peak, to level-match a new patch to the one it replaces before a style swaps it in. Match RMS
   within about 1 dB; for a plucked or struck patch that rings out, split the difference with the

@@ -1,6 +1,6 @@
 # Toneweft: design, research and delivery plan
 
-Status: game API (routing, dispose, loops, layers) done; custom styles next
+Status: game API and audition page done; custom styles next
 Last updated: 2026-11-28
 
 ## 1. What Toneweft is
@@ -124,11 +124,13 @@ Rejected names and why:
 
 ### 5.3 Current state
 
-- Commit: `4e66d71 Extract Toneweft from Drumline Radio`
-- `npm run typecheck`: passes
-- `npm test`: 172 tests pass
-- `npm run build`: passes; library bundle is about 94 KB (24 KB gzipped)
-- Browser demo serves successfully with `npm run dev`
+- `npm run typecheck`: passes for the library, tools and tests.
+- `npm test`: passes, including the parser, timing, audio-helper, WAV, notes and docs coverage tests.
+- `npm run build`: passes; the library bundle and declarations are built from `src/index.ts`.
+- Browser demo serves successfully with `npm run dev`.
+- Game API browser check passes for routing, loops, loop-volume rebooking, layers and `dispose()`.
+- Dev-only audition page starts with `npm run audition -- <dir>`; its browser check passes cards,
+  playback, layers, notes and live reload.
 
 ## 6. Architecture
 
@@ -164,6 +166,10 @@ Key properties:
 ### Current limitations to fix in Toneweft
 
 - No custom style registration; styles are a fixed union.
+- No `loop:` song header; a host sets loops with `Engine.setLoop()`.
+- No optional radio metadata headers.
+- No headroom or layer-balance game checks yet.
+- `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
 - No SFX system (by design; SFX stay in the host app for now).
 - No package publish yet.
 - `src/index.ts` exports the current core and the game API types; there is no separate facade.
@@ -350,14 +356,14 @@ is the better long-term design.
 - output routing
 - browser check for lifecycle and routing
 
-### Phase 2 — loops, layers, styles (done except custom styles)
+### Phase 2 — loops, layers, styles (loops and layers done; custom styles next)
 
 - bar loop API and tests
 - layer volume/fade API and tests
 - custom style registration or a built-in dark-fantasy style (next)
 - browser demo showing a loop + layer fade
 
-### Phase 3 — Emberfall adapter
+### Phase 3 — Emberfall adapter (planned)
 
 Keep Emberfall's current public audio facade:
 
@@ -380,7 +386,7 @@ Internally:
 - keep SFX code untouched for the first pass
 - put the new path behind `USE_TONEWEFT` while validating
 
-### Phase 4 — compose Emberfall songs
+### Phase 4 — compose Emberfall songs (planned)
 
 - 7 songs: menu, map, ashen, whisper, frost, sanctum, throne
 - 32–64 bar loops, using the current BPM/root/mode/motif as seeds
@@ -390,7 +396,7 @@ Internally:
 - loop points at clean bar boundaries
 - leave headroom for SFX
 
-### Phase 5 — rollout
+### Phase 5 — rollout (planned)
 
 1. Menu/map behind the flag.
 2. One realm + boss layer.
@@ -413,12 +419,19 @@ Internally:
 
 ### Toneweft
 
-- `npm test` — parser, timing, patches, styles, strings, WAV, demo song.
-- `npm run typecheck` — strict TypeScript.
+- `npm test` — parser, timing, patches, styles, strings, WAV, demo song, notes and docs coverage.
+- `npm run typecheck` — strict TypeScript for the library, tools and tests.
 - `npm run build` — library bundle and declarations.
 - `npm run dev` — manual browser demo; Vitest has no Web Audio.
-- Add browser checks for loop seam, layer fade, destination routing and `dispose()` once the API
-  exists. A headless browser or a small Playwright harness is acceptable.
+- `npm run check:songs` — parse songs, report clashes and off-chord notes.
+- `npm run report:song` — per-track density, register, dynamics and energy report.
+- `npm run balance -- <song>` — per-track offline playing-loudness balance check.
+- `npm run check:late` — scheduler late-note browser check.
+- `npm run check:stall` — scheduler stall browser check.
+- `npm run check:game-api` — routing, loop, loop-volume, layer and `dispose()` browser check.
+- `npm run check:audition` — audition page browser check.
+- `npm run levels -- <patch:note,...>` — patch level check.
+- `npm run timbre -- <style> <patch,...>` — patch timbre check.
 
 ### Emberfall
 
@@ -449,15 +462,17 @@ Internally:
 2. Implement `dispose()` — done.
 3. Add bar loop points — done.
 4. Add layer volumes and fades — done.
-5. Add custom style registration or a dark-fantasy style.
-6. Extend the demo to show loop + boss layer — done.
-7. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
+5. Extend the demo to show loop + boss layer — done.
+6. Add the dev-only audition page and docs coverage test — done.
+7. Add custom style registration or a dark-fantasy style.
+8. Add a `loop:` song header and optional radio metadata headers.
+9. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
    layer-balance check (balance with the boss layer off and on), and a headroom check (music
    loudness under a target so host SFX sit on top).
-8. Validate the package against a fresh Vite consumer.
-9. Integrate behind a flag in Emberfall.
-10. Compose the 7 Emberfall songs.
-11. Remove the old Emberfall music engine after parity.
+10. Validate the package against a fresh Vite consumer.
+11. Integrate behind a flag in Emberfall.
+12. Compose the 7 Emberfall songs.
+13. Remove the old Emberfall music engine after parity.
 
 ## 14. Commands and links
 
@@ -474,11 +489,16 @@ npm run build
 - Drumline Radio: https://github.com/stansz/drumline-radio
 - Emberfall: https://github.com/Old-GenS/Emberfall
 
-## 15. Song quality tools
+## 15. Song quality and audition tools
 
 The song-quality tools were ported from Drumline Radio's `tools/`, with Toneweft paths, commands,
 and a shared browser-server helper. They are dev-only and do not ship in the library.
 
+- **Audition page** (`npm run audition -- <songs dir>`): a dev-only page that lists every `.song` in
+  a folder as a cue card, with playback, style, bar-loop and seam controls, layer checkboxes, live
+  reload, check results, an on-demand balance run and per-song notes saved to `notes.md`. The page
+  imports `src/` and the shared `tools/check/analyze.ts`, never ships in the library bundle, and is
+  a listening/review tool rather than an editor.
 - **Song check** (`npm run check:songs`): parses every song in `examples/` (or `CHECK_DIR`), fails
   on parse errors, and reports semitone clashes between pitched parts and the pad or bass under
   them. `# chords:` comment maps add an off-chord report; `# ok` comments explain deliberate notes.
@@ -502,6 +522,9 @@ and a shared browser-server helper. They are dev-only and do not ship in the lib
 - **Patch timbre** (`npm run timbre -- <style> <patch,...> [midi]`): starts its own server and
   renders one note per named style patch offline, printing its harmonic count, spectral centroid,
   and first 12 harmonics.
+- **Audition check** (`npm run check:audition`): starts the audition server on a temp song folder
+  and drives the page in headless Chromium, checking the card list, playback, a layer checkbox,
+  saving a note, and live reload after the song file changes.
 
 `tools/browser/cdp.mjs` drives headless Chromium over the DevTools protocol with Node's built-in
 WebSocket; `tools/browser/server.mjs` starts and closes the Vite server each browser check uses.

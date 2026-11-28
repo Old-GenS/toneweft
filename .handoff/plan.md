@@ -1,202 +1,206 @@
 ## Goal
 
-Add Toneweft's game-facing engine API to the existing `Engine` class (no separate facade):
-injected output node, optional master chain, `dispose()`, bar-based loop points, and track
-layers with volume fades. Extend the demo to exercise loop + layer fade, add unit tests for the
-pure parts, and add one headless-browser check for routing, loop, layers and dispose.
+Three pieces of work in one run:
 
-Custom style registration, a dark-fantasy style, a `loop:` song header and making the radio
-metadata headers optional are NOT part of this task.
+1. Fix a loop bug in `src/audio/engine.ts`: `scheduleLoopVolumes` runs on every scheduler tick
+   after the first wrap instead of once per loop pass.
+2. Add a dev-only **audition page**: `npm run audition -- <songs dir>` lists every `.song` in a
+   folder with playback, loop-seam, layer and style controls, live reload when a file changes,
+   per-song check results, an on-demand balance run, and a per-song notes box that saves to
+   `<songs dir>/notes.md`. It is a review/listening tool, not an editor. It never ships in the
+   library bundle.
+3. A full **documentation pass** so every doc matches the code, plus a test that fails when npm
+   scripts, `Engine` public members or track options are missing from the docs.
 
 ## Files to touch
 
-- `src/audio/engine.ts`
-- `src/music/song.ts` — `layer=` track option
-- `src/music/timing.ts` — pure loop helpers
-- `src/index.ts` — export new types/functions
-- `src/demo.ts`, `index.html` — demo controls
-- `examples/demo.song` — add a boss-layer track
-- `tests/song.test.ts`, `tests/timing.test.ts` — new tests
-- `tools/browser/game-api.mjs` — new browser check
-- `package.json` — one script
-- `docs/song-format.md`, `docs/plan.md`, `README.md`, `AGENTS.md`, `tools/README.md`
+- `src/audio/engine.ts` — loop-volume fix only
+- `tools/check/analyze.ts` — new, pure song analysis extracted from `songs.check.ts`
+- `tools/check/songs.check.ts` — use `analyze.ts`, same output
+- `tools/audition/server.mjs` — new
+- `tools/audition/index.html` — new
+- `tools/audition/audition.ts` — new
+- `tools/audition/notes.mjs` — new, pure notes.md read/merge helpers
+- `tools/browser/audition.mjs` — new browser check
+- `tools/browser/game-api.mjs` — add a `loop-volumes` sub-check
+- `tests/notes.test.ts` — new
+- `tests/docs.test.ts` — new
+- `tsconfig.node.json` — include `tools/**/*.ts` already; add nothing unless needed
+- `package.json` — scripts
+- `README.md`, `AGENTS.md`, `docs/plan.md`, `docs/song-format.md`, `docs/workflow.md` (new),
+  `tools/README.md`
 
 ## Steps
 
-1. Run `npm ci`.
+1. Run `npm ci`. Then save baselines (outside the repo):
+   `CHECK_DETAIL=1 npm run check:songs > /tmp/check-examples.before.txt 2>&1` and
+   `CHECK_DIR=tests/fixtures CHECK_DETAIL=1 npm run check:songs > /tmp/check-fixtures.before.txt 2>&1`.
 
-2. **`layer=` track option** (`src/music/song.ts`):
-   - Add `layer: string` to `interface Track`, default `'base'` for every track.
-   - In the track-header option loop add `key === 'layer'`: value must match
-     `/^[a-z][a-z0-9-]*$/`, else `err(lineNumber, \`invalid layer '${value}'\`)`.
-   - Tests in `tests/song.test.ts`: default is `'base'`; `layer=boss` parses; `layer=Boss` and
-     `layer=` produce a line-numbered `invalid layer` error.
+2. **Loop-volume fix** (`src/audio/engine.ts`, `tick()`): call
+   `this.scheduleLoopVolumes(segment, this.loopValue)` only when `segment.offset > 0`,
+   `this.loopValue` is set, and `segment.songFrom === this.loopValue.start` (the first segment of
+   a new pass). Change nothing else in the scheduler.
 
-3. **Pure loop helpers** (`src/music/timing.ts`):
+3. **`loop-volumes` sub-check** (`tools/browser/game-api.mjs`): add a fifth sub-check using the
+   existing inline 240 BPM 4-bar song with the base track given `vol@2-3=0.3..1` (check
+   `docs/song-format.md` for exact ramp syntax). Before playing, wrap
+   `AudioParam.prototype.cancelScheduledValues` in the page to count calls. `setLoop({ fromBar: 2,
+   toBar: 3 })`, play, wait 1 s, reset the counter, wait 4 s (about two wraps), read it. Pass if
+   the count is `<= 3 * (number of tracks) * 3` (at most three wraps' worth) and the existing late
+   instrumentation shows `late === 0`. Print it as a JSON line like the others; include it in the
+   final `ok`.
+
+4. **Extract song analysis** to `tools/check/analyze.ts` (pure TS: imports only from `src/`,
+   no `node:` modules, no vitest), so the browser page can use it:
    ```ts
-   export interface LoopRegion { fromBar: number; toBar: number; start: number; end: number }
-   export function loopRegion(song: Song, fromBar: number, toBar: number): LoopRegion
-   export interface PlaySegment { songFrom: number; songTo: number; offset: number }
-   export function playSegments(from: number, to: number, startPos: number,
-     region: LoopRegion | null, duration: number): PlaySegment[]
+   export interface SongAnalysis {
+     ok: boolean; errors: string[];        // parse errors (first 3) when !ok
+     seconds: number; bars: number;
+     clashes: number; explained: number; offChord: number | null;  // null: no `# chords:`
+     clashByTrack: Record<string, number>;
+     details: string[];                     // the CHECK_DETAIL lines
+     unusedOk: string[];
+   }
+   export function analyzeSong(text: string): SongAnalysis
    ```
-   - `fromBar`/`toBar` are `BarInfo.number` values (a pickup is bar 0), both inclusive.
-     `start` = seconds at `fromBar`'s `startTick`; `end` = seconds at `toBar`'s
-     `startTick + ticks`. Throw `RangeError` unless both are integers present in `song.bars`
-     and `fromBar <= toBar`.
-   - Playback runs on a *virtual* clock `v` (seconds since playback start, plus `startPos`).
-     `playSegments` maps the virtual window `[from, to)` onto song time: returns segments in
-     order, each meaning "song time `[songFrom, songTo)` sounds at virtual time `songTime +
-     offset`". Rules: with `region === null`, or `startPos >= region.end`, it is one segment
-     `{ songFrom: from, songTo: min(to, duration), offset: 0 }` (empty array if
-     `from >= duration`). Otherwise virtual time runs straight up to `region.end`, then wraps:
-     virtual `region.end + k*L + x` (L = `end - start`, `0 <= x < L`) is song time
-     `region.start + x`, with `offset = region.end - region.start + k*L`. A window crossing a
-     wrap returns one segment per pass. Never returns a zero-length segment.
-   - Also export `loopedPosition(v: number, startPos: number, region: LoopRegion | null): number`
-     returning the song position for virtual time `v` with the same rules.
-   - Tests in `tests/timing.test.ts`: `loopRegion` start/end on a 4/4 120 BPM song (bar = 2 s)
-     and with a pickup; `RangeError` cases; `playSegments` with no loop, a window inside one
-     pass, a window crossing one wrap (two segments with correct offsets), a window spanning
-     more than two passes, and `startPos >= region.end`; `loopedPosition` before, at, and after
-     several wraps.
+   Move `parseOkLines`, the clash counting, `# chords:` off-chord counting and detail-line
+   building out of `songs.check.ts` into it. `songs.check.ts` keeps file discovery, env vars,
+   `SIBLINGS`, printing and pass/fail, and calls `analyzeSong`. Its printed output must be
+   byte-identical to the step 1 baselines.
 
-4. **Engine options** (`src/audio/engine.ts`):
-   ```ts
-   export interface EngineOptions { destination?: AudioNode; masterChain?: boolean }
-   constructor(ctx: BaseAudioContext, options: EngineOptions = {})
-   ```
-   - `destination` defaults to `ctx.destination`; `this.volume` connects to it instead of
-     `ctx.destination`.
-   - `masterChain` defaults to `true` (current behaviour, unchanged). With `false`:
-     `lowpass → volume` directly (compressor, makeup, limiter and clip are not created or not
-     connected), the crackle/air bed gains connect to `volume` instead of `clip`, and the
-     analyser splitter is fed from the node that feeds `volume`.
-   - `renderSong()` keeps its signature and calls `new Engine(ctx)` (defaults).
+5. **Notes helpers** `tools/audition/notes.mjs` (pure ESM, no I/O):
+   - `parseNotes(markdown) → Map<string, string>`: sections are `## <song file name>` headings;
+     text under each heading up to the next `## ` is that song's note (trimmed). Text before the
+     first heading is ignored on read.
+   - `mergeNote(markdown, song, text) → string`: replaces that song's section (or appends
+     `## <song>\n\n<text>\n` at the end), keeps every other section and any preamble unchanged;
+     empty `text` removes the section. A new file starts with `# Audition notes\n\n`.
+   - `tests/notes.test.ts`: parse empty/one/two sections; merge add, replace, remove, preamble
+     kept, other sections byte-identical.
 
-5. **`dispose()`** (`src/audio/engine.ts`):
-   - Track every `setTimeout` the engine starts (the `buildChannels` grace timer) and clear them.
-   - `dispose()`: `stopAll()`, clear pending timeouts, disconnect every track channel node and
-     every node the engine created (mix, dry/wet, crush, lowpass, master-chain nodes, volume,
-     splitter, analysers, reverb, delay, feedback, bed gains), set `onEnded = null`, set a
-     private `disposed` flag. Never close the `AudioContext`.
-   - Idempotent. After dispose, `load`, `play`, `pause`, `seek`, `setStyle`, `setVolume`,
-     `setLoop`, `setLayerVolume` return immediately without touching nodes; getters still work.
-   - Public getter `disposed: boolean`.
+6. **Audition server** `tools/audition/server.mjs`:
+   - `export async function startAudition(dir, { port = 0 } = {}) → { url, close }`; when run
+     directly (`node tools/audition/server.mjs [dir]`, default `examples`), starts it on port
+     5180 (fall back to a free port), prints `Audition: <url>` and the folder, and runs until
+     Ctrl+C.
+   - Creates a Vite dev server with `root` = repo root, `logLevel: 'error'`, and a plugin that
+     serves `tools/audition/index.html` at `/` (via `configureServer` middleware or by setting
+     the page path; the URL printed must open the audition page) and these JSON endpoints, all
+     reading from the absolute `dir` on every request:
+     - `GET /__audition/songs` → `[{ file, text }]` for every `*.song` directly in `dir`, sorted.
+     - `GET /__audition/notes` → `{ notes: { [file]: text } }` from `dir/notes.md` (empty if absent).
+     - `POST /__audition/notes` body `{ file, text }` → writes `dir/notes.md` with `mergeNote`;
+       reject a `file` that is not an existing `*.song` in `dir` (400).
+     - `POST /__audition/balance` body `{ file }` → runs
+       `node tools/browser/balance.mjs <abs path> [style]` as a child process (one at a time; 409
+       if one is running), returns `{ code, output }` with stdout+stderr.
+   - Watches `dir` with `server.watcher.add(dir)`; on add/change/unlink of a `*.song` sends
+     `server.ws.send({ type: 'custom', event: 'audition:changed', data: { file } })`.
+   - `close()` closes the Vite server.
 
-6. **Loop points** (`src/audio/engine.ts`):
-   - `setLoop(loop: { fromBar: number; toBar: number } | null): void` and getter
-     `loop: LoopRegion | null`. Builds the region with `loopRegion` (lets its `RangeError`
-     through). Throws `Error('no song loaded')` if no song. `load()` clears the loop.
-   - The scheduler uses the virtual clock: `v = ctx.currentTime - startCtx + startPos`. `tick()`
-     books the virtual window `[max(scheduledUntil, v - LATE_OK), v + LOOKAHEAD)` by calling
-     `playSegments(...)` and, for each segment, `notesBetween(timeline, songFrom, songTo)`;
-     each note's context time is `startCtx + (note.start + offset - startPos)`. `scheduledUntil`
-     is now virtual time. `scheduleNote` takes the context time (or the offset) instead of
-     computing it from `note.start` alone.
-   - `position` returns `loopedPosition(v, startPos, loop)` while playing.
-   - While a loop is active (and `startPos < loop.end`) the end-of-song check in `tick()` never
-     fires and `onEnded` is not called.
-   - Notes that started before `loop.end` ring out normally across the seam; voices are never
-     stopped at the seam.
-   - `vol@` automation: when booking crosses a wrap, book that pass's curve: at the context time
-     of the wrap, set each channel's fader to its value at `loop.start` and add the curve points
-     inside `(loop.start, loop.end)` for that pass (same formula as `scheduleTrackVolumes`).
-   - `setLoop` while playing must not stop sounding voices: cancel voices booked to start after
-     now (as `rebook()` does), set `startPos` to the current song position, `startCtx` to now,
-     `scheduledUntil` to `startPos`, re-apply track volumes from that position, and book again.
-     Generalise `rebook()` so `setStyle` and `setLoop` share this path.
-   - `seek()` keeps its current behaviour; the loop then applies from the new position by the
-     rules above (a seek past `loop.end` plays to the end without looping).
+7. **Audition page** `tools/audition/index.html` + `tools/audition/audition.ts`:
+   - Same visual language as the repo's `index.html` (dark, monospace), layout works at 360 px
+     wide. One shared `AudioContext` created on first click; one `Engine`.
+   - Fetches songs and notes; renders one **cue card** per song: file name, title, style, key,
+     tempo, bars, duration, layers; check line from `analyzeSong` (`parse error: …` in red, else
+     `N clashes (+E explained) · off-chord N|–`).
+   - Card controls: Play/Stop (playing one card stops the other), style `<select>`
+     (`STYLES`), Loop checkbox with `from`/`to` bar number inputs (default whole song: first
+     numbered bar to last), **Seam** button (sets the loop if off, seeks to
+     `max(loop.start, loop.end - 2 bars' seconds)` and plays), one checkbox per layer other than
+     `base` (unchecked = `setLayerVolume(layer, 0, 1.5)`, checked = `1`, default checked),
+     position display `bar N · m:ss`, **Run balance** button showing the returned output in a
+     `<pre>`, and a notes `<textarea>` with **Save note** (POSTs, shows `Saved`).
+   - Invalid loop input (the engine throws `RangeError`) shows the message on the card, never
+     throws out of the handler.
+   - Live reload: `import.meta.hot.on('audition:changed', …)` re-fetches songs and re-renders
+     the changed card, keeping its notes textarea contents if unsaved. If the changed song is
+     playing: remember position, loop and layer volumes, `load` the new song, restore loop (clear
+     it if now invalid) and layer volumes, `seek` to the old position (clamped) and play.
+   - Exposes `window.__audition = { engine, cards }` (cards: array of `{ file, title }`) for the
+     browser check.
 
-7. **Layers** (`src/audio/engine.ts`):
-   - Per track channel add a `layerGain: GainNode` between `channel.gain` and its outputs:
-     `gain → layerGain → pan`, `layerGain → reverbSend`, `layerGain → delaySend`.
-   - Private `layerVolumes = new Map<string, number>()` (unset layer = 1). Survives `load()`.
-   - `setLayerVolume(layer: string, value: number, fadeSeconds = 0): void`: clamp value to
-     `[0, 1]`, store it, and for every channel whose `track.layer === layer`: cancel-and-hold at
-     now (same fallback as `scheduleTrackVolumes`), then `linearRampToValueAtTime(value, now +
-     max(fadeSeconds, VOLUME_GLIDE))`. Unknown layer names are stored without error.
-   - `getLayerVolume(layer: string): number` and getter `layers: string[]` (distinct layer names
-     of the loaded song in track order; `[]` with no song).
-   - New channels from `buildChannels` start `layerGain` at the stored value for their layer.
+8. **Browser check** `tools/browser/audition.mjs` (`npm run check:audition`): copy
+   `examples/demo.song` into a fresh `mkdtemp` folder, `startAudition(tmp)`, `openEdge()`,
+   open the URL. Check, printing one JSON line each and a final `{ "ok": … }`, exit 0 only if all
+   pass, always closing browser, server and deleting the temp folder:
+   - `cards`: `window.__audition.cards` has one entry with file `demo.song`; the card text
+     contains `clashes`.
+   - `play`: click the card's Play; after 1 s `engine.playing === true`.
+   - `layer`: uncheck the `boss` layer checkbox; after 2 s `engine.getLayerVolume('boss') === 0`.
+   - `notes`: type `too bright` in the notes box, click Save note; after 0.5 s
+     `<tmp>/notes.md` contains `## demo.song` and `too bright`.
+   - `reload`: rewrite `<tmp>/demo.song` with its `title:` changed to `Reloaded Demo`; within
+     3 s the card text contains `Reloaded Demo` and `engine.playing === true`.
+   Do not run Run balance in this check.
 
-8. **Exports** (`src/index.ts`): export type `EngineOptions`; `LoopRegion`, `PlaySegment`,
-   `loopRegion`, `playSegments`, `loopedPosition` come through `export * from './music/timing'`
-   already — verify.
+9. **package.json**: add `"audition": "node tools/audition/server.mjs"` and
+   `"check:audition": "node tools/browser/audition.mjs"`. Confirm `npm run build` does not bundle
+   anything from `tools/audition` (library entry is `src/index.ts`).
 
-9. **Demo song** (`examples/demo.song`): add a track after `drums`:
-   `track boss role=lead2 layer=boss` — 8 bars, a sustained higher counter-melody in A minor
-   (half and whole notes, A4–E5 range, diatonic to the existing chords). Then run
-   `npm run check:songs`; it must report 0 clashes for `demo.song` (adjust notes until it does).
+10. **Documentation pass.** Read the current code first; every statement must match it.
+    - `README.md` — rewrite with these sections: what Toneweft is (one paragraph); Status (what
+      works now); Quick start (`npm install`, `npm run dev`, `npm run audition`); Library API with
+      runnable snippets for `parseSong`, `new Engine(ctx, { destination, masterChain })`, `load`,
+      `play`/`pause`/`seek`, `setStyle`, `setVolume`, `setLoop`, `setLayerVolume`,
+      `getLayerVolume`, `layers`, `loop`, `position`, `duration`, `playing`, `onEnded`,
+      `levels`, `dispose`, `renderSong` + `encodeWav`; a short Game integration example (host
+      `AudioContext` + music bus, `masterChain: false`, resume on first gesture, boss layer
+      fade, dispose on teardown); Writing songs (link to `docs/song-format.md` and
+      `docs/workflow.md`); Scripts table listing **every** `package.json` script; Layout;
+      Roadmap (custom styles / dark-fantasy style, `loop:` header, optional radio metadata
+      headers, headroom and layer-balance checks, publish); License.
+    - `docs/workflow.md` (new) — the composing workflow for a game developer or an agent: write
+      a cue sheet (include a copyable template: cue name, game state, mood, tempo, key/mode,
+      bars, loop bars, layers and what each adds, style, notes); write the `.song` files;
+      `npm run check:songs` / `report:song` / `balance`; `npm run audition -- <dir>` to listen;
+      write notes in the page; the agent reads `notes.md` and revises; hand-editing tips; wiring
+      the songs into a game with `setLoop` and `setLayerVolume`.
+    - `docs/song-format.md` — make sure every track option the parser accepts is documented
+      (`role`, `inst`, `vol`, `vol@…`, `vol.<style>`, `inst.<style>`, `pan`, `layer`) and that
+      the header table matches `REQUIRED_HEADER_KEYS` and the optional keys in
+      `src/music/song.ts`.
+    - `tools/README.md` — add `audition` and `check:audition`; make sure every tool script is
+      described.
+    - `AGENTS.md` — update Read-before-changing (add `docs/workflow.md`), Commands (every npm
+      script), Layout (add `tools/audition/`), Current state, Current known limitations, and Next
+      milestone (custom style registration or a dark-fantasy style; `loop:` header; optional
+      radio metadata headers; headroom and layer-balance checks). Add `check:audition` to the
+      before-committing list for audition changes. Product boundary: state that the audition page
+      is a dev-only review tool and that an editor/DAW is still out of scope.
+    - `docs/plan.md` — Status line: "game API and audition page done; custom styles next";
+      §5.3 Current state and §6 current limitations updated; §10 phases marked; §11 Testing lists
+      every check; §13 Next steps renumbered with done items marked done; add the audition page
+      to §15 (rename to "Song quality and audition tools"). Keep every other section's text.
 
-10. **Demo page** (`index.html`, `src/demo.ts`):
-    - Keep existing controls. Replace the `onEnded` seek/play loop: the Loop checkbox calls
-      `engine.setLoop({ fromBar: 1, toBar: 8 })` when checked and `engine.setLoop(null)` when
-      unchecked (call once after `load` with the initial checkbox state).
-    - Add a `Boss layer` checkbox (id `boss`, unchecked by default). On start call
-      `engine.setLayerVolume('boss', 0)`. On change: `setLayerVolume('boss', checked ? 1 : 0, 1.5)`.
-    - `onEnded` only sets the status text `Ended.`.
-
-11. **Browser check** `tools/browser/game-api.mjs` (pattern of `tools/browser/late.mjs`:
-    `startServer()`, `openEdge()`, page imports from `src/`, same `AudioScheduledSourceNode.start`
-    instrumentation, always closes browser and server). The page builds an inline song string at
-    `tempo: 240`, `time: 4/4` (bar = 1 s), 4 bars, with headers copied from
-    `tests/fixtures/features.song` style (title, composer, year, source, category, style, key,
-    tempo, time), two tracks: `track base role=pad` playing whole-note chords in all 4 bars and
-    `track boss role=lead layer=boss` playing quarter notes in all 4 bars. Each sub-check uses a
-    fresh `AudioContext` (resume it) and fresh `Engine`, with
-    `destination` = a `GainNode` connected to an `AnalyserNode` (fftSize 2048) that is also
-    connected to `ctx.destination`. RMS = root mean square of `getFloatTimeDomainData`, sampled
-    every 50 ms; use the max over a window. Sub-checks, each printed as one JSON line
-    `{ check, pass, ...numbers }`:
-    - `routing`: `masterChain: true`, play 1 s → RMS > 0.001. Repeat with `masterChain: false`
-      → RMS > 0.001.
-    - `loop`: `setLoop({ fromBar: 2, toBar: 3 })`, play, wait 5.5 s. Pass if `engine.playing`,
-      `onEnded` never fired, `1 <= engine.position < 3`, and instrumentation `late === 0`.
-    - `layers`: song with every base-track bar replaced by a whole rest (`r/1`); `setLayerVolume('boss',
-      0)`, play, wait 1 s, RMS over the next 0.5 s < 0.0005; then `setLayerVolume('boss', 1, 0.3)`,
-      wait 0.6 s, RMS over the next 0.5 s > 0.001.
-    - `dispose`: play 1 s, `dispose()`, wait 0.3 s; pass if RMS over the next 0.5 s < 0.0005,
-      instrumentation `n` does not increase over that 0.5 s, `engine.disposed === true`,
-      and calling `engine.play()` again does not throw and does not increase `n`.
-    - Exit 0 only if every sub-check passes; print a final `{ "ok": true|false }` line.
-    - If the song format needs different rest syntax, read `docs/song-format.md` and use it.
-
-12. **package.json**: add `"check:game-api": "node tools/browser/game-api.mjs"`.
-
-13. **Docs**:
-    - `docs/song-format.md`: document `layer=` in the track options table/section (name rules,
-      default `base`, what the engine does with it).
-    - `README.md`: Library API section — show `new Engine(ctx, { destination: musicBus,
-      masterChain: false })`, `setLoop`, `setLayerVolume`, `dispose`. Update Status and Roadmap
-      (remove the items done; keep custom styles and a `loop:` header as next).
-    - `AGENTS.md`: update "Current known limitations" (remove items 1–4; keep custom styles,
-      browser-only `renderSong`, not published, no SFX, renumbered) and "Next milestone"
-      (custom style registration or a dark-fantasy style; game checks for headroom and
-      layer balance). Add `npm run check:game-api` to Commands and to "Before committing" for
-      engine changes.
-    - `docs/plan.md`: set Status line to "game API (routing, dispose, loops, layers) done; custom
-      styles next"; in §6 "Current limitations" remove the done items; in §10 mark Phase 1 done
-      and Phase 2 done except custom styles; in §13 mark items 1–4 and 6 done.
-    - `tools/README.md`: add `game-api` to the Browser checks list.
+11. **Docs coverage test** `tests/docs.test.ts` (Vitest, `node:fs` reads):
+    - every key of `package.json` `scripts` appears as `` `npm run <key>` `` or `` `npm <key>` ``
+      (for `test`) in `README.md` or `tools/README.md`;
+    - every public `Engine` member — names found in `src/audio/engine.ts` with
+      `/^  (?:get )?([a-z]\w*)\(/gm`, excluding `constructor` and `bookOffline` (internal) and any
+      line starting with `  private` — appears in `README.md`;
+    - every track option key handled in `src/music/song.ts` (the fixed list `role`, `inst`,
+      `vol`, `vol@`, `vol.`, `inst.`, `pan`, `layer`) appears in `docs/song-format.md`;
+    - `docs/workflow.md` exists and mentions `npm run audition`.
+    Include `tests/docs.test.ts` in `tsconfig.node.json` (it already includes `tests`).
 
 ## Acceptance
 
 Run from the repo root, in order:
 
-1. `npm test` exits 0, and the output shows the new tests in `tests/song.test.ts` and
-   `tests/timing.test.ts` passing.
+1. `npm test` exits 0, and the output includes `tests/notes.test.ts` and `tests/docs.test.ts`.
 2. `npm run typecheck` exits 0.
-3. `npm run build` exits 0.
-4. `npm run check:songs` exits 0 and prints `demo.song` with `0 clashes`.
-5. `npm run check:late` exits 0 and prints JSON with `"late":0`.
-6. `npm run check:stall` exits 0.
-7. `npm run check:game-api` exits 0 and its last line is `{"ok":true}` (whitespace may differ).
-8. `npm run balance -- examples/demo.song` exits 0 (flags are allowed; record them in the report).
-9. `grep -n "ctx.destination" src/audio/engine.ts` shows it only as the default for
-   `destination` (no direct `.connect(ctx.destination)` / `.connect(this.ctx.destination)`).
-10. `git status --porcelain` lists only files from **Files to touch** (plus `.handoff/`).
+3. `npm run build` exits 0, and `grep -c audition dist/toneweft.js` prints `0`.
+4. `CHECK_DETAIL=1 npm run check:songs > /tmp/check-examples.after.txt 2>&1; diff <(grep -v -E 'Start at|Duration|[0-9]ms' /tmp/check-examples.before.txt) <(grep -v -E 'Start at|Duration|[0-9]ms' /tmp/check-examples.after.txt)` prints nothing (run in bash).
+5. Same for `CHECK_DIR=tests/fixtures` with the fixtures baseline: no diff.
+6. `npm run check:late` exits 0 with `"late":0`.
+7. `npm run check:stall` exits 0.
+8. `npm run check:game-api` exits 0; output includes a `loop-volumes` line with `"pass":true`
+   and the last line is `{"ok":true}`.
+9. `npm run check:audition` exits 0 and its last line is `{"ok":true}`.
+10. `timeout 8 npm run audition -- examples; test $? -eq 124` succeeds (server stays up until
+    killed) and the output contains `Audition: http`.
+11. `git status --porcelain` lists only files from **Files to touch** (plus `.handoff/`).
 
 ## Parallel work
 
@@ -207,33 +211,32 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside **Files to touch** when it has to; list every such file in the
   report under "outside the plan", one line each saying why.
-- Follow `AGENTS.md` architecture rules: `src/music` stays pure (no DOM/audio/Node APIs);
-  `src/audio` uses no `window`/`document`; no `AudioContext` at import time; no runtime
-  dependencies; `renderSong()` must keep working with `OfflineAudioContext`.
-- Keep `masterChain` default `true` and `destination` default `ctx.destination`, so existing
-  callers and the balance/levels/timbre tools behave exactly as before.
-- Do not change balance thresholds or any tool other than adding `game-api.mjs`.
+- Follow `AGENTS.md` architecture rules. `src/` changes are limited to step 2. The audition page
+  may import from `src/` and `tools/check/analyze.ts`; nothing in `src/` may import from
+  `tools/`.
+- No new dependencies (runtime or dev). Use Vite, Node built-ins and `tools/browser/cdp.mjs`.
+- Do not change balance thresholds or the behaviour of existing tools other than the
+  `songs.check.ts` refactor (identical output) and the added `game-api` sub-check.
 - Run one browser at a time. Headless Chromium is at
-  `/usr/lib64/chromium-browser/chromium-browser` or `/usr/bin/chromium-browser`; `cdp.mjs` finds it.
+  `/usr/lib64/chromium-browser/chromium-browser` or `/usr/bin/chromium-browser`.
 - The only checks to run are the **Acceptance** commands; don't write or run extra end-to-end
   tests, and don't run a script against a server the plan doesn't set up. If something outside
   Acceptance fails, note it in the report and finish.
-- Keep the existing code style: explanatory comments on non-obvious timing logic, strict TS.
+- Docs: plain, specific sentences; no marketing language; every command shown must work.
 
 ## Out of scope
 
-- Custom style registration, `StyleId` changes, a dark-fantasy style.
-- A `loop:` song header or any other new header/directive.
-- Making `composer`/`year`/`source`/`category` optional.
-- Loop or layer support in `renderSong()` / `bookOffline()`.
-- Crossfades between songs, section markers, `jumpTo`, stems/mute/solo, SFX.
-- Headroom or layer-balance checks.
-- Fixing balance flags in `examples/demo.song`.
+- Editing songs in the page (no editor, piano roll or score editing).
+- A read-only score view or level meters in the page.
+- Custom styles, a `loop:` header, optional metadata headers, headroom/layer-balance checks.
+- Loop/layer support in `renderSong()`.
+- Publishing the package.
 
 ## If blocked
 
-- If the virtual-clock scheduler cannot pass Acceptance 5–7 after a reasonable attempt, stop and
-  report the failing check output and the scheduler code path involved; do not weaken the checks.
-- If headless Chromium cannot produce analyser signal (RMS always 0 for `routing`), report the
-  exact numbers, mark Acceptance 7 blocked, and finish everything else.
+- If the `songs.check.ts` output cannot be kept identical, stop after step 4 and report the diff.
+- If Vite cannot serve `tools/audition/index.html` at `/`, serve it at `/tools/audition/` and
+  print that URL instead; record it in the report.
+- If headless Chromium cannot run the audition check, finish everything else, mark Acceptance 9
+  blocked with the exact error, and finish.
 - If an Acceptance command fails for a reason outside this plan, record the output and finish.
