@@ -23,11 +23,20 @@ npm run dev        # browser demo
 npm test           # unit tests
 npm run typecheck  # strict TypeScript check
 npm run build      # library bundle + .d.ts files
+npm run check:songs                  # parse every song, report clashes and off-chord notes
+npm run report:song                  # per-track song report
+npm run balance -- examples/demo.song  # per-track offline balance check
+npm run check:late                   # scheduler late-note browser check
+npm run check:stall                  # scheduler stall browser check
+npm run levels -- saw-lead:67        # patch level check
+npm run timbre -- synthwave saw-lead # patch timbre check
 ```
 
-Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For changes to audio
-scheduling, voices, style effects or `dispose()`, also run the browser demo and listen to it. Vitest
-has no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedules correctly.
+Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
+song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
+`npm run check:late` and `npm run check:stall`. For changes to audio scheduling, voices, style
+effects or `dispose()`, also run the browser demo and listen to it. Vitest has no Web Audio or DOM,
+so unit tests cannot prove that a change sounds or schedules correctly.
 
 ## Layout
 
@@ -39,6 +48,7 @@ src/demo.ts   browser demo
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan and song format
+tools/        song checks, report, browser balance/scheduler checks
 ```
 
 ## Product boundary

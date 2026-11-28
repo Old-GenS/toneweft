@@ -58,6 +58,13 @@ const wav = encodeWav(
 | `npm test` | Unit tests |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Library bundle and type declarations |
+| `npm run check:songs` | Parse songs, report clashes and off-chord notes |
+| `npm run report:song` | Per-track density, register, dynamics and energy report |
+| `npm run balance -- <song>` | Per-track offline playing-loudness balance check |
+| `npm run check:late` | Browser scheduler late-note check |
+| `npm run check:stall` | Browser scheduler stall check |
+| `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check |
+| `npm run timbre -- <style> <patch,...>` | Patch harmonic-timbre check |
 
 ## Layout
 
@@ -68,6 +75,7 @@ src/index.ts  public exports
 examples/     demo song
 tests/        unit tests and fixture song
 docs/         plan and song format notes
+tools/        song checks, report, browser balance/scheduler checks
 ```
 
 ## Roadmap

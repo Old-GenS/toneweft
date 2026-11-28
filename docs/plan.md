@@ -455,10 +455,13 @@ Internally:
 4. Add layer volumes and fades.
 5. Add custom style registration or a dark-fantasy style.
 6. Extend the demo to show loop + boss layer.
-7. Validate the package against a fresh Vite consumer.
-8. Integrate behind a flag in Emberfall.
-9. Compose the 7 Emberfall songs.
-10. Remove the old Emberfall music engine after parity.
+7. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
+   layer-balance check (balance with the boss layer off and on), and a headroom check (music
+   loudness under a target so host SFX sit on top).
+8. Validate the package against a fresh Vite consumer.
+9. Integrate behind a flag in Emberfall.
+10. Compose the 7 Emberfall songs.
+11. Remove the old Emberfall music engine after parity.
 
 ## 14. Commands and links
 
@@ -474,3 +477,36 @@ npm run build
 - Toneweft: https://github.com/Old-GenS/toneweft
 - Drumline Radio: https://github.com/stansz/drumline-radio
 - Emberfall: https://github.com/Old-GenS/Emberfall
+
+## 15. Song quality tools
+
+The song-quality tools were ported from Drumline Radio's `tools/`, with Toneweft paths, commands,
+and a shared browser-server helper. They are dev-only and do not ship in the library.
+
+- **Song check** (`npm run check:songs`): parses every song in `examples/` (or `CHECK_DIR`), fails
+  on parse errors, and reports semitone clashes between pitched parts and the pad or bass under
+  them. `# chords:` comment maps add an off-chord report; `# ok` comments explain deliberate notes.
+  `SONG`, `CHECK_DETAIL`, and `SIBLINGS` narrow or expand the report.
+- **Song report** (`npm run report:song`): prints one song's per-track density, register, velocity
+  spread, repetition, melody shape, and 8-bar energy map. `SONG` picks the file; `VERBOSE=1` adds
+  track order. It is a report, not a pass/fail gate.
+- **Balance** (`npm run balance -- <song> [style|all] [bars]`): starts its own Vite server and
+  renders the song offline in headless Chromium through the real engine, then prints each track's
+  BS.1770-4 gated playing loudness and K-weighted peak per section. It flags supporting parts too
+  far under or over the lead, and a bass too loud against the lead or kick. `# balance-ok` comments
+  explain deliberate exceptions; `BALANCE_STRICT`, `BALANCE_GAPS`, `BALANCE_TIMEOUT`, and
+  `BALANCE_TRIES` tune the run.
+- **Late notes** (`npm run check:late`): starts its own server, plays, seeks, changes styles and
+  reloads songs while recording the lead time of every booked source; exits nonzero if any sound
+  is booked late or none was booked.
+- **Stall** (`npm run check:stall`): starts its own server, blocks the main thread for 1.5 s while
+  a song plays, and checks that no note more than 0.3 s late was booked afterwards.
+- **Patch levels** (`npm run levels -- <bank-id:midi,...>`): starts its own server and renders a
+  four-note phrase per bank patch offline, printing RMS, peak, and the low/mid/high energy split.
+- **Patch timbre** (`npm run timbre -- <style> <patch,...> [midi]`): starts its own server and
+  renders one note per named style patch offline, printing its harmonic count, spectral centroid,
+  and first 12 harmonics.
+
+`tools/browser/cdp.mjs` drives headless Chromium over the DevTools protocol with Node's built-in
+WebSocket; `tools/browser/server.mjs` starts and closes the Vite server each browser check uses.
+`tests/gated-loudness.test.mjs` covers the gated loudness helper.

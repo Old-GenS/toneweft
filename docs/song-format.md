@@ -144,6 +144,37 @@ G4/8^ A4/8^ G4/4
 The first note starts, holds through the chain, and glides to each bend pitch. A tie and a bend can
 combine: `G4/4~ G4/4^ A4/2` holds G and then bends to A.
 
+## Check annotations (comments)
+
+These are comments to the parser. Only `npm run check:songs` and `npm run balance` read them.
+
+A song may declare its chord progression in `# chords:` comment lines: one symbol per bar,
+cycling, with `# chords @N:` to change from bar N. `-` means no chord. The supported qualities are
+major, `m`, `dim`, `aug`, `sus2`, `sus4`/`sus`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `6`, `m6`,
+`add9`, `madd9`, `9`, `m9`, and `maj9`, with an optional `/` bass note. The song checker uses the
+progression to count long notes that start on a beat with a pitch outside the bar's chord.
+
+A deliberate clash or off-chord note can be explained with a line of its own:
+
+```text
+# ok @<bar> <track> <note>: <reason>
+```
+
+Every counted note whose bar, track id and pitch match counts as explained; one line covers a held
+note that clashes with both the pad and the bass. The song checker prints these as
+`(+N explained)` and lists them with `ok: <reason>`, never as a failure. With `CHECK_DETAIL=1`, an
+`# ok` line that matches nothing is listed as `unused ok @<bar> <track> <note>`.
+
+A deliberate balance exception is written in the song as:
+
+```text
+# balance-ok [@<from>-<to>|@<bar>] <track>: <reason>
+```
+
+`@<from>-<to>` covers those bars, `@<bar>` one bar, and no `@` the whole song. The balance check
+prints the flag under `Explained (balance-ok):` with its reason instead of under `Flags:`, does not
+count against `BALANCE_STRICT`, and gives no volume suggestion for it.
+
 ## Example
 
 ```text
