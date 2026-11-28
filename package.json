@@ -1,0 +1,45 @@
+{
+  "name": "toneweft",
+  "version": "0.1.0",
+  "description": "A tiny Web Audio music engine for browser games.",
+  "license": "MIT",
+  "author": "SZ",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "web-audio",
+    "music",
+    "game-audio",
+    "synth",
+    "browser-game"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/toneweft.js",
+  "module": "./dist/toneweft.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/toneweft.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build && tsc -p tsconfig.types.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

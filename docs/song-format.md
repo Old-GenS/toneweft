@@ -1,0 +1,169 @@
+# Song format
+
+A song is one plain-text file: a header, optional directives, and one or more note tracks.
+`parseSong()` turns it into a `Song`. Errors start with `line <n>: ` and the parser reports as many
+as it can at once.
+
+`#` starts a comment (at the start of a line or after whitespace). Blank lines are ignored.
+
+## Header
+
+The header is a list of `key: value` lines before the first `track` line. Every key may appear once.
+
+| Key | Required | Rules |
+| --- | --- | --- |
+| `title` | yes | Any non-empty text. |
+| `composer` | yes | Any non-empty text. |
+| `arranger` | no | Any non-empty text. |
+| `about` | no | One line of plain text, for a host app to show. |
+| `hidden` | no | `true` marks the song as hidden for a host app. |
+| `year` | yes | Any non-empty text, for example `1856` or `traditional`. |
+| `source` | yes | `public-domain` or `original`. |
+| `category` | yes | `carols`, `classics`, or `originals`; metadata for a host app. |
+| `style` | yes | One of `synthwave`, `chiptune`, `orchestral`, `techno`, `lofi`, `cinematic`, `altrock`, `ambient`, `studio`. |
+| `key` | yes | Any non-empty text, for example `C major`. |
+| `tempo` | yes | Number from 20 to 400, quarter notes per minute. |
+| `time` | yes | `N/D`, with N an integer 1 to 32 and D one of 1, 2, 4, 8, 16. |
+| `pickup` | no | A duration such as `/4` or `/4.`. |
+
+A bar of `N/D` lasts `N * 3840 / D` ticks. The header time signature applies at the start.
+
+A pickup is a short first bar. Its length is the `pickup` duration, and it must be shorter than a
+full bar of the starting time signature.
+
+## Directives
+
+Directives appear before the first track or between tracks. Both forms may share a line:
+
+```text
+@bar 5 tempo=90
+@bar 7 time=3/4
+@bar 9 tempo=90 time=6/8
+```
+
+`@bar N` changes a value from bar N onward. `@bars N-M tempo=A..B` ramps the tempo across those
+bars. Bars before the first directive use the header values.
+
+## Tracks
+
+Each track starts with a `track` line:
+
+```text
+track lead role=lead inst=saw-lead vol=0.7 pan=-0.25
+```
+
+- The id after `track` matches `^[a-z0-9-]+$` and is unique.
+- `role` is required: `lead`, `lead2`, `counter`, `pad`, `chords`, `bass`, `arp`, or `drums`.
+- `inst` is optional. A plain name picks the current style's instrument; `inst.<style>` overrides
+  one style; `bank:<id>` picks a bank instrument in every style.
+- `vol` is optional, 0 to 1, default 0.8. `vol.<style>` overrides one style.
+- `vol@N=X` and `vol@N-M=A..B` automate the track's level by bar.
+- `pan` is optional, -1 to 1, default 0.
+
+Every non-blank line after the `track` line, until the next `track` line, holds that track's notes.
+Every track must have the same number of bars.
+
+Pitched roles have ranges:
+
+| Role | Lowest | Highest |
+| --- | --- | --- |
+| `lead` | C3 | C7 |
+| `lead2` | C3 | C7 |
+| `counter` | F2 | G6 |
+| `pad` | C2 | C6 |
+| `chords` | C2 | C6 |
+| `bass` | C1 | C4 |
+| `arp` | C2 | C7 |
+
+Drum tracks use GM names: `k`, `rim`, `s`, `cl`, `tl`, `h`, `tm`, `oh`, `cr`, `th`, `rd`.
+
+## Notes and durations
+
+A note is a pitch, optional duration, optional staccato mark, offset, velocity, and tie or bend:
+
+```text
+C4/4      F#5/8'      G5/2:120      F5/2~      E5
+```
+
+Durations are a slash and a number:
+
+| Duration | Ticks | Duration | Ticks |
+| --- | --- | --- | --- |
+| `/1` | 3840 | `/8` | 480 |
+| `/2` | 1920 | `/16` | 240 |
+| `/4` | 960 | `/32` | 120 |
+| `/64` | 60 | | |
+
+`.` multiplies by 1.5, `..` by 1.75, and `t` by 2/3.
+
+A note with no duration inherits the last duration written in that track. Every track starts at
+`/4`. A `v=NN` token sets velocity for the following notes; `:NN` sets one note. The default is 100.
+
+A `'` after the duration makes the note staccato: it sounds for half its written length.
+
+## Micro-timing
+
+A `+N` or `-N` after the duration shifts the start by N ticks. One tick is 1/960 of a quarter note,
+and the range is -240 to 240.
+
+```text
+k/8+18      s/8-10      [C4 E4 G4]/2+24:88
+```
+
+The shift moves the start only; the note still ends at its written end.
+
+## Chords, rests, repeats
+
+Square brackets group notes that start together:
+
+```text
+[C4 E4 G4]/2.
+[k h]/8
+```
+
+`r` is a rest: `r/4`, `r/2`.
+
+Bars are separated by `|` and must add up to the time signature. `%` repeats the previous bar, and
+`{ ... }*n` repeats a group of bars.
+
+## Ties and bends
+
+`~` ties a note or chord to the next one, which must have the same pitches:
+
+```text
+C4/4~ C4/4~ C4/2
+```
+
+`^` bends a note to the next note. The next token must be a single note, not a chord or a rest:
+
+```text
+G4/8^ A4/4
+G4/8^ A4/8^ G4/4
+```
+
+The first note starts, holds through the chain, and glides to each bend pitch. A tie and a bend can
+combine: `G4/4~ G4/4^ A4/2` holds G and then bends to A.
+
+## Example
+
+```text
+title: Example
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: synthwave
+key: C major
+tempo: 112
+time: 4/4
+
+track lead role=lead
+| C5/4 E5/4 G5/2 | F5/4 E5/4 C5/2 |
+
+track bass role=bass
+| C2/4 r/4 C2/4 r/4 | F2/4 r/4 G2/4 r/4 |
+
+track drums role=drums
+| [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 |
+| [k h]/8 h/8 h/8 h/8 [s h]/8 h/8 h/8 h/8 |
+```

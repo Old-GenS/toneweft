@@ -1,0 +1,40 @@
+/**
+ * Toneweft is a small Web Audio music engine: parse a text score, play it with a
+ * style's instruments, or render it offline.
+ *
+ * The radio-facing library loader and UI are intentionally not part of this package.
+ */
+
+export * from './music/chords';
+export * from './music/pitch';
+export * from './music/roles';
+export * from './music/song';
+export * from './music/timing';
+
+export { Engine, renderSong } from './audio/engine';
+export { createVoiceKit, playDrum, playSynth } from './audio/voices';
+export type { Voice, VoiceKit } from './audio/voices';
+export {
+  BASSES,
+  FAMILIES,
+  INSTRUMENTS,
+  KEYS,
+  KITS,
+  LEADS,
+  PADS,
+} from './audio/instruments';
+export {
+  BANK_PREFIX,
+  STYLE_DEFS,
+  bankId,
+  patchKey,
+  resolvePatch,
+  trackVolume,
+  withBankInstruments,
+} from './audio/styles';
+export type { StyleDef } from './audio/styles';
+export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, osc, synth } from './audio/patches';
+export type { DrumKit, Formant, Osc, Patch, SynthPatch, Wave } from './audio/patches';
+export * from './audio/curves';
+export { STRING_SECONDS, pluckSamples } from './audio/strings';
+export { encodeWav } from './audio/wav';
