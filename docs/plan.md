@@ -1,6 +1,6 @@
 # Toneweft: design, research and delivery plan
 
-Status: game API, audition page, GitHub install and CLI done; custom styles next
+Status: game API, audition page, GitHub install, CLI and agent skill done; Emberfall wired behind a flag; custom styles next
 Last updated: 2026-11-28
 
 ## 1. What Toneweft is
@@ -392,7 +392,7 @@ is the better long-term design.
 - custom style registration or a built-in dark-fantasy style (next)
 - browser demo showing a loop + layer fade
 
-### Phase 3 — Emberfall adapter (planned)
+### Phase 3 — Emberfall adapter (done)
 
 Keep Emberfall's current public audio facade:
 
@@ -409,13 +409,20 @@ audio.sfx(name)
 Internally:
 
 - create the `AudioContext` and buses as now
-- create one `MusicEngine(ctx, { destination: musicBus })`
+- create one `Engine(ctx, { destination: musicBus, masterChain: false })` (through a trim gain)
 - map `theme` to a Toneweft song
 - map `intensity` to the `boss` layer volume
 - keep SFX code untouched for the first pass
 - put the new path behind `USE_TONEWEFT` while validating
 
-### Phase 4 — compose Emberfall songs (planned)
+Done in Emberfall (`src/audio.ts`, `src/music.ts`): the flag is `?toneweft` or `VITE_TONEWEFT=1`;
+every theme plays `music/placeholder.song` until its real song lands; a trim gain matches the old
+sequencer's loudness; `npm run check:music` covers playback, boss fade, theme switch, mute, stop and
+the flag-off path. Toneweft is pinned to a commit in Emberfall's `package.json`.
+
+### Phase 4 — compose Emberfall songs (in progress)
+
+The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come first.
 
 - 7 songs: menu, map, ashen, whisper, frost, sanctum, throne
 - 32–64 bar loops, using the current BPM/root/mode/motif as seeds
@@ -499,9 +506,10 @@ Internally:
    layer-balance check (balance with the boss layer off and on), and a headroom check (music
    loudness under a target so host SFX sit on top).
 10. Validate the package against a fresh Vite consumer. — done (GitHub-style `npm pack` install with `check`, `report`, `balance`, `audition` and library imports).
-11. Integrate behind a flag in Emberfall.
-12. Compose the 7 Emberfall songs.
-13. Remove the old Emberfall music engine after parity.
+11. Integrate behind a flag in Emberfall — done.
+12. Compose the 7 Emberfall songs — in progress (cue sheet agreed).
+13. Ship an agent skill for composing with Toneweft — done (`skills/toneweft/`).
+14. Remove the old Emberfall music engine after parity.
 
 ## 14. Commands and links
 
@@ -562,3 +570,12 @@ and a shared browser-server helper. They are dev-only and do not ship in the lib
 `tools/browser/cdp.mjs` drives headless Chromium over the DevTools protocol with Node's built-in
 WebSocket; `tools/browser/server.mjs` starts and closes the Vite server each browser check uses.
 `tests/gated-loudness.test.mjs` covers the gated loudness helper.
+
+## 16. Agent skill
+
+`skills/toneweft/` ships in the package: `SKILL.md` (when to use Toneweft, the cue sheet → song →
+check → audition → revise loop, a song cheat sheet, and rules such as never silencing a check to
+pass it) plus `references/composing.md` and `references/integration.md`. It points at the installed
+`docs/` rather than copying them, so it matches the installed version. A project installs it with
+`cp -r node_modules/toneweft/skills/toneweft .claude/skills/`; Emberfall has it.
+`tests/docs.test.ts` checks that it names every CLI command and that its example song parses.

@@ -9,10 +9,11 @@ timeline, voices, instruments, styles and offline renderer, without the radio UI
 
 ## Status
 
-The engine, game API and audition page work. The game API covers output routing, disposal, bar loops
-and layer fades, each with a browser check. Custom style registration and a dark-fantasy style are
-the next milestone. The audition page is a dev-only review tool; it is not part of the library
-bundle.
+The engine, game API, audition page, command line and agent skill work. The game API covers output
+routing, disposal, bar loops and layer fades, each with a browser check. The package installs from a
+GitHub commit (it is not on npm yet) and ships the `toneweft` command and an agent skill. Emberfall
+uses it behind a flag. Custom style registration and a dark-fantasy style are the next milestone.
+The audition page is a dev-only review tool; it is not part of the library bundle.
 
 ## Install
 

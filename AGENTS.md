@@ -97,7 +97,11 @@ The initial extraction is complete:
 - library build with type declarations
 - game API: output routing, `dispose()`, bar loops and layer fades
 - dev-only audition page for listening, notes and balance runs
-- docs coverage test for npm scripts, `Engine` members and track options
+- docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
+- installs from a GitHub commit; `prepare` builds `dist/` on install
+- `toneweft` command: `check`, `report`, `balance`, `audition`
+- agent skill in `skills/toneweft/`, shipped in the package
+- first consumer: Emberfall, behind `?toneweft`, with placeholder songs
 
 Current known limitations, in priority order:
 
