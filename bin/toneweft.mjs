@@ -8,14 +8,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = pathToFileURL(resolve(ROOT, 'dist/cli.js')).href;
 const BALANCE = resolve(ROOT, 'tools/browser/balance.mjs');
+const SFX = resolve(ROOT, 'tools/browser/sfx-levels.mjs');
 const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 
 const USAGE = `Usage: toneweft <command> [arguments]
 
 Commands:
-  check <dir|song> [--detail]            Parse songs, report clashes and off-chord notes
+  check <dir|song|sfx> [--detail]        Parse songs and sfx, report clashes and off-chord notes
   report <song> [--verbose]              Report one song's density, register and energy
   balance <song> [style|all] [bars]      Render a song offline and report track balance
+  sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host]                Start the dev-only audition page for a song folder
 
 Options:
@@ -34,7 +36,7 @@ async function loadCli() {
   }
 }
 
-/** `balance` and `audition` need the optional peer dependency. */
+/** `balance`, `sfx` and `audition` need the optional peer dependency. */
 async function requireVite(command) {
   try {
     await import('vite');
@@ -81,6 +83,18 @@ async function main(argv) {
     if (!song) fail('toneweft balance: missing <song>');
     await requireVite('balance');
     const result = spawnSync(process.execPath, [BALANCE, resolve(process.cwd(), song), ...rest], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exitCode = result.status ?? 1;
+    return;
+  }
+  if (command === 'sfx') {
+    const [file, ...rest] = args;
+    if (!file) fail('toneweft sfx: missing <file.sfx>');
+    await requireVite('sfx');
+    const result = spawnSync(process.execPath, [SFX, resolve(process.cwd(), file), ...rest], {
       cwd: process.cwd(),
       stdio: 'inherit',
       env: process.env,

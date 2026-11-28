@@ -11,10 +11,12 @@ const REPO = resolve(import.meta.dirname, '../..');
 const dir = mkdtempSync(join(tmpdir(), 'toneweft-audition-'));
 const notesFile = join(dir, 'notes.md');
 const songFile = join(dir, 'demo.song');
+const sfxFile = join(dir, 'demo.sfx');
 let server;
 let browser;
 try {
   copyFileSync(join(REPO, 'examples/demo.song'), songFile);
+  copyFileSync(join(REPO, 'examples/demo.sfx'), sfxFile);
   server = await startAudition(dir);
   browser = await openEdge();
   await browser.goto(server.url, 2500);
@@ -39,6 +41,38 @@ try {
   report('cards', cards?.count === 1 && cards.file === 'demo.song' && cards.text.includes('clashes'), {
     count: cards?.count, file: cards?.file,
   });
+
+  const sfxCard = await browser.ev(`(() => {
+    const card = document.querySelector('.sfx-card[data-file="demo.sfx"]');
+    return {
+      card: Boolean(card),
+      hit: Boolean(card && card.querySelector('[data-sfx="hit"]')),
+      spam: Boolean(card && card.querySelector('[data-spam="hit"]')),
+      names: window.__audition.sfxCards[0] ? window.__audition.sfxCards[0].names : [],
+    };
+  })()`);
+  report('sfx-card', sfxCard?.card === true && sfxCard.hit === true && sfxCard.spam === true && sfxCard.names.length === 6, sfxCard);
+
+  const clickedSfx = await browser.ev(`(() => {
+    const button = document.querySelector('.sfx-card[data-file="demo.sfx"] [data-sfx="hit"]');
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  const sfxPlaying = await browser.ev(`Boolean(window.__audition.sfx)`);
+  report('sfx-play', clickedSfx === true && sfxPlaying === true, { playing: sfxPlaying });
+
+  await browser.ev(`(() => {
+    const button = document.querySelector('.sfx-card[data-file="demo.sfx"] [data-spam="hit"]');
+    if (button) button.click();
+  })()`);
+  await sleep(250);
+  const spamStatus = await browser.ev(`(() => {
+    const card = document.querySelector('.sfx-card[data-file="demo.sfx"]');
+    const status = card ? card.querySelector('.status') : null;
+    return status ? status.textContent : '';
+  })()`);
+  report('sfx-spam', /played [1-8]\/8/.test(spamStatus ?? ''), { status: spamStatus });
 
   const clicked = await browser.ev(`(() => {
     const button = document.querySelector('.card[data-file="demo.song"] [data-action="play"]');

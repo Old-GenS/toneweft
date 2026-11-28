@@ -2,17 +2,20 @@
 // check results, an on-demand balance run and notes saved to the songs folder.
 import {
   Engine,
+  Sfx,
   STYLES,
   STYLE_DEFS,
   barAt,
+  parseSfx,
   parseSong,
   secondsToTick,
 } from '../../src/index';
-import type { Song, StyleId } from '../../src/index';
+import type { SfxBank, Song, StyleId } from '../../src/index';
 import { analyzeSong } from '../check/analyze';
 import type { SongAnalysis } from '../check/analyze';
 
 interface SongFile { file: string; text: string }
+interface SfxFile { file: string; text: string }
 
 interface CardView {
   file: string;
@@ -35,21 +38,34 @@ interface CardView {
   dirty: boolean;
 }
 
+interface SfxCardView {
+  file: string;
+  text: string;
+  bank: SfxBank | null;
+  el: HTMLElement;
+  error: HTMLElement;
+  status: HTMLElement;
+}
+
 declare global {
   interface Window {
     __audition: {
       engine: Engine | null;
       cards: { file: string; title: string }[];
+      sfx: Sfx | null;
+      sfxCards: { file: string; names: string[] }[];
     };
   }
 }
 
-window.__audition = { engine: null, cards: [] };
+window.__audition = { engine: null, cards: [], sfx: null, sfxCards: [] };
 
 const cards = new Map<string, CardView>();
+const sfxCards = new Map<string, SfxCardView>();
 const root = document.querySelector<HTMLElement>('#cards')!;
 let ctx: AudioContext | null = null;
 let engine: Engine | null = null;
+let sfxPlayer: Sfx | null = null;
 let currentFile: string | null = null;
 
 function getEngine(): Engine {
@@ -63,9 +79,22 @@ function getEngine(): Engine {
 
 function syncCards(): void {
   window.__audition.cards = [...cards.values()].map(({ file, title }) => ({ file, title }));
+  window.__audition.sfxCards = [...sfxCards.values()].map(({ file, bank }) => ({
+    file,
+    names: bank ? bank.sounds.map((sound) => sound.name) : [],
+  }));
 }
 
-function showError(view: CardView, error: unknown): void {
+function getSfx(): Sfx {
+  if (!sfxPlayer) {
+    getEngine();
+    sfxPlayer = new Sfx(ctx!, { destination: ctx!.destination });
+    window.__audition.sfx = sfxPlayer;
+  }
+  return sfxPlayer;
+}
+
+function showError(view: { error: HTMLElement }, error: unknown): void {
   view.error.textContent = error instanceof Error ? error.message : String(error);
 }
 
@@ -82,6 +111,12 @@ async function getSongs(): Promise<SongFile[]> {
   const response = await fetch('/__audition/songs');
   if (!response.ok) throw new Error(`could not read songs (${response.status})`);
   return response.json() as Promise<SongFile[]>;
+}
+
+async function getSfxFiles(): Promise<SfxFile[]> {
+  const response = await fetch('/__audition/sfx');
+  if (!response.ok) throw new Error(`could not read sfx (${response.status})`);
+  return response.json() as Promise<SfxFile[]>;
 }
 
 async function getNotes(): Promise<Record<string, string>> {
@@ -374,6 +409,101 @@ function renderCard(file: string, text: string, noteText: string): CardView {
   return view;
 }
 
+function renderSfxCard(file: string, text: string): SfxCardView {
+  const previous = sfxCards.get(file);
+  previous?.el.remove();
+
+  const parsed = parseSfx(text);
+  const card = document.createElement('article');
+  card.className = 'card sfx-card';
+  card.dataset.file = file;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
+  };
+
+  const fileLine = el('div', 'file');
+  fileLine.textContent = file;
+  const heading = el('h2');
+  heading.textContent = 'Sound effects';
+  card.append(fileLine, heading);
+
+  const error = el('div', 'error');
+  const status = el('span', 'status');
+  const view: SfxCardView = {
+    file,
+    text,
+    bank: parsed.ok ? parsed.bank : null,
+    el: card,
+    error,
+    status,
+  };
+  sfxCards.set(file, view);
+
+  if (!parsed.ok) {
+    error.textContent = parsed.errors.join('; ');
+  } else {
+    for (const sound of parsed.bank.sounds) {
+      const row = el('div', 'row');
+      const play = el('button');
+      play.textContent = sound.name;
+      play.dataset.sfx = sound.name;
+      const spam = el('button');
+      spam.textContent = '×8';
+      spam.dataset.spam = sound.name;
+      play.addEventListener('click', () => {
+        if (!view.bank) return;
+        try {
+          const player = getSfx();
+          player.load(view.bank);
+          player.play(sound.name);
+          error.textContent = '';
+          status.textContent = 'playing';
+        } catch (error_) {
+          showError(view, error_);
+        }
+      });
+      spam.addEventListener('click', () => {
+        if (!view.bank) return;
+        try {
+          const player = getSfx();
+          player.load(view.bank);
+          const start = ctx!.currentTime;
+          let played = 0;
+          for (let i = 0; i < 8; i += 1) {
+            if (player.play(sound.name, { when: start + i * 0.012 })) played += 1;
+          }
+          error.textContent = '';
+          status.textContent = `played ${played}/8`;
+        } catch (error_) {
+          showError(view, error_);
+        }
+      });
+      row.append(play, spam);
+      card.append(row);
+    }
+  }
+
+  card.append(error, status);
+  root.append(card);
+  return view;
+}
+
+async function reloadSfx(file: string): Promise<void> {
+  const files = await getSfxFiles();
+  const found = files.find((entry) => entry.file === file);
+  if (!found) {
+    const previous = sfxCards.get(file);
+    previous?.el.remove();
+    sfxCards.delete(file);
+    syncCards();
+    return;
+  }
+  renderSfxCard(file, found.text);
+  syncCards();
+}
+
 async function reload(file: string): Promise<void> {
   const [songs, notes] = await Promise.all([getSongs(), getNotes()]);
   const found = songs.find((song) => song.file === file);
@@ -422,7 +552,9 @@ async function reload(file: string): Promise<void> {
 
 if (import.meta.hot) {
   import.meta.hot.on('audition:changed', (data: { file?: string }) => {
-    if (data?.file) void reload(data.file);
+    if (!data?.file) return;
+    if (data.file.endsWith('.sfx')) void reloadSfx(data.file);
+    else void reload(data.file);
   });
 }
 
@@ -440,8 +572,9 @@ setInterval(() => {
 
 async function main(): Promise<void> {
   try {
-    const [songs, notes] = await Promise.all([getSongs(), getNotes()]);
+    const [songs, sfxFiles, notes] = await Promise.all([getSongs(), getSfxFiles(), getNotes()]);
     for (const song of songs) renderCard(song.file, song.text, notes[song.file] ?? '');
+    for (const sfx of sfxFiles) renderSfxCard(sfx.file, sfx.text);
     syncCards();
   } catch (error) {
     root.textContent = error instanceof Error ? error.message : String(error);

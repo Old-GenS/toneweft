@@ -1,6 +1,6 @@
 ---
 name: toneweft
-description: Compose, check and wire in music for a browser game or app with Toneweft, a text-score Web Audio engine. Use when the user asks to write, revise or audition game music or a `.song` file, add music or a soundtrack to a project that has `toneweft` in package.json, make a boss/intensity layer, loop a track, or play music with `Engine`, `setLoop` or `setLayerVolume`.
+description: Compose, check and wire in music and sound effects for a browser game or app with Toneweft, a text-score Web Audio engine. Use when the user asks to write, revise or audition game music, a `.song` file, game sound effects or a `.sfx` file, add a soundtrack or SFX to a project that has `toneweft` in package.json, make a boss/intensity layer, loop a track, or play music or sounds with `Engine`, `Sfx`, `setLoop` or `setLayerVolume`.
 ---
 
 # Toneweft
@@ -17,6 +17,7 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    `balance` and `audition` commands.
 2. Read the installed docs that match this version:
    - `node_modules/toneweft/docs/song-format.md` — full syntax (required before writing a song)
+   - `node_modules/toneweft/docs/sfx-format.md` — full `.sfx` syntax (required before writing effects)
    - `node_modules/toneweft/docs/workflow.md` — the composing workflow and cue-sheet template
    - `node_modules/toneweft/README.md` — the `Engine` API
 3. Find where the project keeps songs (often `music/`) and any cue sheet. If there is no cue sheet,
@@ -77,6 +78,20 @@ track brass role=counter layer=boss
   pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd`.
 - `layer=<name>` (default `base`) groups tracks for `setLayerVolume`; `boss` is the convention for
   intensity.
+
+## Sound effects
+
+Sound effects live in `.sfx` files, separate from songs, and play with `Sfx`. Read
+[references/sfx.md](references/sfx.md) for the workflow and one example, or the installed
+`docs/sfx-format.md` for the full syntax. Write or revise the bank, then:
+
+```bash
+npx toneweft check music          # parses songs and .sfx files
+npx toneweft sfx music/hit.sfx    # flags clipping and repeat stacking
+```
+
+Fix every `clip` and `spam-clip`, then ask the person to listen on the audition page and use each
+sound's **×8** button.
 
 ## Rules
 

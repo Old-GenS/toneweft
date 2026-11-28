@@ -176,3 +176,40 @@ engine.setLayerVolume('boss', 0, 1.5);
 
 Call `engine.dispose()` when the scene tears down. Do not close the host `AudioContext`; the game
 owns it and its SFX. Start playback only after the first user gesture has resumed the context.
+
+## 8. Sound effects
+
+Sound effects have their own format and player; they are not tracks in a song. Write one `.sfx`
+file in the music folder, with one `sfx <name>` block per sound. The full syntax is in
+[sfx-format.md](sfx-format.md).
+
+```text
+sfx hit
+  noise bandpass 900>450 dur=0.1 vol=0.16
+  tone triangle 160>80 dur=0.1 vol=0.16 verb=0.25
+  vary pitch=6 vol=10
+  limit voices=4 gap=0.03
+```
+
+Then:
+
+```bash
+npx toneweft check music                 # songs and .sfx files
+npx toneweft sfx music/hit.sfx           # length, peak, loudness and repeat stacking
+npx toneweft audition music              # listen to sounds and try ×8
+```
+
+Fix any `clip` or `spam-clip` flag from `sfx`, and use `limit` on sounds that can fire many times
+in one frame. On the audition page, an `.sfx` card has one button per sound and a `×8` button that
+plays it eight times 12 ms apart and reports how many plays the limit accepted.
+
+Wire the bank into an `Sfx` player on the game's SFX bus. Keep the music `Engine` separate:
+
+```ts
+const sfx = new Sfx(ctx, { destination: sfxBus, reverb: sfxReverb });
+sfx.load(parsedSfx.bank);
+sfx.play('hit');
+```
+
+Call `sfx.dispose()` when the scene tears down; it stops its voices and leaves the shared context
+open.

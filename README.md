@@ -9,11 +9,12 @@ timeline, voices, instruments, styles and offline renderer, without the radio UI
 
 ## Status
 
-The engine, game API, audition page, command line and agent skill work. The game API covers output
-routing, disposal, bar loops and layer fades, each with a browser check. The package installs from a
-GitHub commit (it is not on npm yet) and ships the `toneweft` command and an agent skill. Emberfall
-uses it behind a flag. Custom style registration and a dark-fantasy style are the next milestone.
-The audition page is a dev-only review tool; it is not part of the library bundle.
+The engine, game API, sound effects, audition page, command line and agent skill work. The game API
+covers output routing, disposal, bar loops and layer fades, each with a browser check. Sound effects
+have their own `.sfx` format and `Sfx` player, with a browser API check and a levels tool. The package
+installs from a GitHub commit (it is not on npm yet) and ships the `toneweft` command and an agent
+skill. Emberfall uses it behind a flag. Custom style registration and a dark-fantasy style are the
+next milestone. The audition page is a dev-only review tool; it is not part of the library bundle.
 
 ## Install
 
@@ -47,17 +48,22 @@ npx toneweft report music/theme.song
 npx toneweft report music/theme.song --verbose
 npx toneweft balance music/theme.song
 npx toneweft balance music/theme.song lofi 16
+npx toneweft sfx music/hit.sfx
 npx toneweft audition music
 npx toneweft audition music --host
 ```
 
-- `check <dir|song>` parses every `.song` directly in a folder (sorted) or one song, reports each
-  song's length, clashes, explained clashes and off-chord count, and exits nonzero on a parse error
-  or an empty folder. `--detail` adds every clash and off-chord line.
+- `check <dir|song|sfx>` parses every `.song` and `.sfx` directly in a folder (songs first, each
+  sorted) or one song or sfx file, reports each song's length, clashes, explained clashes and
+  off-chord count, and each sfx file's sound count. It exits nonzero on a parse error or when the
+  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line.
 - `report <song>` prints the per-track density, register, velocity spread, repetition and energy
   report. `--verbose` adds the track order.
 - `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
   track's playing loudness per section, the same check as `npm run balance`. It needs `vite`.
+- `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
+  length, peak, RMS loudness, the peak of eight rapid repeats and how many repeats a `limit`
+  accepted. It flags clipping and long sounds, and needs `vite`.
 - `audition <dir> [--host]` starts the dev-only audition page for a folder of songs. It needs
   `vite`; `--host` also listens on the LAN.
 - `toneweft --help` lists the commands. Unknown commands exit with status 2.
@@ -153,6 +159,53 @@ const wav = encodeWav(
 );
 ```
 
+## Sound effects
+
+Sound effects live in their own plain-text `.sfx` files, one block per sound, and play through a
+separate `Sfx` player. They are not part of the music `Engine` and do not need a song. The full
+format is in [docs/sfx-format.md](docs/sfx-format.md).
+
+```text
+sfx hit
+  noise bandpass 900>450 dur=0.1 vol=0.16
+  tone triangle 160>80 dur=0.1 vol=0.16 verb=0.25
+  vary pitch=6 vol=10
+  limit voices=4 gap=0.03
+```
+
+`new Sfx(ctx, options)` takes any `BaseAudioContext`. `options.destination` is required; it is
+usually the host's SFX bus. `options.reverb` is any node the host uses as a reverb input, and
+`options.random` replaces `Math.random` for deterministic tests.
+
+| Member | What it does |
+| --- | --- |
+| `load(bank)` | Replaces the loaded bank and resets every sound's limit state. |
+| `play(name, options?)` | Plays one sound. Options are `volume`, `pitch` and `when`. Returns `false` for an unknown name, after `dispose()`, or when a `limit` drops the play; returns `true` otherwise. |
+| `has(name)` | Whether the current bank has that sound. |
+| `names` | The sound names in file order. |
+| `dispose()` | Stops every playing voice and leaves the host context open. |
+| `disposed` | Whether `dispose()` has run. |
+
+```ts
+import { Sfx, parseSfx } from 'toneweft';
+
+const parsed = parseSfx(sfxText);
+if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+
+const sfxBus = ctx.createGain();
+const sfxReverb = ctx.createGain(); // the host's reverb input, or a convolver
+sfxBus.connect(ctx.destination);
+sfxReverb.connect(ctx.destination);
+
+const sfx = new Sfx(ctx, { destination: sfxBus, reverb: sfxReverb });
+sfx.load(parsed.bank);
+sfx.play('hit');                 // routed to the SFX bus, dry plus its reverb send
+sfx.play('hit', { pitch: 0.9, when: ctx.currentTime + 0.1 });
+```
+
+Keep the music and SFX on separate buses so the game can mix them independently. `dispose()` the
+`Sfx` when the scene ends; it never closes the shared context or touches the music `Engine`.
+
 ## Game integration
 
 Create the `AudioContext` and music bus in the host, resume the context on the first user gesture,
@@ -222,6 +275,8 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
 | `npm run report:song` | Per-track density, register, dynamics and energy report. |
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
+| `npm run check:sfx` | Browser check of the `Sfx` player and limits. |
+| `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
 | `npm run check:late` | Browser scheduler late-note check. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
@@ -234,13 +289,14 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 
 ```text
 src/music/    song parser, timing, pitch, roles, chords
-src/audio/    engine, voices, patches, instruments, styles, curves, strings, WAV
+src/audio/    engine, voices, patches, instruments, styles, curves, strings, WAV, sfx player
+src/sfx/      sound-effect parser
 src/index.ts  public exports
 src/demo.ts   browser demo
 bin/          `toneweft` command
-examples/     demo song
+examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, song format and workflow
+docs/         plan, song and sfx formats and workflow
 skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies
 ```

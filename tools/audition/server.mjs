@@ -50,6 +50,14 @@ function readSongs(dir) {
     .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
 }
 
+/** Every `*.sfx` directly in `dir`, sorted, with its text. */
+function readSfx(dir) {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith('.sfx'))
+    .sort()
+    .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }));
+}
+
 /**
  * Starts the audition page on `dir` and returns its URL and a close function.
  * @param {string} dir folder holding the `.song` files
@@ -82,6 +90,10 @@ export async function startAudition(dir, { port = 0, host } = {}) {
               }
               if (pathname === '/__audition/songs' && req.method === 'GET') {
                 json(res, 200, readSongs(folder));
+                return;
+              }
+              if (pathname === '/__audition/sfx' && req.method === 'GET') {
+                json(res, 200, readSfx(folder));
                 return;
               }
               if (pathname === '/__audition/notes' && req.method === 'GET') {
@@ -138,7 +150,8 @@ export async function startAudition(dir, { port = 0, host } = {}) {
           dev.watcher.add(folder);
           dev.watcher.on('all', (event, path) => {
             if (event !== 'add' && event !== 'change' && event !== 'unlink') return;
-            if (dirname(resolve(path)) !== folder || !path.endsWith('.song')) return;
+            const file = basename(path);
+            if (dirname(resolve(path)) !== folder || !/\.(song|sfx)$/i.test(file)) return;
             dev.ws.send({
               type: 'custom',
               event: 'audition:changed',

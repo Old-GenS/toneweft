@@ -1,0 +1,140 @@
+// SFX levels: parses one .sfx file, renders every sound once and a burst of eight offline, and
+// prints length, peak, RMS loudness, burst peak and how many of the eight the limits accepted.
+// One command: it starts its own Vite server on a free port, renders in headless Chromium, and
+// stops both when done.
+//   npm run sfx -- examples/demo.sfx
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { openEdge } from './cdp.mjs';
+import { startServer } from './server.mjs';
+
+const arg = process.argv[2];
+if (!arg) {
+  console.error('usage: toneweft sfx <file.sfx>');
+  process.exit(1);
+}
+const path = resolve(arg);
+if (!existsSync(path)) {
+  console.error(`no sfx file at ${path}`);
+  process.exit(1);
+}
+const text = readFileSync(path, 'utf8');
+
+const server = await startServer();
+let browser;
+try {
+  browser = await openEdge();
+  await browser.goto(server.url, 1500);
+  const base = new URL(server.url).pathname;
+  const result = await browser.ev(`(async () => {
+    try {
+      const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
+      const { Sfx } = await import(${JSON.stringify(base + 'src/audio/sfx.ts')});
+      const parsed = parseSfx(${JSON.stringify(text)});
+      if (!parsed.ok) return { errors: parsed.errors };
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const RATE = 44100;
+      function stats(buffer) {
+        const data = buffer.getChannelData(0);
+        let peak = 0;
+        let last = -1;
+        for (let i = 0; i < data.length; i += 1) {
+          const value = Math.abs(data[i]);
+          if (value > peak) peak = value;
+          if (value >= 0.001) last = i;
+        }
+        const length = last < 0 ? 0 : (last + 1) / RATE;
+        const n = last < 0 ? 0 : last + 1;
+        let sum = 0;
+        for (let i = 0; i < n; i += 1) sum += data[i] * data[i];
+        const rms = n > 0 ? Math.sqrt(sum / n) : 0;
+        return {
+          length,
+          peak,
+          peakDb: peak > 0 ? 20 * Math.log10(peak) : -120,
+          loudnessDb: rms > 0 ? 20 * Math.log10(rms) : -120,
+        };
+      }
+
+      const rows = [];
+      for (const sound of parsed.bank.sounds) {
+        const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 0.5) * RATE), RATE);
+        const sfx = new Sfx(ctx, { destination: ctx.destination, random: () => 0.5 });
+        sfx.load(parsed.bank);
+        sfx.play(sound.name, { when: 0 });
+        const single = stats(await ctx.startRendering());
+
+        const spam = new OfflineAudioContext(1, Math.ceil((sound.length + 0.6) * RATE), RATE);
+        const spamSfx = new Sfx(spam, { destination: spam.destination, random: mulberry32(1) });
+        spamSfx.load(parsed.bank);
+        let played = 0;
+        for (let i = 0; i < 8; i += 1) {
+          if (spamSfx.play(sound.name, { when: i * 0.012 })) played += 1;
+        }
+        const burst = stats(await spam.startRendering());
+        rows.push({
+          name: sound.name,
+          length: single.length,
+          peakDb: single.peakDb,
+          loudnessDb: single.loudnessDb,
+          spamPeakDb: burst.peakDb,
+          played,
+        });
+      }
+      return { rows };
+    } catch (e) {
+      return { error: String(e && e.stack || e) };
+    }
+  })()`);
+
+  if (result?.errors) {
+    for (const error of result.errors) console.error(error);
+    process.exitCode = 1;
+  } else if (!result || result.error) {
+    console.error('sfx failed:', result ? result.error : 'no result');
+    process.exitCode = 1;
+  } else {
+    const rows = result.rows.map((row) => ({
+      ...row,
+      flags: [
+        row.peakDb > -1 ? 'clip' : '',
+        row.spamPeakDb > -1 ? 'spam-clip' : '',
+        row.length > 3 ? 'long' : '',
+      ].filter(Boolean).join(','),
+    }));
+    const db = (value) => (value <= -120 ? '-120.0' : value.toFixed(1));
+    console.log('name                 length    peak  loudness  spam-peak  played  flags');
+    for (const row of rows) {
+      console.log(
+        `${row.name.padEnd(20)} ${row.length.toFixed(2).padStart(6)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
+      );
+    }
+    if (rows.length > 0) {
+      const loudest = rows.reduce((a, b) => (b.loudnessDb > a.loudnessDb ? b : a));
+      const quietest = rows.reduce((a, b) => (b.loudnessDb < a.loudnessDb ? b : a));
+      const spread = loudest.loudnessDb - quietest.loudnessDb;
+      console.log('');
+      console.log(`loudest: ${loudest.name} (${db(loudest.loudnessDb)} dBFS)`);
+      console.log(`quietest: ${quietest.name} (${db(quietest.loudnessDb)} dBFS)`);
+      console.log(`spread: ${spread.toFixed(1)} dB`);
+    }
+    process.exitCode = rows.some((row) => row.flags.includes('clip') || row.flags.includes('spam-clip')) ? 1 : 0;
+  }
+} catch (error) {
+  console.error('sfx failed:', error);
+  process.exitCode = 1;
+} finally {
+  await browser?.close().catch(() => {});
+  await server.close();
+}

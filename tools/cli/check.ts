@@ -2,6 +2,7 @@
 // and off-chord report as `npm run check:songs`, plus a final summary line.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { parseSfx } from '../../src/sfx/parse';
 import { analyzeSong } from '../check/analyze';
 
 export interface CheckResult {
@@ -9,27 +10,30 @@ export interface CheckResult {
   output: string;
 }
 
-/** Checks a folder (every `*.song` directly in it, sorted) or one `.song` file. */
+/** Checks a folder (every `*.song` and `*.sfx` directly in it, sorted) or one song or sfx file. */
 export function runCheck(target: string, options: { detail?: boolean } = {}): CheckResult {
   const path = resolve(target);
   const lines: string[] = [];
-  let files: string[];
+  let songs: string[];
+  let sfxFiles: string[];
   let folder: string;
   if (!existsSync(path)) {
     return { code: 1, output: `no song folder or file at ${path}` };
   }
   if (statSync(path).isDirectory()) {
     folder = path;
-    files = readdirSync(folder)
-      .filter((file) => file.endsWith('.song'))
-      .sort();
+    const entries = readdirSync(folder);
+    songs = entries.filter((file) => file.endsWith('.song')).sort();
+    sfxFiles = entries.filter((file) => file.endsWith('.sfx')).sort();
   } else {
     folder = resolve(path, '..');
-    files = [basename(path)];
+    const file = basename(path);
+    songs = file.endsWith('.sfx') ? [] : [file];
+    sfxFiles = file.endsWith('.sfx') ? [file] : [];
   }
   let parseErrors = 0;
   let chordErrors = 0;
-  for (const file of files) {
+  for (const file of songs) {
     const text = readFileSync(join(folder, file), 'utf8');
     const result = analyzeSong(text);
     if (!result.ok) {
@@ -65,7 +69,24 @@ export function runCheck(target: string, options: { detail?: boolean } = {}): Ch
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);
     }
   }
-  if (files.length === 0) lines.push(`no songs in ${folder}`);
-  lines.push(`${files.length} songs, ${parseErrors} parse errors`);
-  return { code: parseErrors > 0 || chordErrors > 0 || files.length === 0 ? 1 : 0, output: lines.join('\n') };
+  for (const file of sfxFiles) {
+    const text = readFileSync(join(folder, file), 'utf8');
+    const result = parseSfx(text);
+    if (!result.ok) {
+      parseErrors += 1;
+      lines.push(`${file}: PARSE ERROR ${result.errors.join('; ')}`);
+      continue;
+    }
+    lines.push(`${file.padEnd(30)} ${result.bank.sounds.length} sounds`);
+  }
+  if (songs.length === 0 && sfxFiles.length === 0) lines.push(`no songs in ${folder}`);
+  if (sfxFiles.length === 0) {
+    lines.push(`${songs.length} songs, ${parseErrors} parse errors`);
+  } else {
+    lines.push(`${songs.length} songs, ${sfxFiles.length} sfx files, ${parseErrors} parse errors`);
+  }
+  return {
+    code: parseErrors > 0 || chordErrors > 0 || (songs.length === 0 && sfxFiles.length === 0) ? 1 : 0,
+    output: lines.join('\n'),
+  };
 }

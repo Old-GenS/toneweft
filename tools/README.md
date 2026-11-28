@@ -10,12 +10,12 @@ tests do not ship.
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
-| `browser/` | Renders and checks songs in headless Chromium: balance, late notes, stalls, game API, audition page, patch levels, patch timbre |
+| `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels, patch timbre |
 
 A game project runs the installed package with `npx toneweft check <dir>`,
-`npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]` and
-`npx toneweft audition <dir> [--host]`. The `npm run` commands below are for working inside the
-Toneweft repo.
+`npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
+`npx toneweft sfx <file.sfx>` and `npx toneweft audition <dir> [--host]`. The `npm run` commands
+below are for working inside the Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
 and need no server running; each closes its server and browser when it finishes, fails, or is
@@ -63,6 +63,23 @@ adds the interval mix — repeats, steps, leaps — and how often the line rests
 shows where the song opens up and where it thins out. The flags at the end are heuristics (busy,
 flat velocity, never rests, high register), not failures; they point at something to listen for.
 
+## Sound effects
+
+```bash
+npm run check:sfx
+npm run sfx -- examples/demo.sfx
+```
+
+`check:sfx` is a browser check of the `Sfx` player: names and lookup, audible output, the reverb
+send, drop-not-steal limits, pitch and volume variation, disposal and bank replacement. It prints
+one JSON line per sub-check and a final `{ "ok": true|false }`.
+
+`sfx` parses one `.sfx` file and renders every sound offline once and again as eight rapid repeats.
+It prints a row per sound with its audible length, peak and RMS loudness in dBFS, the repeat peak
+and how many of the eight plays the limits accepted. A `clip` (single peak over −1 dBFS), a
+`spam-clip` (repeat peak over −1 dBFS) or a `long` sound (over 3 s) is flagged; clipping exits
+nonzero. Fix the levels in the `.sfx` file, then audition the sound with its `×8` button.
+
 ## Audition page
 
 ```bash
@@ -71,18 +88,19 @@ npm run audition -- examples
 
 It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
 `Audition: <url>` and the folder, and runs until Ctrl+C. Add `--host`
-(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` files and
+(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` and `.sfx` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
 a position display, **Run balance**, and a notes box that saves a `## <file name>` section to
-`notes.md`. It watches the folder and reloads a changed card, keeping a playing song's position,
+`notes.md`. Each `.sfx` file gets a card with a button per sound and a `×8` repeat button that shows
+`played k/8`. It watches the folder and reloads a changed card, keeping a playing song's position,
 loop and layer volumes. It is a review tool, not an editor.
 
-`npm run check:audition` copies `examples/demo.song` to a temp folder, starts this server and drives
-the page in headless Chromium: the card list, playback, a layer checkbox, saving a note, and live
-reload after the song file changes. It prints one JSON line per sub-check and a final
-`{ "ok": true|false }`.
+`npm run check:audition` copies `examples/demo.song` and `examples/demo.sfx` to a temp folder, starts
+this server and drives the page in headless Chromium: the card list, playback, a layer checkbox,
+saving a note, live reload after the song file changes, the sfx card, a sound click and its `×8`
+status. It prints one JSON line per sub-check and a final `{ "ok": true|false }`.
 
 ## Browser checks
 
@@ -139,6 +157,9 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   volumes on every tick, a boss layer fades off and on, and `dispose()` silences the engine and
   ignores later calls. It prints one JSON line per sub-check and a final `{ "ok": true|false }`:
   `npm run check:game-api`.
+- **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
+  repeat limits, variation, disposal and replacement on load. It prints one JSON line per
+  sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.
 - **levels:** renders the same four-note phrase on each bank patch offline and prints its RMS and
   peak, to level-match a new patch to the one it replaces before a style swaps it in. Match RMS
   within about 1 dB; for a plucked or struck patch that rings out, split the difference with the

@@ -10,8 +10,11 @@ export * from './music/pitch';
 export * from './music/roles';
 export * from './music/song';
 export * from './music/timing';
+export * from './sfx/parse';
 
 export { Engine, renderSong } from './audio/engine';
+export { Sfx } from './audio/sfx';
+export type { SfxOptions, SfxPlayOptions } from './audio/sfx';
 export type { EngineOptions } from './audio/engine';
 export { createVoiceKit, playDrum, playSynth } from './audio/voices';
 export type { Voice, VoiceKit } from './audio/voices';

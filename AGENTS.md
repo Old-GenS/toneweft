@@ -27,13 +27,15 @@ npm run typecheck  # strict TypeScript check
 npm run build      # typecheck + library bundle + .d.ts files + CLI bundle
 npm run build:lib  # library bundle + .d.ts files
 npm run build:cli  # Node CLI bundle at dist/cli.js
-npx toneweft --help                 # installed CLI: check, report, balance, audition
-npx toneweft check examples         # check songs from outside the repo too
+npx toneweft --help                 # installed CLI: check, report, balance, sfx, audition
+npx toneweft check examples         # check songs and sfx from outside the repo too
 npm run audition -- examples         # dev-only audition page for a song folder
 npm run check:audition               # browser check of the audition page
 npm run check:songs                  # parse every song, report clashes and off-chord notes
 npm run report:song                  # per-track song report
 npm run balance -- examples/demo.song  # per-track offline balance check
+npm run check:sfx                    # browser check of the SFX player
+npm run sfx -- examples/demo.sfx     # per-sound length, peak, loudness and repeat check
 npm run check:late                   # scheduler late-note browser check
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
@@ -52,15 +54,16 @@ no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedule
 
 ```text
 src/music/    parser, timing, pitch, roles, chords
-src/audio/    engine, voices, instruments, patches, styles, curves, strings, wav
+src/sfx/      sound-effect parser and types
+src/audio/    engine, voices, instruments, patches, styles, curves, strings, wav, sfx player
 src/index.ts  public exports
 src/demo.ts   browser demo
 bin/          `toneweft` command (plain ESM, loads dist/cli.js)
-examples/     demo song
+examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, song format and workflow
+docs/         plan, song and sfx formats and workflow
 skills/       agent skill (SKILL.md + references), shipped in the package
-tools/        song checks, audition page, browser balance/scheduler checks, CLI bodies
+tools/        song and sfx checks, audition page, browser balance/scheduler checks, CLI bodies
 tools/cli/    check and report command bodies used by the CLI bundle
 ```
 
@@ -72,6 +75,7 @@ Toneweft owns:
 - synth voices, patches, instrument bank, styles
 - live playback scheduling
 - offline rendering and WAV encoding
+- one-shot synthesized sound effects and the `.sfx` format
 - game-facing features such as output routing, loops and layers
 
 Toneweft does **not** own:
@@ -80,7 +84,8 @@ Toneweft does **not** own:
 - an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
 - a song library
 - song-generation/arranger scripts
-- a general SFX system (keep host game SFX separate for now)
+- a full game SFX system beyond one-shot synthesized sounds: sample playback, spatial audio and
+  music ducking stay in the host game
 
 Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
 this repo.
@@ -96,10 +101,11 @@ The initial extraction is complete:
 - unit tests and fixture song
 - library build with type declarations
 - game API: output routing, `dispose()`, bar loops and layer fades
+- sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
 - installs from a GitHub commit; `prepare` builds `dist/` on install
-- `toneweft` command: `check`, `report`, `balance`, `audition`
+- `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
 - first consumer: Emberfall, behind `?toneweft`, with placeholder songs
 
@@ -109,7 +115,7 @@ Current known limitations, in priority order:
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
 3. There is no `loop:` song header; loops are set through `Engine.setLoop()`.
 4. No package is published yet.
-5. There is no SFX API, by design.
+5. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
 
 ## Next milestone
 
@@ -194,7 +200,7 @@ command and that its example song parses.
   resolve the package root from the file, keep Vite `configFile: false`, and do not assume the
   consumer's cwd is the repo.
 - `src/` and `dist/toneweft.js` stay runtime-dependency-free. `vite` is an optional peer dependency
-  used only by `balance` and `audition`.
+  used only by `balance`, `sfx` and `audition`.
 - The CLI entry is `bin/toneweft.mjs`; `dist/cli.js` is built from `tools/cli/index.ts` and must
   stay runnable with plain Node (no TypeScript at runtime).
 

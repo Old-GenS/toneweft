@@ -18,11 +18,13 @@ afterEach(() => {
 });
 
 describe('toneweft check', () => {
-  it('checks every song in a folder', () => {
+  it('checks every song and sfx file in a folder', () => {
     const result = runCheck(join(root, 'examples'));
     expect(result.code).toBe(0);
     expect(result.output).toContain('demo.song');
-    expect(result.output).toContain('1 songs, 0 parse errors');
+    expect(result.output).toContain('demo.sfx');
+    expect(result.output).toContain('6 sounds');
+    expect(result.output).toContain('1 songs, 1 sfx files, 0 parse errors');
   });
 
   it('checks one song file', () => {
@@ -45,6 +47,32 @@ describe('toneweft check', () => {
     expect(result.code).toBe(1);
     expect(result.output).toContain('PARSE ERROR');
     expect(result.output).toContain('1 songs, 1 parse errors');
+  });
+
+  it('checks one sfx file', () => {
+    const result = runCheck(join(root, 'examples/demo.sfx'));
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('6 sounds');
+    expect(result.output).toContain('0 songs, 1 sfx files, 0 parse errors');
+  });
+
+  it('accepts a folder with only a valid sfx file', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'click.sfx'), 'sfx click\n  tone triangle 700 dur=0.06 vol=0.06\n');
+    const result = runCheck(dir);
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('click.sfx');
+    expect(result.output).toContain('1 sounds');
+    expect(result.output).toContain('0 songs, 1 sfx files, 0 parse errors');
+  });
+
+  it('fails on a broken sfx file and names the parse error', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'broken.sfx'), 'sfx hit\n  tone sine 440 vol=0.1\n');
+    const result = runCheck(dir);
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('PARSE ERROR');
+    expect(result.output).toContain('0 songs, 1 sfx files, 1 parse errors');
   });
 });
 

@@ -1,0 +1,139 @@
+# SFX format
+
+A `.sfx` file is a plain-text bank of one-shot sound effects. It has no notes, bars or tempo: each
+`sfx` block is a short stack of synthesised layers that a game plays with `Sfx.play(name)`. The
+format is parsed by `parseSfx` from the package root and checked by `npx toneweft check`.
+
+```text
+# Toneweft sound-effect demo: one block per sound.
+sfx hit
+  noise bandpass 900>450 dur=0.1 vol=0.16
+  tone triangle 160>80 dur=0.1 vol=0.16 verb=0.25
+  vary pitch=6 vol=10
+  limit voices=4 gap=0.03
+
+sfx crit
+  noise bandpass 1200>480 dur=0.16 vol=0.24
+  tone square 220>77 dur=0.18 vol=0.2 verb=0.25
+  tone triangle 110>55 dur=0.22 vol=0.18 verb=0.25
+  vary pitch=5 vol=8
+
+sfx heal
+  notes sine C5 E5 G5 step=0.06 dur=0.35 vol=0.08 glide=1.15 verb=0.25
+
+sfx click
+  tone triangle 700>630 dur=0.06 vol=0.06 verb=0.25
+  vary pitch=3
+  limit voices=2 gap=0.04
+
+sfx boss
+  tone sawtooth 70>56 dur=1.2 vol=0.2 verb=0.25
+  tone triangle 140>126 dur=1.0 vol=0.1 at=0.1 verb=0.25
+  noise lowpass 300>150 dur=1.0 vol=0.15
+  limit voices=1
+
+sfx levelup
+  notes sine C5 E5 G5 C6 E6 step=0.08 dur=0.4 vol=0.09 glide=1.02 verb=0.25
+  limit voices=1
+```
+
+That is `examples/demo.sfx`, the file used by the checks and the audition page.
+
+## Lines and comments
+
+Leading whitespace is ignored. Blank lines and lines whose first non-space character is `#` are
+ignored. A `#` after content on a line is **not** a comment; it is an error. Note names such as
+`C#5` are still valid because the `#` is inside the token.
+
+## `sfx <name>`
+
+Starts a sound. The name matches `^[a-z0-9][a-z0-9_-]*$` and must be unique in the file. A block
+contains one or more layer lines, then optional `vary` and `limit` lines. A sound with no layers is
+an error.
+
+## Layers
+
+### `tone <wave> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [attack=<s>] [verb=<v>]`
+
+An oscillator layer. `wave` is `sine`, `triangle`, `square` or `sawtooth`. The optional `a>b` form
+is an exponential glide from `a` to `b` over the layer's `dur`.
+
+### `noise <filter> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [attack=<s>] [q=<n>] [verb=<v>]`
+
+A filtered white-noise layer. `filter` is `lowpass`, `highpass` or `bandpass`; the frequency is its
+cutoff. `q` is the filter Q. The optional `a>b` form glides the cutoff over `dur`.
+
+### `notes <wave> <note> <note>... dur=<s> vol=<v> [step=<s>] [glide=<ratio>] [at=<s>] [attack=<s>] [verb=<v>]`
+
+Expands to one tone layer per note. The i-th note starts at `at + i*step` and, when `glide` is
+present and not 1, glides from its frequency to `frequency*glide` over `dur`. With no `glide` the
+pitch is steady.
+
+### Frequencies
+
+A `<freq>` is a number in Hz (`440`) or a note name (`C5`, `F#4`, `Bb3`) parsed with the same pitch
+parser as songs. A glide's end frequency is also range-checked.
+
+## Options
+
+| Option | Applies to | Default | Range |
+| --- | --- | --- | --- |
+| `dur` | all layers | required | greater than 0 and at most 5 seconds |
+| `vol` | all layers | required | greater than 0 and at most 1 |
+| `at` | all layers | `0` | 0 to 5 seconds |
+| `attack` | all layers | `0.01` for `tone`/`notes`, `0` for `noise` | 0 to 1 second |
+| `verb` | all layers | `0` | 0 to 1 |
+| `q` | `noise` | `1` | 0.0001 to 30 |
+| `step` | `notes` | `0` | 0 to 2 seconds |
+| `glide` | `notes` | no glide | 0.05 to 20 |
+
+Frequencies, including a glide's end frequency, must be 20 to 20000 Hz. An option that does not
+apply to a layer is an unknown option, and the same option twice on one line is a duplicate.
+
+### `vary [pitch=<pct>] [vol=<pct>]`
+
+Sets per-play random variation for the sound. `pitch` and `vol` are percentages from 0 to 50 and
+default to 0. Each may appear at most once per sound. One `vary` line is allowed per sound.
+
+### `limit [voices=<n>] [gap=<s>]`
+
+Sets the sound's repeat limit. `voices` is an integer from 1 to 32 (default 6): the maximum number
+of accepted plays still sounding. `gap` is 0 to 2 seconds (default 0.015): the minimum time between
+accepted starts. Each may appear at most once per sound. One `limit` line is allowed per sound.
+
+## Limits and variation at playback
+
+`Sfx.play(name, { when })` judges the limit at `t = when ?? ctx.currentTime`:
+- drop the play when `t - lastAccepted < gap`;
+- drop it when the number of accepted plays that are still sounding at `t` is at least `voices`.
+  A play sounds until `start + sound.length + 0.05`, where `sound.length` is the latest layer end,
+  `max(at + dur)`.
+A dropped play makes no sound and returns `false`; accepted plays are never stolen.
+
+Variation draws one random number for pitch and one for volume per accepted play:
+`pitchMul = (play.pitch ?? 1) * (1 + r*pitchPercent/100)` and
+`volMul = (play.volume ?? 1) * (1 + r*volPercent/100)`, where `r = random()*2 - 1`. The multipliers
+apply to every layer's start frequency, end frequency and volume. A random source that always
+returns 0.5 therefore means no variation.
+
+## Envelope
+
+For each layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
+to `vol` over `attack`; otherwise it is set to `vol` at `s`. It then ramps exponentially back to
+`0.0001` at `s + dur`, and the source stops at `s + dur + 0.05`.
+
+A tone sets its oscillator frequency to `from` at `s`, and if `to` differs, ramps exponentially to
+`max(20, to)` at `s + dur`. A noise layer is a looping 1.5 s white-noise buffer through a biquad
+filter; its cutoff is set to `from` and, if different, ramps exponentially to `max(40, to)` over
+`dur`.
+
+Each layer's gain goes to the output destination. When `verb > 0` and the `Sfx` was given a reverb
+node, the gain also goes through a send gain of `verb` into that reverb. There is no built-in
+reverb.
+
+## Errors
+
+The parser collects all errors instead of stopping at the first. Every error starts with its line:
+`line <n>: <message>`. It reports an unknown keyword, an unknown or duplicate option, a missing
+`dur` or `vol`, a layer/`vary`/`limit` before any `sfx`, a sound with no layers, a duplicate name and
+an empty file. Out-of-range values are errors too.

@@ -1,6 +1,6 @@
 # Toneweft: design, research and delivery plan
 
-Status: game API, audition page, GitHub install, CLI and agent skill done; Emberfall wired behind a flag; custom styles next
+Status: game API, sound effects, audition page, GitHub install, CLI and agent skill done; Emberfall wired behind a flag; custom styles next
 Last updated: 2026-11-28
 
 ## 1. What Toneweft is
@@ -485,7 +485,9 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
   needed, fall back to pre-rendered OGG for some themes.
 - **Double master chain:** Toneweft has its own compressor/limiter. Emberfall has a master chain.
   Make Toneweft's final stage optional and use the game's chain.
-- **SFX scope:** Keep SFX out of Toneweft v1. It is a music engine, not a general sound system.
+- **SFX scope:** Toneweft now has one-shot synthesized sound effects in a separate `.sfx` format
+  and `Sfx` player (section 17). It still does not own a full game SFX system: sample playback,
+  spatial audio and music ducking stay in the host game.
 - **Radio drift:** Drumline Radio remains a separate app. Cherry-pick generic engine fixes when
   useful; do not try to keep both products in lockstep.
 - **Package publishing:** `toneweft` is not published yet. It installs from a pinned GitHub commit
@@ -510,6 +512,8 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
 12. Compose the 7 Emberfall songs — in progress (cue sheet agreed).
 13. Ship an agent skill for composing with Toneweft — done (`skills/toneweft/`).
 14. Remove the old Emberfall music engine after parity.
+15. Add the `.sfx` format, `Sfx` player, CLI check and levels tool — done (section 17).
+16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — next.
 
 ## 14. Commands and links
 
@@ -520,6 +524,8 @@ npm run dev
 npm test
 npm run typecheck
 npm run build
+npm run check:sfx
+npm run sfx -- examples/demo.sfx
 ```
 
 - Toneweft: https://github.com/Old-GenS/toneweft
@@ -579,3 +585,57 @@ pass it) plus `references/composing.md` and `references/integration.md`. It poin
 `docs/` rather than copying them, so it matches the installed version. A project installs it with
 `cp -r node_modules/toneweft/skills/toneweft .claude/skills/`; Emberfall has it.
 `tests/docs.test.ts` checks that it names every CLI command and that its example song parses.
+
+## 17. Sound effects
+
+Toneweft now owns one-shot synthesized sound effects as well as music. They use a separate plain-text
+`.sfx` format and a separate `Sfx` player; nothing in the music `Engine`, the song format or the
+song scheduler changes.
+
+### Format
+
+A `.sfx` file is one `sfx <name>` block per sound. Each block holds:
+
+- `tone <wave> <freq>[><freq>]` layers: an oscillator with a duration, volume and envelope;
+- `noise <filter> <freq>[><freq>]` layers: a looping white-noise buffer through a biquad;
+- `notes <wave> <note>...` layers: a one-tone-per-note expansion with `step` and `glide`;
+- `vary` for per-play pitch and volume variation;
+- `limit` for a per-sound voice cap and minimum gap.
+
+Frequencies are Hz numbers or note names. `a>b` is an exponential glide. Comments are whole lines
+only. The parser collects line-numbered errors for unknown keywords and options, missing required
+options, duplicates, layering before a sound and empty files. The full format is
+[sfx-format.md](sfx-format.md); `examples/demo.sfx` is the example bank.
+
+### Player
+
+`Sfx` is constructed with the host's `BaseAudioContext`, a destination and optionally a reverb node
+and a random source. `load(bank)` replaces the bank and clears limit state. `play(name, options)`
+schedules one sound, applies `vary` from one random draw each for pitch and volume, and routes each
+layer dry to the destination plus, when `verb > 0`, through a send gain to the reverb. It returns
+`false` for an unknown name, after `dispose()`, or when a limit drops the play. Limits are judged at
+the scheduled time (`when` or `ctx.currentTime`) and drop the new play rather than stealing a
+sounding one. `dispose()` stops every voice and leaves the context open.
+
+### Tools
+
+- `npx toneweft check <dir|song|sfx>` also parses `.sfx` files and reports their sound count.
+- `npx toneweft sfx <file.sfx>` (`npm run sfx -- <file>`) renders every sound once and eight rapid
+  repeats offline, printing audible length, peak and RMS loudness in dBFS, repeat peak and accepted
+  plays. Clipping and long sounds are flags.
+- `npm run check:sfx` is the browser API check for names, output, reverb, limits, variation,
+  disposal and bank replacement.
+- The audition page shows one card per `.sfx` file with a button per sound and a `×8` repeat button
+  that reports `played k/8`.
+
+### Decisions
+
+- **Separate `.sfx` format:** an SFX bank is not a song. It has no tempo, bars, tracks or style, so
+  reusing the song parser would add unrelated concepts and break the song grammar.
+- **Separate `Sfx` class:** effects need their own voices, limits and lifecycle. A game routes `Sfx`
+  to its SFX bus and can dispose or reload it without touching music playback.
+- **Drop, do not steal:** a sound that hits `limit` is dropped. Stealing a voice would cut off an
+  impact mid-envelope and add a click; dropping keeps the already-scheduled sound clean.
+- **Emberfall port next:** Emberfall already has `sfxTone` and `sfxNoise` and separate music/SFX
+  buses. The player's envelope matches those helpers, so the next step is to move its effect
+  definitions into `.sfx` files and call `Sfx` while keeping its mixer.
