@@ -7,6 +7,9 @@ Toneweft is extracted from [Drumline Radio](https://github.com/stansz/drumline-r
 timeline, synth voices, instrument bank, styles and offline renderer, without the radio UI or song
 library.
 
+See [docs/plan.md](docs/plan.md) for the design decisions, Emberfall integration plan and roadmap.
+Agents should start with [AGENTS.md](AGENTS.md).
+
 ## Status
 
 This is the initial extraction. It builds, tests and runs a browser demo. The game-facing API
@@ -64,7 +67,7 @@ src/audio/    engine, voices, patches, instruments, styles, curves, strings, WAV
 src/index.ts  public exports
 examples/     demo song
 tests/        unit tests and fixture song
-docs/         song format notes
+docs/         plan and song format notes
 ```
 
 ## Roadmap

@@ -1,0 +1,200 @@
+# AGENTS.md
+
+Toneweft is a browser-first, text-score music engine for games and other browser apps. It is
+extracted from Drumline Radio, but it is **not** the radio app. The radio UI, song library, PWA,
+playlist, jukebox and authoring tools are intentionally not part of this project.
+
+Repository: https://github.com/Old-GenS/toneweft
+Local checkout: `/home/sz/code/toneweft`
+
+## Read before changing
+
+1. [README.md](README.md) — what it is and how to run it.
+2. [docs/plan.md](docs/plan.md) — the design decisions, Emberfall integration plan, current state,
+   API roadmap and open questions.
+3. [docs/song-format.md](docs/song-format.md) — the text score format.
+4. The source files for the area you are changing.
+
+## Commands
+
+```bash
+npm install
+npm run dev        # browser demo
+npm test           # unit tests
+npm run typecheck  # strict TypeScript check
+npm run build      # library bundle + .d.ts files
+```
+
+Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For changes to audio
+scheduling, voices, style effects or `dispose()`, also run the browser demo and listen to it. Vitest
+has no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedules correctly.
+
+## Layout
+
+```text
+src/music/    parser, timing, pitch, roles, chords
+src/audio/    engine, voices, instruments, patches, styles, curves, strings, wav
+src/index.ts  public exports
+src/demo.ts   browser demo
+examples/     demo song
+tests/        unit tests and fixture song
+docs/         plan and song format
+```
+
+## Product boundary
+
+Toneweft owns:
+
+- song parsing and timing
+- synth voices, patches, instrument bank, styles
+- live playback scheduling
+- offline rendering and WAV encoding
+- game-facing features such as output routing, loops and layers
+
+Toneweft does **not** own:
+
+- a full app UI, dial, playlist, jukebox or PWA
+- a song library
+- song-generation/arranger scripts
+- a general SFX system (keep host game SFX separate for now)
+- a DAW or editor
+
+Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
+this repo.
+
+## Current state
+
+The initial extraction is complete:
+
+- core music/audio code copied from Drumline Radio
+- radio UI, song library, PWA and tools omitted
+- `src/index.ts` public exports
+- browser demo and demo song
+- unit tests and fixture song
+- library build with type declarations
+
+Current known limitations, in priority order:
+
+1. `Engine` connects to `ctx.destination`; games need an injected output node.
+2. No `dispose()`.
+3. No bar-based loop points.
+4. No track/layer volume API for boss/intensity changes.
+5. No custom style registration.
+6. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
+7. No package is published yet.
+8. There is no SFX API, by design.
+
+## Next milestone
+
+Implement the game-facing API described in [docs/plan.md](docs/plan.md):
+
+- `MusicEngine(ctx, { destination, styles, masterChain })` or an equivalent small facade
+- `dispose()`
+- `setLoop({ fromBar, toBar })`
+- `setLayerVolume(layer, value, fadeSeconds)`
+- custom style registration, or a built-in dark-fantasy style
+- a demo that exercises loop + layer fade
+- tests and docs for each feature
+
+Keep the public API small. Do not add radio/playlist/editing features.
+
+## Architecture rules
+
+- `src/music/` must stay pure TypeScript: no DOM, no audio, no Node APIs.
+- `src/audio/` may use Web Audio types, but must not use `window`, `document`, `localStorage` or UI
+  code.
+- The library must not create an `AudioContext` at import time. The host app creates and resumes it.
+- `Engine` must accept an existing `BaseAudioContext`.
+- `renderSong()` must keep working with `OfflineAudioContext`; do not make the live path require
+  browser-only globals outside `renderSong`.
+- Keep `src/music` and `src/audio` paths stable so generic fixes can be compared or cherry-picked
+  from Drumline Radio.
+- Do not add runtime dependencies. The engine is intentionally dependency-free.
+- No samples or external audio assets. Instruments are synthesized from patch data.
+- New tracks attach to the engine's track channels, never directly to the master chain.
+- Style effects (reverb, delay, crush, lowpass) are part of Toneweft's sound; the final
+  compressor/limiter should become optional for host apps.
+- New game-facing features belong in the engine only if they are generic. Game-specific behavior
+  stays in the game.
+
+## Song format rules
+
+When changing the parser or format:
+
+- update [docs/song-format.md](docs/song-format.md)
+- add or update tests in `tests/song.test.ts` and `tests/timing.test.ts`
+- keep `examples/demo.song` valid
+- keep the error messages useful and line-numbered
+- never silently accept a malformed bar, tie, bend or directive
+- if you add a new header or directive, make the parser reject unknown keys unless it is intentionally
+  extensible
+
+The current format is documented in `docs/song-format.md`. Do not add a second format.
+
+## Instruments, styles and patches
+
+- Every instrument lives once in `src/audio/instruments.ts` under a unique id.
+- Styles in `src/audio/styles.ts` choose bank instruments by local role name.
+- Add an instrument to the bank, not to one style only.
+- Keep patch ids stable; songs and styles refer to them.
+- If adding a game-specific style, prefer external style registration. If you add it to the core,
+  document why it is generally useful.
+- Test style role maps and instrument ids with `tests/styles.test.ts` and `tests/instruments.test.ts`.
+- Do not make every song/style use the same favourite lead or kit.
+
+## Audio changes
+
+- Scheduling currently uses a 25 ms timer with 0.5 s lookahead; notes more than 0.3 s late are
+  skipped. Preserve that behavior unless the change is deliberate and documented.
+- Offline rendering uses 44.1 kHz and a tail after the song.
+- Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
+- `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
+- Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
+- Layer fades must be smooth and must not leave hidden voices running forever.
+- Browser autoplay requires a user gesture. Do not try to start audio before the host resumes the
+  context.
+- Avoid adding a second compressor/limiter by default when the host has its own master chain.
+
+## Testing
+
+- Keep the existing pure tests passing.
+- Add tests for every new parser rule and pure audio helper.
+- Web Audio behavior needs a browser check; Vitest cannot test it.
+- For the demo, `npm run dev` should work and `examples/demo.song` should parse.
+- If you add a browser harness, start its server yourself on a free port, note the PID, and stop it
+  when the check is done. Do not reuse or stop a server you did not start.
+- Do not change a test just to make a broken song pass unless the test itself is wrong; fix the
+  source or report the failure.
+
+## Docs and history
+
+- [docs/plan.md](docs/plan.md) is the record of decisions, research and the Emberfall integration
+  plan. Update it when a decision changes.
+- [docs/song-format.md](docs/song-format.md) must describe what the parser actually does.
+- Keep the README's status and commands accurate.
+- When a change affects the public API, update the README example and the plan.
+- Credit Drumline Radio when copying generic engine code, and keep the MIT license notices.
+
+## Git and repo
+
+- Work on `main` unless the user asks for a branch.
+- Commit messages should be imperative and focused.
+- The remote is `origin` at `Old-GenS/toneweft`.
+- Drumline Radio is a separate project. Do not modify it from this repo.
+- If you need an engine fix that also applies to Drumline Radio, make it generic here and mention it
+  in the commit/report; cherry-picking is optional, not automatic.
+
+## What to do when unsure
+
+- Prefer the smallest change that preserves the working radio extraction.
+- Do not build a tool, editor, plugin system or public API beyond the current milestone.
+- If a feature is only useful for one game, keep it in that game.
+- If a decision is unclear, write the trade-off in `docs/plan.md` and ask the user.
+
+## Useful context
+
+- Drumline Radio: https://github.com/stansz/drumline-radio
+- Emberfall: https://github.com/Old-GenS/Emberfall
+- Emberfall's current audio is `src/audio.ts`: 7 generative themes, a step sequencer, boss
+  intensity, SFX and separate music/SFX buses. The plan is to replace its music scheduler with
+  Toneweft while keeping its SFX.

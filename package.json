@@ -41,5 +41,13 @@
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "5.0.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Old-GenS/toneweft.git"
+  },
+  "homepage": "https://github.com/Old-GenS/toneweft#readme",
+  "bugs": {
+    "url": "https://github.com/Old-GenS/toneweft/issues"
   }
 }

@@ -1,0 +1,476 @@
+# Toneweft: design, research and delivery plan
+
+Status: initial extraction complete; game-facing API is next
+Last updated: 2026-11-28
+
+## 1. What Toneweft is
+
+Toneweft is a small browser-first music engine for games and other browser apps. A song is a
+plain-text score; the engine parses it, builds a timeline, and plays it through a Web Audio synth
+using an instrument bank and a style. The same core can render a song offline to an `AudioBuffer`.
+
+It was extracted from [Drumline Radio](https://github.com/stansz/drumline-radio), but it is not the
+radio app. Toneweft is the runtime engine that games and tools consume.
+
+## 2. Decision summary
+
+- **Product:** runtime library first, not an authoring/render tool.
+- **Target:** browser games and other browser apps using Web Audio.
+- **Repo:** new standalone repo, not a fork of the full radio app.
+- **First consumer:** Emberfall (`Old-GenS/Emberfall`), a browser RPG / auto-battler.
+- **Integration approach:** replace Emberfall's hand-written music sequencer with Toneweft, while
+  keeping Emberfall's SFX and audio mixer.
+- **Repository URL:** https://github.com/Old-GenS/toneweft
+- **Local path:** `/home/sz/code/toneweft`
+- **Name:** Toneweft. “Tone” for audio, “weft” for weaving layers, patterns and loops. It is not
+  drum-specific and not tied to the radio app.
+
+## 3. Background and options considered
+
+### 3.1 Fork the whole app vs a new repo
+
+A fork of the whole radio app was rejected as the primary approach. It would carry the radio UI,
+song library, PWA, playlist, jukebox and authoring tools into a product that does not need them.
+The chosen approach is a new repo populated with only the reusable core.
+
+The core paths are deliberately kept as `src/music` and `src/audio` so engine fixes can still be
+compared or cherry-picked from Drumline Radio if useful. Drumline Radio remains untouched and keeps
+working.
+
+### 3.2 Tool vs runtime vs both
+
+A **tool** would validate/preview songs and render WAV/OGG assets. A **runtime** would embed the
+engine and play music live. Both are legitimate products.
+
+Decision: build the **runtime** first because Emberfall already synthesizes music live, uses boss
+intensity changes, and has no external audio assets. A render/authoring tool can be added later on
+top of the same core.
+
+### 3.3 Full runtime vs sound-layer-only integration
+
+For Emberfall there were three possible levels:
+
+1. **Voice layer only:** keep Emberfall's themes and scheduler, replace its pad/bass/pluck/lead/drum
+   functions with Toneweft patches and voices.
+2. **Full runtime:** replace Emberfall's music sequencer with Toneweft songs, styles, loops and
+   layers.
+3. **Render assets:** bake tracks to audio files and play them as assets.
+
+The current plan is **option 2**: the full runtime, because it gives Emberfall the modular song/style
+system and makes Toneweft a real game engine. Option 1 remains a useful fallback or first
+integration step if the full replacement proves too disruptive.
+
+## 4. Naming research
+
+“Drumline” was rejected because it sounds drum-focused and is tied to the radio app. “Cantus” was
+rejected because it is already used.
+
+The selected name is **Toneweft**.
+
+Availability checks performed on 2026-11-28:
+
+| Check | Result |
+| --- | --- |
+| npm `toneweft` | 404 — available |
+| GitHub `stansz/toneweft` | 404 — available |
+| GitHub repo search | 0 repositories |
+| `toneweft.com` | no match in whois |
+| `toneweft.io` / `.audio` | not found |
+| General web search | no existing audio product |
+
+This is a quick technical availability check, not legal trademark clearance. Check company/trademark
+registries before a commercial launch.
+
+Rejected names and why:
+
+| Name | Reason |
+| --- | --- |
+| Cantus | already in use |
+| Auraloom | existing music artist, PyPI package, GitHub project |
+| Timbra | existing Android music player and timbre research tool |
+| Resonata | existing macOS utility and Go score renderer |
+| Melos | Melos Audio hi-fi brand |
+| Soundweft | existing clarinet composition and sound-visualisation term |
+| Waveweft | existing audio editor project |
+| Tonevale | existing home-audio site and game ranch |
+| Sonorium | existing Home Assistant ambient soundscape |
+| Weftone | existing open-source DAW |
+| Toneveil | usable but less modular-sounding; one existing repo |
+
+## 5. Current extraction
+
+### 5.1 Included
+
+- `src/music/`: `song.ts`, `timing.ts`, `pitch.ts`, `roles.ts`, `chords.ts`
+- `src/audio/`: `engine.ts`, `voices.ts`, `instruments.ts`, `patches.ts`, `styles.ts`, `curves.ts`,
+  `strings.ts`, `wav.ts`
+- `src/index.ts`: public exports
+- `src/demo.ts` and `index.html`: small browser demo
+- `examples/demo.song`: short original demo loop
+- `tests/`: pure parser/audio/helper tests and a fixture song
+- `docs/song-format.md`: engine-facing song format reference
+- Library build config and TypeScript declaration build
+
+### 5.2 Deliberately excluded
+
+- `src/ui/`: radio, dial, playlist, score view, meters, PWA UI
+- `src/songs/`: the radio song library
+- `src/pwa/`: service worker and precache
+- `src/music/library.ts`: Vite-specific glob loader
+- `tools/arranger/`: radio song-generation scripts
+- `tools/browser/`: radio-specific browser checks
+- playlist/jukebox/share/jukebox logic
+- Emberfall's own game code and SFX
+
+### 5.3 Current state
+
+- Commit: `4e66d71 Extract Toneweft from Drumline Radio`
+- `npm run typecheck`: passes
+- `npm test`: 172 tests pass
+- `npm run build`: passes; library bundle is about 94 KB (24 KB gzipped)
+- Browser demo serves successfully with `npm run dev`
+
+## 6. Architecture
+
+```text
+.song text
+  -> parseSong()          src/music/song.ts
+  -> buildTimeline()      src/music/timing.ts
+  -> Engine.load/play()   src/audio/engine.ts
+  -> patch resolution     src/audio/styles.ts + instruments.ts
+  -> voices               src/audio/voices.ts
+  -> track channels/mix   src/audio/engine.ts
+  -> AudioContext destination
+```
+
+Offline:
+
+```text
+Song -> renderSong(song, style) -> OfflineAudioContext -> AudioBuffer
+     -> encodeWav(channels, sampleRate) -> WAV bytes
+```
+
+Key properties:
+
+- `src/music` is pure TypeScript. No DOM, no audio.
+- `Engine` takes a `BaseAudioContext`, so it works with `AudioContext` and `OfflineAudioContext`.
+- `renderSong()` is browser-only because it needs `OfflineAudioContext`.
+- Voices are synthesized from patch data; there are no samples or runtime audio assets.
+- Styles map roles to bank instruments and set shared effects.
+- The engine currently connects its master chain to `ctx.destination`.
+- The engine uses a 25 ms scheduler timer and 0.5 s lookahead; notes more than 0.3 s late are skipped.
+- Offline rendering uses 44.1 kHz and a 3 s tail after the song.
+
+### Current limitations to fix in Toneweft
+
+- No injected output bus. Games cannot route music through their own mixer.
+- No `dispose()`.
+- No loop points.
+- No track/layer volume API for intensity changes.
+- No custom style registration; styles are a fixed union.
+- No SFX system (by design; SFX stay in the host app for now).
+- No package publish yet.
+- `src/index.ts` exports the current core; the public game-facing facade is still to be designed.
+
+## 7. Target game: Emberfall
+
+Emberfall is a browser RPG / auto-battler at https://github.com/Old-GenS/Emberfall.
+
+Current audio lives in `src/audio.ts` and has:
+
+- a single `AudioContext`
+- `master`, `musicBus` and `sfxBus`
+- a shared convolution reverb with separate music/SFX sends
+- music and SFX volume/mute via saved settings
+- 7 themes: menu, map, ashen, whisper, frost, sanctum, throne
+- per-theme BPM, root, scale, chords, motif, arp style, pad/lead wave, kick flag
+- a 16th-note step sequencer with pad, bass, arp, lead, kick, snare and hat
+- a boolean boss `intensity` that adds drums and variation
+- synthesized SFX (hit, crit, heal, shield, ult, boss, victory, defeat, click, etc.)
+- no external audio files and no runtime dependencies
+
+### Themes to preserve as song identity
+
+| Theme | BPM | Root | Character |
+| --- | --- | --- | --- |
+| menu | 72 | 50 | sparse, sine/triangle, no kick |
+| map | 78 | 52 | major pentatonic, rising arp |
+| ashen | 96 | 38 | minor, saw pad, kick |
+| whisper | 84 | 45 | Dorian, wave arp |
+| frost | 90 | 40 | minor, rising motif |
+| sanctum | 76 | 37 | harmonic minor, kick |
+| throne | 118 | 36 | Phrygian, square lead, kick |
+
+These are creative seeds, not a requirement to copy the old patterns exactly. The redesign should
+keep each realm recognisable while giving the music more authored shape.
+
+### What changes in Emberfall
+
+- Replace the hand-written music sequencer with Toneweft songs.
+- Keep Emberfall's SFX and its SFX bus/reverb behavior.
+- Keep Emberfall's volume/mute controls and `localStorage` save integration.
+- Keep the game's master compressor/limiter; Toneweft should be able to bypass its own final master
+  chain when connected to the game bus.
+- Preserve boss intensity via Toneweft layers, not a second hand-written scheduler.
+- Preserve the browser autoplay flow: audio starts after the first user gesture.
+
+## 8. Proposed Toneweft game API
+
+The exact names can change, but the shape should stay small.
+
+```ts
+const engine = new MusicEngine(ctx, {
+  destination: musicBus,
+  styles,                 // optional custom styles
+  masterChain: false,     // use the host app's master chain
+});
+
+engine.load(songText);
+engine.setLoop({ fromBar: 9, toBar: 24 });
+engine.setLayerVolume('boss', 0);
+engine.play();
+engine.pause();
+engine.stop();
+engine.seek(seconds);
+engine.setStyle('shattered-vale');
+engine.setVolume(0.8);
+engine.dispose();
+
+engine.onEnded = () => {};
+```
+
+Offline API:
+
+```ts
+const buffer = await renderSong(song, style);
+const wav = encodeWav([buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate);
+```
+
+### Design rules for the API
+
+- `Engine`/`MusicEngine` must accept an existing `BaseAudioContext`.
+- The host owns the `AudioContext` and its resume/user-gesture flow.
+- The host passes an output `AudioNode`; the engine must not hardwire `ctx.destination`.
+- `dispose()` stops timers, voices, beds and disconnects owned nodes.
+- `renderSong()` must keep working with `OfflineAudioContext`.
+- The engine must not create an `AudioContext` at import time.
+- The library must stay browser-only and DOM-free in `src/music` and `src/audio`.
+
+## 9. Game-music features to add
+
+### 9.1 Output routing and master chain
+
+Add an optional destination and a way to skip the final compressor/limiter/clip stage:
+
+```ts
+new MusicEngine(ctx, { destination: musicBus, masterChain: false });
+```
+
+Style effects (reverb, delay, crush, lowpass) are part of the sound and should remain available.
+The host decides whether to add its own limiting/compression after the engine.
+
+### 9.2 Disposal
+
+`dispose()` must:
+
+- stop the scheduler timer
+- stop and clear booked/sounding voices
+- stop vinyl/air beds
+- disconnect track channels
+- disconnect owned mix nodes
+- leave the host's `AudioContext` open
+
+### 9.3 Loop points
+
+Start with bar-based API:
+
+```ts
+engine.setLoop({ fromBar: 9, toBar: 24 });
+```
+
+Later, allow song metadata:
+
+```text
+loop: 9-24
+```
+
+Loop scheduling must not stop reverb tails or held voices at the seam. The next pass should be
+booked ahead of the loop point, with a clean bar boundary.
+
+### 9.4 Layers / intensity
+
+Add an optional track layer:
+
+```text
+track pad   role=pad    layer=base
+track bass  role=bass   layer=base
+track brass role=lead2  layer=boss
+```
+
+API:
+
+```ts
+engine.setLayerVolume('boss', 0);       // normal
+engine.setLayerVolume('boss', 1, 2);    // fade in over 2 seconds
+```
+
+This is the main feature that lets Emberfall keep its “same theme, boss intensity” behavior without
+writing two separate songs for every realm.
+
+### 9.5 Custom styles
+
+The engine should let a host add styles without editing the core:
+
+```ts
+const styles = {
+  ...DEFAULT_STYLES,
+  'shattered-vale': myStyleDef,
+};
+```
+
+For v1, adding a `dark-fantasy` style directly to Toneweft is acceptable. External style registration
+is the better long-term design.
+
+### 9.6 Later
+
+- section markers and `jumpTo`
+- crossfade between songs
+- stems/mute/solo
+- a small SFX API (probably separate from the music engine)
+- render/authoring tool built on the same core
+
+## 10. Emberfall integration plan
+
+### Phase 0 — extraction (done)
+
+- New repo and core extraction.
+- Build, tests, demo.
+- No radio code.
+
+### Phase 1 — Toneweft game API
+
+- `MusicEngine(ctx, { destination, styles, masterChain })`
+- `dispose()`
+- output routing
+- tests for lifecycle and routing where possible
+
+### Phase 2 — loops, layers, styles
+
+- bar loop API and tests
+- layer volume/fade API and tests
+- custom style registration or a built-in dark-fantasy style
+- browser demo showing a loop + layer fade
+
+### Phase 3 — Emberfall adapter
+
+Keep Emberfall's current public audio facade:
+
+```ts
+audio.init()
+audio.ready
+audio.playMusic(theme, intensity)
+audio.stopMusic()
+audio.setMusicLevel(v)
+audio.setSfxLevel(v)
+audio.sfx(name)
+```
+
+Internally:
+
+- create the `AudioContext` and buses as now
+- create one `MusicEngine(ctx, { destination: musicBus })`
+- map `theme` to a Toneweft song
+- map `intensity` to the `boss` layer volume
+- keep SFX code untouched for the first pass
+- put the new path behind `USE_TONEWEFT` while validating
+
+### Phase 4 — compose Emberfall songs
+
+- 7 songs: menu, map, ashen, whisper, frost, sanctum, throne
+- 32–64 bar loops, using the current BPM/root/mode/motif as seeds
+- base layer: pad, bass, arp, lead, light drums
+- boss layer: extra drums, low brass, choir or high lead
+- a dark-fantasy style using the existing bank where possible
+- loop points at clean bar boundaries
+- leave headroom for SFX
+
+### Phase 5 — rollout
+
+1. Menu/map behind the flag.
+2. One realm + boss layer.
+3. All realms.
+4. Remove the old music sequencer; keep the SFX.
+5. Test mobile Safari/Chrome, autoplay, mute, volume, loop seam and CPU.
+
+### Acceptance criteria
+
+- Toneweft demo plays, loops and fades a layer.
+- Emberfall builds and runs with the new engine behind the flag.
+- All 7 themes load and loop.
+- Boss intensity fades a layer without a second scheduler.
+- Music volume/mute and SFX still work.
+- No console errors; no late-note bursts after a tab stall.
+- Mobile CPU/memory is acceptable.
+- The old music engine can be removed without touching SFX.
+
+## 11. Testing and QA
+
+### Toneweft
+
+- `npm test` — parser, timing, patches, styles, strings, WAV, demo song.
+- `npm run typecheck` — strict TypeScript.
+- `npm run build` — library bundle and declarations.
+- `npm run dev` — manual browser demo; Vitest has no Web Audio.
+- Add browser checks for loop seam, layer fade, destination routing and `dispose()` once the API
+  exists. A headless browser or a small Playwright harness is acceptable.
+
+### Emberfall
+
+- Existing `npm test` / balance checks must keep passing.
+- Build with `npm run build`.
+- Browser smoke test: audio starts, loops, style/layer changes, SFX work, no errors.
+- Manual mobile Safari/Chrome check.
+- Compare music level against SFX; keep music under effects.
+
+## 12. Risks and open questions
+
+- **Authored vs generative:** Toneweft songs are fixed. Emberfall's current music has procedural
+  variation. Decide whether to accept fixed loops or add variation layers/sections.
+- **CPU on mobile:** live synthesis with layers costs more than a single asset. Test early. If
+  needed, fall back to pre-rendered OGG for some themes.
+- **Double master chain:** Toneweft has its own compressor/limiter. Emberfall has a master chain.
+  Make Toneweft's final stage optional and use the game's chain.
+- **SFX scope:** Keep SFX out of Toneweft v1. It is a music engine, not a general sound system.
+- **Radio drift:** Drumline Radio remains a separate app. Cherry-pick generic engine fixes when
+  useful; do not try to keep both products in lockstep.
+- **Package publishing:** `toneweft` is not published yet. Decide whether to publish, use a Git
+  dependency, or vendor the package into games.
+- **Naming:** Toneweft passed a quick availability check, not legal trademark clearance.
+
+## 13. Next steps
+
+1. Implement `MusicEngine(ctx, { destination, styles, masterChain })`.
+2. Implement `dispose()`.
+3. Add bar loop points.
+4. Add layer volumes and fades.
+5. Add custom style registration or a dark-fantasy style.
+6. Extend the demo to show loop + boss layer.
+7. Validate the package against a fresh Vite consumer.
+8. Integrate behind a flag in Emberfall.
+9. Compose the 7 Emberfall songs.
+10. Remove the old Emberfall music engine after parity.
+
+## 14. Commands and links
+
+```bash
+cd /home/sz/code/toneweft
+npm install
+npm run dev
+npm test
+npm run typecheck
+npm run build
+```
+
+- Toneweft: https://github.com/Old-GenS/toneweft
+- Drumline Radio: https://github.com/stansz/drumline-radio
+- Emberfall: https://github.com/Old-GenS/Emberfall
