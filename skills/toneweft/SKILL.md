@@ -19,6 +19,7 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    - `node_modules/toneweft/docs/song-format.md` — full syntax (required before writing a song)
    - `node_modules/toneweft/docs/sfx-format.md` — full `.sfx` syntax (required before writing effects)
    - `node_modules/toneweft/docs/workflow.md` — the composing workflow and cue-sheet template
+   - `node_modules/toneweft/docs/patch-levels.md` — starting track volumes by instrument
    - `node_modules/toneweft/README.md` — the `Engine` API
 3. Find where the project keeps songs (often `music/`) and any cue sheet. If there is no cue sheet,
    write one (template in `workflow.md`) and get the user's agreement before writing notes.
@@ -28,6 +29,8 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
 1. **Cue sheet** — one brief per song: game state, mood, tempo, key/mode, bars, loop bars, layers
    and what each adds, style.
 2. **Write the `.song`** — see the cheat sheet below and [references/composing.md](references/composing.md).
+   Set each track's starting `vol` from `node_modules/toneweft/docs/patch-levels.md`, or with
+   `volumeForLoudness()` if you are wiring the mix at runtime.
 3. **Check** — all must be clean before you hand it over:
    ```bash
    npx toneweft check music                 # parse errors fail; reports clashes, off-chord notes

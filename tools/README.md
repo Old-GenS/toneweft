@@ -10,7 +10,7 @@ tests do not ship.
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
-| `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels, patch timbre |
+| `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
 
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
@@ -102,6 +102,24 @@ this server and drives the page in headless Chromium: the card list, playback, a
 saving a note, live reload after the song file changes, the sfx card, a sound click and its `×8`
 status. It prints one JSON line per sub-check and a final `{ "ok": true|false }`.
 
+## Patch loudness
+
+```bash
+npm run patch-levels
+npm run patch-levels -- --write
+npm run patch-levels -- ambient
+```
+
+It plays every bank instrument's audition phrase through the balance check and prints its playing
+loudness at `vol=1`, loudest first within each family, with the styles that list it. The number is
+measured before the style's effects, so it holds in every style. Use it to set a track's starting
+`vol`: two patches that differ by d LU need volumes in the ratio 10^(d/20), so a patch 6 LU quieter
+wants about twice the vol; past 1, raise the velocities or use `vol.<style>=` (up to 4).
+
+With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels.ts`, the library's
+`PATCH_LOUDNESS` table. Rerun it after changing a patch's gain or the audition phrases in
+`browser/patch-phrases.mjs`. The default style is Studio; name another style to measure there.
+
 ## Browser checks
 
 The headless browser always runs muted. Each check runs the browser on a fresh profile in the temp
@@ -126,8 +144,9 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   than `OVER` LU over it (4). Both were tuned with `BALANCE_GAPS=1` over the nine Drumline Radio
   reference songs whose mixes were accepted after balancing (starlight-drive, sunliner,
   velvet-freeway, signal-fire, dusk-over-dunmere, the-black-coach, the-gilded-hour, night-shift,
-  save-point). It still flags a bass more than 3 dB louder than the lead and a bass low end more
-  than 1 dB louder than the kick's, then stops the server and browser.
+  save-point). It still flags a bass more than 3 LU louder than the lead while both play (a
+  sparse lead's rests do not count against a held bass) and a bass low end more than 1 dB louder
+  than the kick's, then stops the server and browser.
   A supporting part is checked in every section where it has notes, even when it is too quiet to
   count as playing. A deliberate exception belongs in the song:
   `# balance-ok @<from>-<to> <track>: <reason>` (or `@<bar>` for one bar, or no `@` for the whole
@@ -170,6 +189,10 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **timbre:** renders one note per patch offline and counts its strong harmonics, to catch a lead
   that will sound like a flute (one to three harmonics is a near-sine):
   `npm run timbre -- synthwave saw-lead` (style, patches, optional MIDI note).
+- **patch-levels:** plays every bank instrument's audition phrase through the balance check and
+  prints its playing loudness at `vol=1`, or writes the docs table and the library's
+  `PATCH_LOUDNESS` data with `--write`: `npm run patch-levels -- --write` (default style Studio;
+  name another style to measure there). See [Patch loudness](#patch-loudness).
 
 `browser/cdp.mjs` is the shared helper. It launches headless Edge, or on Linux and macOS the first
 Chromium or Chrome it finds (set `BROWSER_PATH` to pick another), and talks to it over the DevTools

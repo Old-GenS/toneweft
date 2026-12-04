@@ -132,6 +132,9 @@ Rejected names and why:
 - Dev-only audition page starts with `npm run audition -- <dir>`; its browser check passes cards,
   playback, layers, notes and live reload.
 - The package installs from a GitHub commit and runs its song tools through `npx toneweft`.
+- Patch loudness from Drumline Radio's `1205bf8`: `npm run patch-levels` measures every bank
+  instrument's playing loudness at `vol=1`, writing `docs/patch-levels.md` and the generated
+  `src/audio/patch-levels.ts`; `PATCH_LOUDNESS` and `volumeForLoudness()` are library exports.
 
 ### 5.4 Packaging and CLI
 
@@ -566,6 +569,11 @@ and a shared browser-server helper. They are dev-only and do not ship in the lib
   a song plays, and checks that no note more than 0.3 s late was booked afterwards.
 - **Patch levels** (`npm run levels -- <bank-id:midi,...>`): starts its own server and renders a
   four-note phrase per bank patch offline, printing RMS, peak, and the low/mid/high energy split.
+- **Patch loudness** (`npm run patch-levels [-- --write] [style]`): from Drumline Radio's
+  `1205bf8`, starts its own server, writes temporary songs with one track per bank instrument, and
+  renders them through the balance check to measure each patch's BS.1770 playing loudness at
+  `vol=1`. `--write` regenerates `docs/patch-levels.md` and `src/audio/patch-levels.ts`; the
+  library exports the table as `PATCH_LOUDNESS` and the `volumeForLoudness()` helper.
 - **Patch timbre** (`npm run timbre -- <style> <patch,...> [midi]`): starts its own server and
   renders one note per named style patch offline, printing its harmonic count, spectral centroid,
   and first 12 harmonics.

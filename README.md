@@ -129,6 +129,7 @@ instead of one per note.
 | `seek(seconds)` | Moves to a song position, clamped to `duration`; keeps playing if it was. |
 | `setStyle(id)` | Switches to a style id and rebooks upcoming notes. |
 | `setVolume(value)` | Sets the engine output volume from 0 to 1. |
+| `volume` | The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. |
 | `setLoop({ fromBar, toBar })` | Loops the numbered bars, inclusive; `null` clears it. Throws `RangeError` for an invalid range. |
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades one layer to a volume from 0 to 1. |
 | `getLayerVolume(layer)` | Returns the layer's current volume. |
@@ -148,6 +149,21 @@ instead of one per note.
 `setLoop`, `setLayerVolume`, `layers`, `loop`, `position`, `duration` and `playing` are the members a
 game normally uses after starting playback. A typical sequence is `play()`, `setLayerVolume('boss',
 1, 1.5)` when a boss appears, then `pause()` or `dispose()` when the scene ends.
+
+### Level-matching instruments
+
+`PATCH_LOUDNESS` maps every bank instrument id to its measured playing loudness at `vol=1`, and
+`volumeForLoudness(id, targetLu)` returns the track volume that reaches a target:
+
+```ts
+import { volumeForLoudness } from 'toneweft';
+
+const vol = volumeForLoudness('saw-lead', -24); // about 2.0
+```
+
+The table is measured before the style's effects, so the numbers hold in every style. A `vol` above
+1 needs `vol.<style>=` (up to 4) in the song. See [docs/patch-levels.md](docs/patch-levels.md) for
+the table and how to regenerate it.
 
 ### Offline rendering
 
@@ -288,6 +304,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |
 | `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check. |
+| `npm run patch-levels [-- --write] [style]` | Measure every bank patch's playing loudness at vol 1; write the docs table and library data with `--write`. |
 | `npm run timbre -- <style> <patch,...>` | Patch harmonic-timbre check. |
 
 ## Layout

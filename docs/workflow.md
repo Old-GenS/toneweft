@@ -73,7 +73,9 @@ npx toneweft balance music/ashen-gate.song
 - `balance` renders the song offline in a browser and compares each track's playing loudness with
   the lead per section. It reports flags rather than failing unless `BALANCE_STRICT=1` is set. Fix a
   flag with `vol=` on the track or `vol.<style>=` for one style; use a `# balance-ok` comment when
-  the imbalance is deliberate.
+  the imbalance is deliberate. For a starting `vol`, read the instrument's measured playing
+  loudness in `node_modules/toneweft/docs/patch-levels.md` (or `docs/patch-levels.md` in the
+  Toneweft repo): two patches that differ by d LU need volumes in the ratio 10^(d/20).
 
 Inside the Toneweft repo itself, the equivalents are `npm run check:songs`,
 `npm run report:song`, and `npm run balance -- <song>`, with `SONG`, `CHECK_DIR` and

@@ -51,6 +51,7 @@
     "check:late": "node tools/browser/late.mjs",
     "check:stall": "node tools/browser/stall.mjs",
     "levels": "node tools/browser/levels.mjs",
+    "patch-levels": "node tools/browser/patch-levels.mjs",
     "timbre": "node tools/browser/timbre.mjs",
     "check:game-api": "node tools/browser/game-api.mjs",
     "audition": "node tools/audition/server.mjs",

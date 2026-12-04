@@ -80,7 +80,7 @@ export class Engine {
   private readonly makeup: GainNode;
   private readonly limiter: DynamicsCompressorNode;
   private readonly clip: WaveShaperNode;
-  private readonly volume: GainNode;
+  private readonly master: GainNode;
   private readonly splitter: ChannelSplitterNode | null;
   private readonly leftAnalyser: AnalyserNode | null;
   private readonly rightAnalyser: AnalyserNode | null;
@@ -189,18 +189,18 @@ export class Engine {
     this.clip.curve = softClipCurve();
     this.clip.oversample = '4x';
 
-    this.volume = own(ctx.createGain());
-    this.volume.gain.value = this.volumeValue;
+    this.master = own(ctx.createGain());
+    this.master.gain.value = this.volumeValue;
 
-    // With no master chain the meter taps the lowpass and the beds bypass it into the volume.
+    // With no master chain the meter taps the lowpass and the beds bypass it into the master gain.
     const masterOut: AudioNode = masterChain ? this.clip : this.lowpass;
     this.crackleGain = own(ctx.createGain());
     this.crackleGain.gain.value = 0;
-    this.crackleGain.connect(masterChain ? this.clip : this.volume);
+    this.crackleGain.connect(masterChain ? this.clip : this.master);
 
     this.airGain = own(ctx.createGain());
     this.airGain.gain.value = 0;
-    this.airGain.connect(masterChain ? this.clip : this.volume);
+    this.airGain.connect(masterChain ? this.clip : this.master);
 
     if (this.meters) {
       this.splitter = own(ctx.createChannelSplitter(2));
@@ -228,11 +228,11 @@ export class Engine {
       this.compressor.connect(this.makeup);
       this.makeup.connect(this.limiter);
       this.limiter.connect(this.clip);
-      this.clip.connect(this.volume);
+      this.clip.connect(this.master);
     } else {
-      this.lowpass.connect(this.volume);
+      this.lowpass.connect(this.master);
     }
-    this.volume.connect(destination);
+    this.master.connect(destination);
     if (this.meters && this.splitter && this.leftAnalyser && this.rightAnalyser) {
       masterOut.connect(this.splitter);
       this.splitter.connect(this.leftAnalyser, 0);
@@ -270,6 +270,11 @@ export class Engine {
   get position(): number {
     if (!this.playingValue) return this.positionValue;
     return loopedPosition(this.virtualTime(), this.startPos, this.loopValue);
+  }
+
+  /** The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. */
+  get volume(): number {
+    return this.volumeValue;
   }
 
   get duration(): number {
@@ -483,7 +488,7 @@ export class Engine {
   setVolume(value: number): void {
     if (this.disposedValue) return;
     this.volumeValue = Math.min(Math.max(value, 0), 1);
-    this.volume.gain.setTargetAtTime(this.volumeValue, this.ctx.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(this.volumeValue, this.ctx.currentTime, 0.05);
   }
 
   /** Stops timers, voices and beds and disconnects every node this engine created. Idempotent. */

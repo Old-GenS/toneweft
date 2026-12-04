@@ -13,6 +13,8 @@ export * from './music/timing';
 export * from './sfx/parse';
 
 export { Engine, renderSong } from './audio/engine';
+export { PATCH_LOUDNESS } from './audio/patch-levels';
+export { volumeForLoudness } from './audio/loudness';
 export { Sfx } from './audio/sfx';
 export type { SfxOptions, SfxPlayOptions } from './audio/sfx';
 export type { EngineOptions } from './audio/engine';

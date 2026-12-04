@@ -271,3 +271,16 @@ describe('meters', () => {
     expect(engine.levels()).toEqual([0, 0]);
   });
 });
+
+describe('volume', () => {
+  it('reports the master volume last set, clamped to 0..1', () => {
+    const engine = makeEngine(makeContext());
+    expect(engine.volume).toBe(1);
+    engine.setVolume(0.4);
+    expect(engine.volume).toBe(0.4);
+    engine.setVolume(-2);
+    expect(engine.volume).toBe(0);
+    engine.setVolume(3);
+    expect(engine.volume).toBe(1);
+  });
+});

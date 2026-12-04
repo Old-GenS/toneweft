@@ -44,8 +44,9 @@ written to fit on top of every bar of the loop.
 
 ## Levels
 
-- Default track `vol` is 0.8. Set `vol=` per track to fix a balance flag; `vol.<style>=` changes
-  one style only.
+- Default track `vol` is 0.8. Get a starting value from the instrument's measured loudness in
+  `node_modules/toneweft/docs/patch-levels.md`; set `vol=` per track to fix a balance flag;
+  `vol.<style>=` changes one style only.
 - `vol@N=X` / `vol@N-M=A..B` automate a track over bars (fade a pad in, drop the drums for a break).
 - Use velocity (`v=80`, `:120`) for accents and dynamics inside a part; a flat velocity everywhere
   sounds mechanical (`report` flags it).

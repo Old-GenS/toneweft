@@ -40,6 +40,8 @@ npm run check:late                   # scheduler late-note browser check
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
 npm run levels -- saw-lead:67        # patch level check
+npm run patch-levels                 # playing loudness of every patch at vol=1
+npm run patch-levels -- --write      # regenerate docs/patch-levels.md and the library table
 npm run timbre -- synthwave saw-lead # patch timbre check
 ```
 
@@ -175,6 +177,8 @@ command and that its example song parses.
 - Styles in `src/audio/styles.ts` choose bank instruments by local role name.
 - Add an instrument to the bank, not to one style only.
 - Keep patch ids stable; songs and styles refer to them.
+- After changing a patch's gain, rerun `npm run patch-levels -- --write` and commit both generated
+  files with the change.
 - If adding a game-specific style, prefer external style registration. If you add it to the core,
   document why it is generally useful.
 - Test style role maps and instrument ids with `tests/styles.test.ts` and `tests/instruments.test.ts`.

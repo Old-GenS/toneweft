@@ -9,8 +9,10 @@
 // chords, arp, counter and lead2 part with notes in the section is compared with it both ways:
 // more than UNDER[role] LU under the lead while playing is buried, more than OVER LU over it is too
 // loud (both rules wait for a lead loud enough to matter), and each flag feeds the volume
-// suggestion. The bass rules are unchanged: a bass more than BASS_OVER dB louder than the lead,
-// and a bass whose low end is KICK_OVER dB louder than the kick's.
+// suggestion. The bass is compared with the lead by playing loudness too: a bass more than
+// BASS_OVER LU louder than the lead while both play is too loud (comparing whole-section
+// averages counted a sparse lead's silence against it, so a held bass under a few piano notes
+// was flagged), and a bass whose low end is KICK_OVER dB louder than the kick's.
 // A deliberate exception is written in the song itself as `# balance-ok @<from>-<to> <track>:
 // <reason>` (bars from-to; `@<bar>` for one bar; no `@` for the whole song). Such a flag is printed
 // under `Explained (balance-ok):` with its reason, not under `Flags:`, it does not count against
@@ -200,8 +202,10 @@ function report(result) {
     // 73-80), so the limit is capped at 4 and that flute is flagged: a supporting part should not
     // outplay the lead.
     const OVER = 4;
-    // A bass more than this many dB louder than the lead is too loud; tuned against the six
-    // reference songs.
+    // A bass more than this many LU louder than the lead while both play is too loud; tuned
+    // against the six reference songs. Moving it from whole-section averages to playing loudness
+    // was checked on all 63 songs with a bass: no new flags, and eight false ones gone (held
+    // basses under sparse leads, in night-window, shortwave, lantern-ward and others).
     const BASS_OVER = 3;
     // A bass low end more than this many dB over the kick's low end is too loud; tuned against the
     // six reference songs and left as it was.
@@ -271,13 +275,13 @@ function report(result) {
       const at = (role) => tracks.map((t, i) => ({ t, i, l: levels[i][j] })).filter((x) => x.t.role === role && present(x.l));
       const lead = at('lead').sort((a, b) => b.l.play - a.l.play)[0];
       const where = `bars ${s.from}-${s.to}`;
-      // A lead under -45 dB is effectively silent here; comparing the bass to it only reports a
-      // false "bass over lead" in an intro, bridge, or outro where the lead is meant to rest.
-      if (lead && lead.l.loud > -45) {
+      // A lead under -45 LU while playing is effectively silent here; comparing the bass to it
+      // only reports a false "bass over lead" in an intro, bridge, or outro where the lead rests.
+      if (lead && lead.l.play > -45) {
         for (const x of at('bass')) {
-          const over = x.l.loud - lead.l.loud;
+          const over = x.l.play - lead.l.play;
           if (over > BASS_OVER) {
-            flag(`${where}: ${x.t.id} (bass) is ${Math.round(over)} dB over ${lead.t.id}`,
+            flag(`${where}: ${x.t.id} (bass) is ${Math.round(over)} LU over ${lead.t.id} while playing`,
               x.t.id, s.from, s.to, () => need(x.i, j, -(over - BASS_OVER + MARGIN)));
           }
         }
