@@ -192,6 +192,20 @@ describe('bend times', () => {
     expect(bent?.bends).toEqual([{ time: 1, pitch: 69 }]);
   });
 
+  it('converts a slow chord bend glide to seconds', () => {
+    const timeline = timelineFor('track a role=lead\n| [G4 B4]/2^^ [A4 B4]/2 |');
+    const bent = timeline.notes.find((note) => note.track === 0);
+    expect(bent?.bends).toEqual([{ time: 1, pitch: 69, pitches: [69, 71], glide: 1 }]);
+  });
+
+  it('converts a slow glide across a tempo change', () => {
+    const timeline = timelineFor(
+      '@bar 2 tempo=60\ntrack a role=lead\n| G4/1^^ |\n| A4/1 |',
+    );
+    const bent = timeline.notes.find((note) => note.track === 0);
+    expect(bent?.bends).toEqual([{ time: 2, pitch: 69, glide: 4 }]);
+  });
+
   it('leaves unbent notes without a bends key', () => {
     const timeline = timelineFor('track a role=lead\n| G4/1 |');
     const plain = timeline.notes.find((note) => note.track === 0);

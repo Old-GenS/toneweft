@@ -1,4 +1,4 @@
-import { attackTime, audibleOsc, bendGlide, driveCurve, driveMakeup, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
+import { attackTime, audibleOsc, bendRamp, driveCurve, driveMakeup, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
 import { midiToFreq } from '../music/pitch';
 import { kitClap, kitToms } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
@@ -253,7 +253,7 @@ export function playSynth(
   duration: number,
   gain: number,
   out: AudioNode,
-  bends: { time: number; pitch: number }[] = [],
+  bends: { time: number; pitch: number; glide?: number }[] = [],
   velocity = 127,
   chorusIn?: AudioNode,
 ): Voice {
@@ -261,19 +261,11 @@ export function playSynth(
   const freq = midiToFreq(midi);
   const collected = part();
 
-  // Glide the detune from one bend point to the next; the vibrato LFO adds on top.
+  // Apply the bend events in order: hold the previous detune, then glide to the next target.
   const scheduleBends = (param: AudioParam, baseDetune: number): void => {
-    param.setValueAtTime(baseDetune, time);
-    let previous = baseDetune;
-    for (let index = 0; index < bends.length; index += 1) {
-      const bend = bends[index];
-      const next = bends[index + 1];
-      const segment = (next ? next.time : duration) - bend.time;
-      const glide = bendGlide(segment);
-      const cents = (bend.pitch - midi) * 100;
-      param.setValueAtTime(previous, time + bend.time);
-      param.linearRampToValueAtTime(cents + baseDetune, time + bend.time + glide);
-      previous = cents + baseDetune;
+    for (const event of bendRamp(bends, midi, duration, baseDetune)) {
+      if (event.ramp) param.linearRampToValueAtTime(event.value, time + event.time);
+      else param.setValueAtTime(event.value, time + event.time);
     }
   };
 

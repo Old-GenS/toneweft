@@ -7,7 +7,16 @@ export interface ScheduledNote {
   velocity: number;
   start: number;
   duration: number;
-  bends?: { time: number; pitch: number }[];
+  bends?: {
+    /** Start of the bend point in seconds from the note start. */
+    time: number;
+    /** Target MIDI pitch of the lowest voice; fractional when the target has cents. */
+    pitch: number;
+    /** Chord bends only: one target per note pitch, lowest first, sorted without deduplication. */
+    pitches?: number[];
+    /** Slow (`^^`) bends only: glide length in seconds. */
+    glide?: number;
+  }[];
 }
 
 export interface Timeline {
@@ -101,10 +110,19 @@ export function buildTimeline(song: Song): Timeline {
         duration,
       };
       if (note.bends && note.bends.length > 0) {
-        scheduled.bends = note.bends.map((bend) => ({
-          time: Math.max(0, tickToSeconds(song, note.tick + bend.at) - start),
-          pitch: bend.pitch,
-        }));
+        scheduled.bends = note.bends.map((bend) => {
+          const at = note.tick + bend.at;
+          const mapped: NonNullable<ScheduledNote['bends']>[number] = {
+            time: Math.max(0, tickToSeconds(song, at) - start),
+            pitch: bend.pitch,
+          };
+          if (bend.pitches) mapped.pitches = bend.pitches;
+          if (bend.glide !== undefined) {
+            mapped.glide =
+              tickToSeconds(song, at + bend.glide) - tickToSeconds(song, at);
+          }
+          return mapped;
+        });
       }
       notes.push(scheduled);
     }

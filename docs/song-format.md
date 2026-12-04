@@ -87,6 +87,10 @@ A note is a pitch, optional duration, optional staccato mark, offset, velocity, 
 C4/4      F#5/8'      G5/2:120      F5/2~      E5
 ```
 
+A pitch can carry a cents offset when it is a bend target: `G4+50c` is 50 cents above G4. Cents are
+only valid on a bend target; on a plain note they are an error. See
+[Ties and bends](#ties-and-bends).
+
 Durations are a slash and a number:
 
 | Duration | Ticks | Duration | Ticks |
@@ -136,7 +140,8 @@ Bars are separated by `|` and must add up to the time signature. `%` repeats the
 C4/4~ C4/4~ C4/2
 ```
 
-`^` bends a note to the next note. The next token must be a single note, not a chord or a rest:
+`^` bends a note to the next note. The next token must be a note, or a chord of the same written
+size when the source is a chord; a rest is an error:
 
 ```text
 G4/8^ A4/4
@@ -145,6 +150,38 @@ G4/8^ A4/8^ G4/4
 
 The first note starts, holds through the chain, and glides to each bend pitch. A tie and a bend can
 combine: `G4/4~ G4/4^ A4/2` holds G and then bends to A.
+
+A bend target may add or subtract 1 to 99 cents, written right after the octave:
+
+```text
+G4/8^ G4+50c/4
+B4/8^ C5-25c/4
+```
+
+Cents are only allowed on a bend target and on its tie continuations, which must repeat the same
+cents.
+
+`^^` is a slow bend: it glides for the whole written duration of the next token, arriving at its
+end. `^` glides for `min(0.1 s, half the time to the next bend point)`. The two can be mixed in one
+chain:
+
+```text
+G4/16^^ A4/4~ A4/4
+G4/16^^ A4/8^ G4/8
+```
+
+A chord may bend to a chord with the same number of written notes. Voices pair lowest to lowest by
+sorted pitch; the target is sorted but not deduplicated, so a unison bend works:
+
+```text
+[G4 B4]/8^ [A4 B4]/4
+[A4 B4]/8^ [B4 B4]/4
+```
+
+The first example bends G4 to A4 while B4 holds. A crossing target such as `[G4 B4]/8^ [C5 F4]/4`
+is sorted before pairing, so G4 bends down to F4 and B4 bends up to C5. Cents and `^^` work on
+chord bends too. A chord bending to a single note, a single note bending to a chord, and chords of
+different sizes are errors.
 
 ## Check annotations (comments)
 

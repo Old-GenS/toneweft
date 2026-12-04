@@ -42,7 +42,16 @@ export interface Note {
   staccato: boolean;
   /** Start shift in ticks, -240..240, present only when non-zero. */
   offset?: number;
-  bends?: { at: number; pitch: number }[];
+  bends?: {
+    /** Start of the bend point in ticks from the note start. */
+    at: number;
+    /** Target MIDI pitch of the lowest voice; fractional when the target has cents. */
+    pitch: number;
+    /** Chord bends only: one target per note pitch, lowest first, sorted without deduplication. */
+    pitches?: number[];
+    /** Slow (`^^`) bends only: glide length in ticks, the target token's written length. */
+    glide?: number;
+  }[];
 }
 
 export interface Track {
@@ -150,6 +159,10 @@ type ParsedToken =
   | {
       kind: 'note';
       pitches: number[];
+      /** The pitches sorted but not deduplicated, so a chord keeps its written size. */
+      written: number[];
+      /** True when any written pitch carried a cents offset. */
+      cents: boolean;
       ticks: number;
       durationWritten: number | null;
       velocity: number | null;
@@ -157,6 +170,8 @@ type ParsedToken =
       offset: number;
       tie: boolean;
       bend: boolean;
+      /** True for `^^`: glide across the whole written duration of the next token. */
+      slow: boolean;
     }
   | { kind: 'error'; message: string };
 
@@ -169,9 +184,44 @@ function unrecognised(text: string): ParsedToken {
   return { kind: 'error', message: `unrecognised token '${text}'${hint}` };
 }
 
+interface ParsedPitch {
+  /** MIDI pitch including any cents offset. */
+  pitch: number;
+  /** True when the written pitch carried a cents offset. */
+  cents: boolean;
+}
+
+/** A pitch with an optional cents suffix, matching as far as a valid pitch name goes. */
+const PITCH_PREFIX = /^([A-G](?:#|b)?[0-8])(?:([+-])(\d+)c)?/;
+const CHORD_PITCH = /^([A-G](?:#|b)?[0-8])(?:([+-])(\d+)c)?$/;
+
+function centsError(amount: number, fullText: string): string {
+  return `cents ${amount} out of range 1..99 in '${fullText}'`;
+}
+
+function pitched(match: RegExpExecArray, fullText: string): ParsedPitch | string {
+  const midi = parsePitch(match[1]);
+  if (midi === null) return `invalid pitch '${match[1]}' in '${fullText}'`;
+  if (!match[2]) return { pitch: midi, cents: false };
+  const amount = Number(match[3]);
+  if (amount < 1 || amount > 99) return centsError(amount, fullText);
+  const offset = (match[2] === '-' ? -1 : 1) * (amount / 100);
+  return { pitch: midi + offset, cents: true };
+}
+
+function parseChordPitch(part: string, fullText: string): ParsedPitch | string | null {
+  const match = CHORD_PITCH.exec(part);
+  if (!match) return null;
+  return pitched(match, fullText);
+}
+
+function centsInDrums(text: string): boolean {
+  return /^[+-]\d+c/.test(text);
+}
+
 function parseSuffixWithPitches(
   suffix: string,
-  pitches: number[],
+  writtenParts: ParsedPitch[],
   fullText: string,
   lastDuration: number,
 ): ParsedToken {
@@ -224,9 +274,14 @@ function parseSuffixWithPitches(
 
   let tie = false;
   let bend = false;
+  let slow = false;
   if (rest.startsWith('~')) {
     tie = true;
     rest = rest.slice(1);
+  } else if (rest.startsWith('^^')) {
+    bend = true;
+    slow = true;
+    rest = rest.slice(2);
   } else if (rest.startsWith('^')) {
     bend = true;
     rest = rest.slice(1);
@@ -234,10 +289,14 @@ function parseSuffixWithPitches(
 
   if (rest !== '') return unrecognised(fullText);
 
-  const unique = Array.from(new Set(pitches)).sort((a, b) => a - b);
+  const written = writtenParts.map((part) => part.pitch).sort((a, b) => a - b);
+  const unique = Array.from(new Set(written));
+  const cents = writtenParts.some((part) => part.cents);
   return {
     kind: 'note',
     pitches: unique,
+    written,
+    cents,
     ticks: tickCount,
     durationWritten,
     velocity,
@@ -245,6 +304,7 @@ function parseSuffixWithPitches(
     offset,
     tie,
     bend,
+    slow,
   };
 }
 
@@ -263,9 +323,13 @@ function parseNoteToken(text: string, role: Role, lastDuration: number): ParsedT
     const drumName = /^([a-z]+)/.exec(text);
     if (drumName && Object.prototype.hasOwnProperty.call(DRUMS, drumName[1])) {
       const name = drumName[1];
+      const rest = text.slice(name.length);
+      if (centsInDrums(rest)) {
+        return { kind: 'error', message: `cents are not valid in a drums track: '${text}'` };
+      }
       return parseSuffixWithPitches(
-        text.slice(name.length),
-        [DRUMS[name]],
+        rest,
+        [{ pitch: DRUMS[name], cents: false }],
         text,
         lastDuration,
       );
@@ -278,21 +342,25 @@ function parseNoteToken(text: string, role: Role, lastDuration: number): ParsedT
     const inner = text.slice(1, close).trim();
     const parts = inner.length === 0 ? [] : inner.split(/\s+/);
     if (parts.length === 0) return { kind: 'error', message: `empty chord '${text}'` };
-    const pitches: number[] = [];
+    const written: ParsedPitch[] = [];
     for (const part of parts) {
       if (role === 'drums') {
         if (Object.prototype.hasOwnProperty.call(DRUMS, part)) {
-          pitches.push(DRUMS[part]);
+          written.push({ pitch: DRUMS[part], cents: false });
           continue;
         }
-        if (/^[A-G](#|b)?[0-8]$/.test(part)) {
+        if (/^[A-G](#|b)?[0-8]/.test(part)) {
           return { kind: 'error', message: `note name '${part}' is not valid in a drums track` };
+        }
+        if (centsInDrums(part)) {
+          return { kind: 'error', message: `cents are not valid in a drums track: '${text}'` };
         }
         return unrecognised(text);
       }
-      const midi = parsePitch(part);
-      if (midi !== null) {
-        pitches.push(midi);
+      const pitch = parseChordPitch(part, text);
+      if (typeof pitch === 'string') return { kind: 'error', message: pitch };
+      if (pitch !== null) {
+        written.push(pitch);
         continue;
       }
       if (Object.prototype.hasOwnProperty.call(DRUMS, part)) {
@@ -300,7 +368,7 @@ function parseNoteToken(text: string, role: Role, lastDuration: number): ParsedT
       }
       return unrecognised(text);
     }
-    return parseSuffixWithPitches(text.slice(close + 1), pitches, text, lastDuration);
+    return parseSuffixWithPitches(text.slice(close + 1), written, text, lastDuration);
   }
 
   if (text.startsWith('r')) {
@@ -322,11 +390,16 @@ function parseNoteToken(text: string, role: Role, lastDuration: number): ParsedT
     return unrecognised(text);
   }
 
-  const noteName = /^([A-G](?:#|b)?[0-8])/.exec(text);
+  const noteName = PITCH_PREFIX.exec(text);
   if (noteName) {
-    const midi = parsePitch(noteName[1]);
-    if (midi === null) return unrecognised(text);
-    return parseSuffixWithPitches(text.slice(noteName[1].length), [midi], text, lastDuration);
+    const pitch = pitched(noteName, text);
+    if (typeof pitch === 'string') return { kind: 'error', message: pitch };
+    return parseSuffixWithPitches(
+      text.slice(noteName[0].length),
+      [pitch],
+      text,
+      lastDuration,
+    );
   }
 
   const drumName = /^([a-z]+)/.exec(text);
@@ -930,6 +1003,8 @@ export function parseSong(text: string): ParseResult {
       mode: 'tie' | 'bend';
       /** The pitches the next tie must match; a bend target changes them. */
       tiePitches: number[];
+      /** True when the pending bend was written `^^` and glides over the next token. */
+      slow: boolean;
     } | null = null;
 
     const flushPending = (): void => {
@@ -950,9 +1025,18 @@ export function parseSong(text: string): ParseResult {
       flushPending();
     };
 
-    const addBend = (target: Note, at: number, pitch: number): void => {
+    const addBend = (
+      target: Note,
+      at: number,
+      pitch: number,
+      pitches?: number[],
+      glide?: number,
+    ): void => {
       if (!target.bends) target.bends = [];
-      target.bends.push({ at, pitch });
+      const point: NonNullable<Note['bends']>[number] = { at, pitch };
+      if (pitches) point.pitches = pitches;
+      if (glide !== undefined) point.glide = glide;
+      target.bends.push(point);
     };
 
     for (let index = 0; index < trackBars.length; index++) {
@@ -990,10 +1074,25 @@ export function parseSong(text: string): ParseResult {
         barTicks += parsed.ticks;
         barParts.push(`${token.text} ${parsed.ticks}`);
         const velocity = parsed.velocity ?? stickyVelocity;
+        let pitches = parsed.pitches;
+        let written = parsed.written;
+        if (parsed.cents) {
+          const target =
+            pending !== null &&
+            (pending.mode === 'bend' ||
+              (pending.mode === 'tie' && pitchesEqual(pending.tiePitches, pitches)));
+          if (!target) {
+            err(token.line, `cents only on a bend target in track ${raw.id}`);
+            pitches = Array.from(new Set(pitches.map((pitch) => Math.round(pitch)))).sort(
+              (a, b) => a - b,
+            );
+            written = written.map((pitch) => Math.round(pitch)).sort((a, b) => a - b);
+          }
+        }
         const note: Note = {
           tick: noteTick,
           ticks: parsed.ticks,
-          pitches: parsed.pitches,
+          pitches,
           velocity,
           staccato: parsed.staccato,
         };
@@ -1001,7 +1100,7 @@ export function parseSong(text: string): ParseResult {
 
         if (raw.role !== 'drums') {
           const range = ROLE_RANGES[raw.role as PitchedRole];
-          const offender = parsed.pitches.find((pitch) => pitch < range[0] || pitch > range[1]);
+          const offender = pitches.find((pitch) => pitch < range[0] || pitch > range[1]);
           if (offender !== undefined) {
             err(
               token.line,
@@ -1011,18 +1110,13 @@ export function parseSong(text: string): ParseResult {
         }
 
         let bend = parsed.bend;
-        if (bend) {
-          if (raw.role === 'drums') {
-            err(token.line, `bend in a drums track ${raw.id}`);
-            bend = false;
-          } else if (parsed.pitches.length > 1) {
-            err(token.line, `bend from a chord in track ${raw.id}`);
-            bend = false;
-          }
+        if (bend && raw.role === 'drums') {
+          err(token.line, `bend in a drums track ${raw.id}`);
+          bend = false;
         }
 
         if (pending && pending.mode === 'tie') {
-          if (pitchesEqual(pending.tiePitches, note.pitches)) {
+          if (pitchesEqual(pending.tiePitches, pitches)) {
             if (parsed.offset !== 0) {
               err(token.line, `offset on a tie or bend continuation in track ${raw.id}`);
             }
@@ -1032,6 +1126,7 @@ export function parseSong(text: string): ParseResult {
             } else if (bend) {
               pending.mode = 'bend';
               pending.line = token.line;
+              pending.slow = parsed.slow;
             } else {
               notes.push(pending.note);
               pending = null;
@@ -1043,33 +1138,61 @@ export function parseSong(text: string): ParseResult {
         }
 
         if (pending && pending.mode === 'bend') {
-          if (note.pitches.length > 1) {
-            err(token.line, `bend to a chord in track ${raw.id}`);
-            flushPending();
-          } else {
+          let mismatch = false;
+          if (pending.note.pitches.length === 1) {
+            if (written.length > 1) {
+              err(token.line, `bend to a chord in track ${raw.id}`);
+              mismatch = true;
+            }
+          } else if (written.length !== pending.note.pitches.length) {
+            err(token.line, `bend between chords of different sizes in track ${raw.id}`);
+            mismatch = true;
+          }
+          if (!mismatch) {
             if (parsed.offset !== 0) {
               err(token.line, `offset on a tie or bend continuation in track ${raw.id}`);
             }
-            addBend(pending.note, noteTick - pending.note.tick, note.pitches[0]);
+            const chord = pending.note.pitches.length > 1;
+            addBend(
+              pending.note,
+              noteTick - pending.note.tick,
+              written[0],
+              chord ? written.slice() : undefined,
+              pending.slow ? parsed.ticks : undefined,
+            );
             pending.note.ticks += parsed.ticks;
             if (parsed.tie) {
               pending.mode = 'tie';
               pending.line = token.line;
-              pending.tiePitches = note.pitches;
+              pending.tiePitches = pitches;
             } else if (!bend) {
               notes.push(pending.note);
               pending = null;
             } else {
               pending.line = token.line;
+              pending.slow = parsed.slow;
             }
             continue;
           }
+          flushPending();
         }
 
         if (bend) {
-          pending = { note, line: token.line, mode: 'bend', tiePitches: note.pitches };
+          pending = {
+            note,
+            line: token.line,
+            mode: 'bend',
+            tiePitches: pitches,
+            slow: parsed.slow,
+          };
         } else if (parsed.tie) {
-          pending = { note, line: token.line, mode: 'tie', tiePitches: note.pitches };
+          pending = {
+            note,
+            line: token.line,
+            mode: 'tie',
+            tiePitches: pitches,
+            slow: false,
+          };
         } else {
           notes.push(note);
         }

@@ -240,6 +240,39 @@ describe('shared per-track chorus', () => {
   });
 });
 
+describe('per-voice chord bends', () => {
+  it('ramps the bent voice and holds the other voice', () => {
+    const ctx = makeContext();
+    const engine = makeEngine(ctx);
+    engine.load(makeSong());
+    const before = ctx.oscillators.length;
+    const schedule = engine as unknown as { scheduleNote(note: ScheduledNote): void };
+
+    schedule.scheduleNote({
+      track: 1,
+      start: 0,
+      duration: 1,
+      pitches: [67, 71],
+      velocity: 100,
+      bends: [{ time: 0.5, pitch: 69, pitches: [69, 71] }],
+    });
+
+    const oscs = ctx.oscillators
+      .slice(before)
+      .filter((osc) => osc.detune.events.length > 0);
+    expect(oscs.length).toBe(4);
+    const deltas = oscs.map((osc) => {
+      const base = osc.detune.events[0]?.[1] ?? 0;
+      return osc.detune.events
+        .filter((event) => event[0] === 'ramp')
+        .map((event) => event[1] - base);
+    });
+    // The first voice bends G4 to A4 (+200 cents); the second holds B4 (0 cents).
+    expect(deltas.slice(0, 2).map((events) => events[0])).toEqual([200, 200]);
+    expect(deltas.slice(2).map((events) => events[0])).toEqual([0, 0]);
+  });
+});
+
 describe('reverbMaxSeconds', () => {
   it('caps the convolution impulse', () => {
     const ctx = makeContext();

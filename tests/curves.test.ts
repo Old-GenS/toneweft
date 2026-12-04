@@ -4,6 +4,7 @@ import {
   audibleOsc,
   BEND_GLIDE,
   bendGlide,
+  bendRamp,
   airSamples,
   crackleSamples,
   CRUSH_POINTS,
@@ -142,6 +143,46 @@ describe('bendGlide', () => {
     expect(bendGlide(0.05)).toBeCloseTo(0.025, 6);
     expect(bendGlide(0)).toBe(0.005);
     expect(bendGlide(0.004)).toBe(0.005);
+  });
+});
+
+describe('bendRamp', () => {
+  it('matches the short bend schedule for two points', () => {
+    const bends = [
+      { time: 0.4, pitch: 69 },
+      { time: 0.8, pitch: 67 },
+    ];
+    const events = bendRamp(bends, 67, 1.5, 0);
+    expect(events.map((event) => [event.ramp, event.value])).toEqual([
+      [false, 0],
+      [false, 0],
+      [true, 200],
+      [false, 200],
+      [true, 0],
+    ]);
+    expect(events.map((event) => event.time)).toEqual([
+      0,
+      0.4,
+      0.4 + bendGlide(0.4),
+      0.8,
+      0.8 + bendGlide(0.7),
+    ]);
+  });
+
+  it('ramps a slow bend over the given seconds', () => {
+    const events = bendRamp([{ time: 0.5, pitch: 69, glide: 0.35 }], 67, 2, 0);
+    expect(events[2].time).toBeCloseTo(0.85, 6);
+    expect(events[2]).toMatchObject({ value: 200, ramp: true });
+  });
+
+  it('cuts a glide longer than the segment to the segment', () => {
+    const events = bendRamp([{ time: 0.5, pitch: 69, glide: 5 }], 67, 1, 0);
+    expect(events[2].time).toBeCloseTo(1, 6);
+  });
+
+  it('keeps fractional pitch as cents and adds the base detune', () => {
+    const events = bendRamp([{ time: 0.5, pitch: 67.5, glide: 0.2 }], 67, 1, 12);
+    expect(events[2]).toMatchObject({ value: 62, ramp: true });
   });
 });
 

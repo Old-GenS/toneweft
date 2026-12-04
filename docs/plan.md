@@ -135,6 +135,8 @@ Rejected names and why:
 - Patch loudness from Drumline Radio's `1205bf8`: `npm run patch-levels` measures every bank
   instrument's playing loudness at `vol=1`, writing `docs/patch-levels.md` and the generated
   `src/audio/patch-levels.ts`; `PATCH_LOUDNESS` and `volumeForLoudness()` are library exports.
+- Bend targets can carry cents (`G4+50c`), `^^` glides across the target's written length, and a
+  chord can bend to a chord of the same written size.
 
 ### 5.4 Packaging and CLI
 

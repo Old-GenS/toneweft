@@ -74,8 +74,8 @@ track brass role=counter layer=boss
 
 - Notes `C4/4`, rests `r/4`, chords `[C4 E4 G4]/2`, `%` repeats a bar, `{ ... }*n` repeats bars.
   Durations `/1 /2 /4 /8 /16 /32`, `.` dotted, `t` triplet; a note without a duration reuses the
-  last one. `~` ties, `^` bends, `'` staccato, `:110` velocity for one note, `v=90` for following
-  notes, `+18`/`-10` ticks of micro-timing.
+  last one. `~` ties, `^` bends, `^^` slow bends, chord bends, `'` staccato, `:110` velocity for one
+  note, `v=90` for following notes, `+18`/`-10` ticks of micro-timing, `+50c` cents on bend targets.
 - Every bar must add up to the time signature, and every track needs the same number of bars.
 - Roles: `lead lead2 counter pad chords bass arp drums`, each with a pitch range (bass C1–C4,
   pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd`.

@@ -39,6 +39,35 @@ export function bendGlide(segment: number): number {
   return Math.max(0.005, Math.min(BEND_GLIDE, segment / 2));
 }
 
+/**
+ * The detune automation for one voice, relative to the note start. A bend point first holds the
+ * previous value, then ramps to its target cents. A `glide` point (from `^^`) ramps over its own
+ * length, cut to the segment; otherwise the usual short `bendGlide()` applies.
+ */
+export function bendRamp(
+  bends: readonly { time: number; pitch: number; glide?: number }[],
+  midi: number,
+  duration: number,
+  baseDetune: number,
+): { time: number; value: number; ramp: boolean }[] {
+  const events = [{ time: 0, value: baseDetune, ramp: false }];
+  let previous = baseDetune;
+  for (let index = 0; index < bends.length; index += 1) {
+    const bend = bends[index];
+    const next = bends[index + 1];
+    const segment = (next ? next.time : duration) - bend.time;
+    const glide =
+      bend.glide === undefined
+        ? bendGlide(segment)
+        : Math.max(0.005, Math.min(bend.glide, segment));
+    const value = (bend.pitch - midi) * 100 + baseDetune;
+    events.push({ time: bend.time, value: previous, ramp: false });
+    events.push({ time: bend.time + glide, value, ramp: true });
+    previous = value;
+  }
+  return events;
+}
+
 /** A tanh drive curve, harder as `amount` rises. Odd-symmetric and normalised to -1..1. */
 export function driveCurve(amount: number, samples = 1024): Float32Array<ArrayBuffer> {
   const clamped = Math.max(0, Math.min(1, amount));

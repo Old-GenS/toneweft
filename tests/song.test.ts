@@ -475,9 +475,9 @@ describe('bends', () => {
     expect(notes[0].staccato).toBe(true);
   });
 
-  it('rejects a bend from a chord', () => {
+  it('rejects a chord bending to a single note', () => {
     const errors = errorsFor('track a role=lead\n| [C4 E4]/2^ A4/2 |');
-    expect(errors).toContain('line 11: bend from a chord in track a');
+    expect(errors).toContain('line 11: bend between chords of different sizes in track a');
   });
 
   it('rejects a bend to a chord', () => {
@@ -516,6 +516,101 @@ describe('bends', () => {
     expect(errorsFor('track a role=lead\n| G4/8^~ A4/1 |').some((e) => e.includes('G4/8^~'))).toBe(
       true,
     );
+  });
+
+  it('bends to a quarter-tone target', () => {
+    const notes = leadNotes('track a role=lead\n| G4/8^ G4+50c/8 r/4 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].bends).toEqual([{ at: 480, pitch: 67.5 }]);
+    expect('glide' in notes[0].bends![0]).toBe(false);
+  });
+
+  it('ties a cents target that repeats its cents', () => {
+    const notes = leadNotes('track a role=lead\n| B4/8^ C5-25c/8~ C5-25c/4 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].ticks).toBe(1920);
+    expect(notes[0].bends).toEqual([{ at: 480, pitch: 71.75 }]);
+  });
+
+  it('rejects cents outside a bend target', () => {
+    for (const body of [
+      'track a role=lead\n| C4+50c/1 |',
+      'track a role=lead\n| G4+50c/4^ A4/4 r/2 |',
+      'track a role=lead\n| G4/8^ C5-25c/8~ C5-20c/4 r/2 |',
+    ]) {
+      expect(errorsFor(body)).toContain('line 11: cents only on a bend target in track a');
+    }
+  });
+
+  it('rejects zero and three-digit cents', () => {
+    expect(
+      errorsFor('track a role=lead\n| G4+0c/1 |').some((e) =>
+        e.includes('cents 0 out of range 1..99'),
+      ),
+    ).toBe(true);
+    expect(
+      errorsFor('track a role=lead\n| G4+100c/1 |').some((e) =>
+        e.includes('cents 100 out of range 1..99'),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects cents in a drums track', () => {
+    expect(
+      errorsFor('track a role=drums\n| s+50c/1 |').some((e) =>
+        e.includes('cents are not valid in a drums track'),
+      ),
+    ).toBe(true);
+  });
+
+  it('still reads a tick offset after the duration', () => {
+    const note = leadNotes('track a role=lead\n| G4/8+18 G4/8 G4/4 G4/2 |')[0];
+    expect(note.offset).toBe(18);
+    expect(note.pitches).toEqual([67]);
+    expect('bends' in note).toBe(false);
+  });
+
+  it('glides a slow bend across the target written duration', () => {
+    const notes = leadNotes('track a role=lead\n| G4/8^^ A4/4 r/8 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].bends).toEqual([{ at: 480, pitch: 69, glide: 960 }]);
+  });
+
+  it('mixes fast and slow bends in one chain', () => {
+    const notes = leadNotes('track a role=lead\n| G4/16^^ A4/8^ G4/8 r/2 r/8 r/16 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].bends).toEqual([
+      { at: 240, pitch: 69, glide: 480 },
+      { at: 720, pitch: 67 },
+    ]);
+  });
+
+  it('bends a chord to a chord and pairs voices by pitch', () => {
+    const notes = leadNotes('track a role=lead\n| [G4 B4]/8^ [A4 B4]/4 r/2 r/8 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].pitches).toEqual([67, 71]);
+    expect(notes[0].bends).toEqual([{ at: 480, pitch: 69, pitches: [69, 71] }]);
+  });
+
+  it('bends a chord to a unison target and ties its deduplicated pitch', () => {
+    const notes = leadNotes('track a role=lead\n| [A4 B4]/8^ [B4 B4]/8~ [B4]/4 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].ticks).toBe(1920);
+    expect(notes[0].pitches).toEqual([69, 71]);
+    expect(notes[0].bends).toEqual([{ at: 480, pitch: 71, pitches: [71, 71] }]);
+  });
+
+  it('carries cents and a slow glide through a chord bend', () => {
+    const notes = leadNotes('track a role=lead\n| [G4 B4]/8^^ [A4+50c B4]/4 r/2 r/8 |');
+    expect(notes[0].bends).toEqual([
+      { at: 480, pitch: 69.5, pitches: [69.5, 71], glide: 960 },
+    ]);
+  });
+
+  it('rejects chord bends of different sizes', () => {
+    expect(
+      errorsFor('track a role=lead\n| [C4 E4]/2^ [D4 F4 G4]/2 |'),
+    ).toContain('line 11: bend between chords of different sizes in track a');
   });
 });
 

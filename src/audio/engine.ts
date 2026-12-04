@@ -709,7 +709,16 @@ export class Engine {
     const when = this.startCtx + (note.start + offset - this.startPos);
     const chorusIn =
       patch.kind === 'synth' && patch.chorus ? this.sharedChorus(channel, patch.chorus) : undefined;
-    for (const pitch of note.pitches) {
+    for (let index = 0; index < note.pitches.length; index += 1) {
+      const pitch = note.pitches[index];
+      const bends = (note.bends ?? []).map((bend) => {
+        const voiceBend: { time: number; pitch: number; glide?: number } = {
+          time: bend.time,
+          pitch: bend.pitches ? bend.pitches[index] : bend.pitch,
+        };
+        if (bend.glide !== undefined) voiceBend.glide = bend.glide;
+        return voiceBend;
+      });
       const voice =
         patch.kind === 'drums'
           ? playDrum(this.voiceKit, patch, pitch, when, gain, channel.gain)
@@ -721,7 +730,7 @@ export class Engine {
               note.duration,
               gain,
               channel.gain,
-              note.bends ?? [],
+              bends,
               note.velocity,
               chorusIn,
             );
