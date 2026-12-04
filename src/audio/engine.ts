@@ -13,8 +13,16 @@ import {
   volumeCurve,
 } from '../music/timing';
 import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
-import { createVoiceKit, playDrum, playSynth } from './voices';
-import type { Voice, VoiceKit } from './voices';
+import { createChorus, createVoiceKit, playDrum, playSynth } from './voices';
+import type { SynthPatch } from './patches';
+import type { Chorus, Voice, VoiceKit } from './voices';
+
+interface SharedChorus {
+  /** The chorus settings this graph was built for; a style change rebuilds it. */
+  key: string;
+  chorus: Chorus;
+  stopped: boolean;
+}
 
 interface TrackChannel {
   track: Track;
@@ -25,6 +33,8 @@ interface TrackChannel {
   pan: StereoPannerNode;
   reverbSend: GainNode;
   delaySend: GainNode;
+  /** Built on first use by a chorus patch; every note on the track feeds this one graph. */
+  chorus?: SharedChorus;
 }
 
 const TICK_MS = 25;
@@ -52,6 +62,10 @@ export interface EngineOptions {
   destination?: AudioNode;
   /** Include Toneweft's compressor, limiter and soft clip; defaults to true. */
   masterChain?: boolean;
+  /** Cap the convolution reverb impulse, in seconds; defaults to no cap. */
+  reverbMaxSeconds?: number;
+  /** Create the splitter and analysers behind `levels()`; defaults to true. */
+  meters?: boolean;
 }
 
 export class Engine {
@@ -67,11 +81,13 @@ export class Engine {
   private readonly limiter: DynamicsCompressorNode;
   private readonly clip: WaveShaperNode;
   private readonly volume: GainNode;
-  private readonly splitter: ChannelSplitterNode;
-  private readonly leftAnalyser: AnalyserNode;
-  private readonly rightAnalyser: AnalyserNode;
-  private readonly leftData: Float32Array<ArrayBuffer>;
-  private readonly rightData: Float32Array<ArrayBuffer>;
+  private readonly splitter: ChannelSplitterNode | null;
+  private readonly leftAnalyser: AnalyserNode | null;
+  private readonly rightAnalyser: AnalyserNode | null;
+  private readonly leftData: Float32Array<ArrayBuffer> | null;
+  private readonly rightData: Float32Array<ArrayBuffer> | null;
+  private readonly meters: boolean;
+  private readonly reverbMaxSeconds: number;
   private readonly reverb: ConvolverNode;
   private readonly delay: DelayNode;
   private readonly delayFeedback: GainNode;
@@ -82,6 +98,8 @@ export class Engine {
   private readonly ownedNodes = new Set<AudioNode>();
   /** Every live track-channel node, including channels in their post-load grace period. */
   private readonly channelNodes = new Set<AudioNode>();
+  /** Shared chorus graphs still ringing; each stops its own LFO when its tail ends. */
+  private readonly choruses = new Set<SharedChorus>();
   private readonly channelTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly layerVolumes = new Map<string, number>();
   private loopValue: LoopRegion | null = null;
@@ -112,6 +130,8 @@ export class Engine {
     this.voiceKit = createVoiceKit(ctx);
     const destination = options.destination ?? ctx.destination;
     const masterChain = options.masterChain ?? true;
+    this.meters = options.meters ?? true;
+    this.reverbMaxSeconds = options.reverbMaxSeconds ?? Infinity;
     const own = <T extends AudioNode>(node: T): T => {
       this.ownedNodes.add(node);
       return node;
@@ -182,13 +202,21 @@ export class Engine {
     this.airGain.gain.value = 0;
     this.airGain.connect(masterChain ? this.clip : this.volume);
 
-    this.splitter = own(ctx.createChannelSplitter(2));
-    this.leftAnalyser = own(ctx.createAnalyser());
-    this.leftAnalyser.fftSize = 1024;
-    this.rightAnalyser = own(ctx.createAnalyser());
-    this.rightAnalyser.fftSize = 1024;
-    this.leftData = new Float32Array(this.leftAnalyser.fftSize);
-    this.rightData = new Float32Array(this.rightAnalyser.fftSize);
+    if (this.meters) {
+      this.splitter = own(ctx.createChannelSplitter(2));
+      this.leftAnalyser = own(ctx.createAnalyser());
+      this.leftAnalyser.fftSize = 1024;
+      this.rightAnalyser = own(ctx.createAnalyser());
+      this.rightAnalyser.fftSize = 1024;
+      this.leftData = new Float32Array(this.leftAnalyser.fftSize);
+      this.rightData = new Float32Array(this.rightAnalyser.fftSize);
+    } else {
+      this.splitter = null;
+      this.leftAnalyser = null;
+      this.rightAnalyser = null;
+      this.leftData = null;
+      this.rightData = null;
+    }
 
     this.mix.connect(this.dryGain);
     this.dryGain.connect(this.lowpass);
@@ -205,9 +233,11 @@ export class Engine {
       this.lowpass.connect(this.volume);
     }
     this.volume.connect(destination);
-    masterOut.connect(this.splitter);
-    this.splitter.connect(this.leftAnalyser, 0);
-    this.splitter.connect(this.rightAnalyser, 1);
+    if (this.meters && this.splitter && this.leftAnalyser && this.rightAnalyser) {
+      masterOut.connect(this.splitter);
+      this.splitter.connect(this.leftAnalyser, 0);
+      this.splitter.connect(this.rightAnalyser, 1);
+    }
 
     this.reverb = own(ctx.createConvolver());
     this.reverb.connect(this.mix);
@@ -463,6 +493,15 @@ export class Engine {
     this.stopAll();
     for (const timer of this.channelTimers) clearTimeout(timer);
     this.channelTimers.clear();
+    for (const entry of this.choruses) {
+      entry.stopped = true;
+      try {
+        entry.chorus.lfo.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    this.choruses.clear();
     for (const node of this.channelNodes) node.disconnect();
     this.channelNodes.clear();
     this.channels = [];
@@ -472,6 +511,7 @@ export class Engine {
   }
 
   levels(): [number, number] {
+    if (!this.leftAnalyser || !this.rightAnalyser || !this.leftData || !this.rightData) return [0, 0];
     return [this.rms(this.leftAnalyser, this.leftData), this.rms(this.rightAnalyser, this.rightData)];
   }
 
@@ -497,6 +537,9 @@ export class Engine {
         }
       }, CHANNEL_GRACE_MS);
       this.channelTimers.add(timer);
+      for (const channel of old) {
+        if (channel.chorus) this.retireChorus(channel.chorus, CHANNEL_GRACE_MS / 1000);
+      }
     }
     this.channels = [];
 
@@ -555,7 +598,7 @@ export class Engine {
     const now = this.ctx.currentTime;
     const tempo = this.songValue?.meta.tempo ?? 120;
 
-    this.reverb.buffer = this.reverbImpulse(fx.reverbSeconds);
+    this.reverb.buffer = this.reverbImpulse(Math.min(fx.reverbSeconds, this.reverbMaxSeconds));
     this.delay.delayTime.setTargetAtTime(
       Math.min(2, (fx.delayBeats * 60) / tempo),
       now,
@@ -659,6 +702,8 @@ export class Engine {
     const patch = resolvePatch(STYLE_DEFS[this.styleValue], channel.track);
     const gain = noteGain(patch.gain, note.velocity, note.pitches.length);
     const when = this.startCtx + (note.start + offset - this.startPos);
+    const chorusIn =
+      patch.kind === 'synth' && patch.chorus ? this.sharedChorus(channel, patch.chorus) : undefined;
     for (const pitch of note.pitches) {
       const voice =
         patch.kind === 'drums'
@@ -673,9 +718,45 @@ export class Engine {
               channel.gain,
               note.bends ?? [],
               note.velocity,
+              chorusIn,
             );
       this.voices.set(voice, when);
     }
+  }
+
+  /** Returns the channel's shared chorus input, building or replacing its graph as needed. */
+  private sharedChorus(
+    channel: TrackChannel,
+    settings: NonNullable<SynthPatch['chorus']>,
+  ): AudioNode {
+    const key = `${settings.rate}:${settings.depth}:${settings.mix}`;
+    if (channel.chorus && channel.chorus.key === key) return channel.chorus.chorus.input;
+    if (channel.chorus) this.retireChorus(channel.chorus, 2);
+    const chorus = createChorus(this.ctx, settings, channel.gain);
+    for (const node of chorus.nodes) this.channelNodes.add(node);
+    const entry: SharedChorus = { key, chorus, stopped: false };
+    this.choruses.add(entry);
+    channel.chorus = entry;
+    return chorus.input;
+  }
+
+  /** Stops a shared chorus after `tailSeconds`, then disconnects its graph. */
+  private retireChorus(entry: SharedChorus, tailSeconds: number): void {
+    if (entry.stopped) return;
+    entry.stopped = true;
+    const chorus = entry.chorus;
+    try {
+      chorus.lfo.stop(this.ctx.currentTime + tailSeconds);
+    } catch {
+      // Already stopped.
+    }
+    chorus.lfo.onended = () => {
+      this.choruses.delete(entry);
+      for (const node of chorus.nodes) {
+        node.disconnect();
+        this.channelNodes.delete(node);
+      }
+    };
   }
 
   private stopAll(): void {

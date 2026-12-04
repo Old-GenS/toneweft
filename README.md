@@ -115,6 +115,11 @@ engine.play();
 `new Engine(ctx, options?)` takes any `BaseAudioContext`, so it also works with
 `OfflineAudioContext`. `options.destination` is the output node (default `ctx.destination`) and
 `options.masterChain` includes Toneweft's final compressor and limiter (default `true`).
+`options.reverbMaxSeconds` caps the convolution reverb impulse (default: no cap, so the style's
+full reverb tail plays). `options.meters: false` skips the splitter and analysers behind
+`engine.levels()`, which then returns `[0, 0]`; use it when a host does not display levels.
+Chorus patches share one chorus per track in the engine, so a held chord costs one chorus graph
+instead of one per note.
 
 | Member | What it does |
 | --- | --- |

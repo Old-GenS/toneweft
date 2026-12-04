@@ -188,6 +188,10 @@ command and that its example song parses.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
+- Chorus patches share one chorus per track in `Engine`. `playSynth()` builds a per-voice chorus
+  only when it is called without `chorusIn` (as `Sfx` does); do not bypass the shared graph.
+- `EngineOptions.reverbMaxSeconds` caps the convolution impulse (default `Infinity`, no cap), and
+  `EngineOptions.meters: false` skips the splitter and analysers, making `levels()` return `[0, 0]`.
 - Layer fades must be smooth and must not leave hidden voices running forever.
 - Browser autoplay requires a user gesture. Do not try to start audio before the host resumes the
   context.

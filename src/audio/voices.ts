@@ -80,6 +80,8 @@ function setWave(kit: VoiceKit, osc: OscillatorNode, wave: Wave): void {
 interface SourceSpec {
   node: AudioScheduledSourceNode;
   offset?: number;
+  /** Set when the source was already started (a shared chorus LFO starts with its graph). */
+  started?: boolean;
 }
 
 interface Part {
@@ -111,7 +113,9 @@ function makeVoice(
       remaining -= 1;
       if (remaining <= 0) cleanup();
     };
-    if (source.offset !== undefined) (source.node as AudioBufferSourceNode).start(at, source.offset);
+    if (source.started) {
+      // Already running; only its booked stop applies.
+    } else if (source.offset !== undefined) (source.node as AudioBufferSourceNode).start(at, source.offset);
     else source.node.start(at);
     source.node.stop(end);
   }
@@ -152,20 +156,29 @@ function clampLevel(value: number): number {
   return Math.max(0.0001, value);
 }
 
+export interface Chorus {
+  /** Voices connect their envelope output here. */
+  input: AudioNode;
+  /** Every node the chorus graph owns, for cleanup. */
+  nodes: AudioNode[];
+  /** The modulation oscillator, already started. */
+  lfo: OscillatorNode;
+}
+
 // A stereo chorus: two short delay lines modulated in opposite directions, panned left and right,
-// summed under a dry centre. The LFO is a source, so makeVoice starts and stops it with the note.
-function chorusStage(
+// summed under a dry centre. The LFO starts with the graph; callers stop it when the graph retires.
+export function createChorus(
   ctx: BaseAudioContext,
-  input: AudioNode,
-  out: AudioNode,
   settings: NonNullable<SynthPatch['chorus']>,
-  collected: Part,
-): void {
+  out: AudioNode,
+): Chorus {
   const mix = Math.max(0, Math.min(1, settings.mix));
   const rate = Math.max(0.01, settings.rate);
   const depth = Math.max(0, settings.depth) / 1000;
   const base = 0.018;
 
+  const input = ctx.createGain();
+  input.gain.value = 1;
   const dry = ctx.createGain();
   dry.gain.value = 1 - mix * 0.35;
   const dryPan = ctx.createStereoPanner();
@@ -211,8 +224,25 @@ function chorusStage(
   wet.connect(makeup);
   makeup.connect(out);
 
-  collected.nodes.push(dry, dryPan, wet, lfo, plus, minus, delayL, delayR, panL, panR, makeup);
-  collected.sources.push({ node: lfo });
+  const nodes: AudioNode[] = [
+    input, dry, dryPan, wet, lfo, plus, minus, delayL, delayR, panL, panR, makeup,
+  ];
+  lfo.start();
+  return { input, nodes, lfo };
+}
+
+// The per-voice chorus: the voice's own stage, stopped with the voice.
+function chorusStage(
+  ctx: BaseAudioContext,
+  input: AudioNode,
+  out: AudioNode,
+  settings: NonNullable<SynthPatch['chorus']>,
+  collected: Part,
+): void {
+  const chorus = createChorus(ctx, settings, out);
+  input.connect(chorus.input);
+  collected.nodes.push(...chorus.nodes);
+  collected.sources.push({ node: chorus.lfo, started: true });
 }
 
 export function playSynth(
@@ -225,6 +255,7 @@ export function playSynth(
   out: AudioNode,
   bends: { time: number; pitch: number }[] = [],
   velocity = 127,
+  chorusIn?: AudioNode,
 ): Voice {
   const { ctx } = kit;
   const freq = midiToFreq(midi);
@@ -257,7 +288,9 @@ export function playSynth(
   // level when it is cut, so notes end without a click.
   env.gain.setTargetAtTime(0, relStart, Math.max(0.001, release / 4));
   // The chorus sits after the envelope, so the whole voice is widened, not just the raw source.
-  if (patch.chorus) chorusStage(ctx, env, out, patch.chorus, collected);
+  // With a shared per-track chorus the voice feeds that instead of building its own.
+  if (patch.chorus && chorusIn) env.connect(chorusIn);
+  else if (patch.chorus) chorusStage(ctx, env, out, patch.chorus, collected);
   else env.connect(out);
   collected.nodes.push(env);
 
