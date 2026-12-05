@@ -334,6 +334,9 @@ loop: 9-24
 Loop scheduling must not stop reverb tails or held voices at the seam. The next pass should be
 booked ahead of the loop point, with a clean bar boundary.
 
+Game mode ([game-mode.md](game-mode.md), designed, not built) uses the same header to bake a cue's
+intro, loop and ending into buffers for near-zero playback cost.
+
 ### 9.4 Layers / intensity
 
 Add an optional track layer:
@@ -520,6 +523,8 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
 14. Remove the old Emberfall music engine after parity.
 15. Add the `.sfx` format, `Sfx` player, CLI check and levels tool — done (section 17).
 16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — next.
+17. Game mode: baked cues and sfx with quality presets and length limits — designed in
+    [game-mode.md](game-mode.md), not built.
 
 ## 14. Commands and links
 

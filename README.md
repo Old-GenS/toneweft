@@ -318,7 +318,7 @@ src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, song and sfx formats and workflow
+docs/         plan, game-mode design, song and sfx formats and workflow
 skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies
 ```
