@@ -614,6 +614,104 @@ describe('bends', () => {
   });
 });
 
+describe('rings', () => {
+  function leadNotes(body: string) {
+    const result = parseSong(`${HEADER}\n${body}`);
+    if (!result.ok) throw new Error(`failed to parse: ${result.errors.join('; ')}`);
+    return result.song.tracks[0].notes;
+  }
+
+  it('keeps the written length and records a longer ring', () => {
+    const notes = leadNotes('track a role=lead\n| C4/8=/2 E4/8=/4. G4/4 r/2 |');
+    expect(notes[0]).toEqual({
+      tick: 0,
+      ticks: 480,
+      pitches: [60],
+      velocity: 100,
+      staccato: false,
+      ring: 1920,
+    });
+    expect(notes[1].tick).toBe(480);
+    expect(notes[1].ticks).toBe(480);
+    expect(notes[1].ring).toBe(1440);
+    expect(notes[2].tick).toBe(960);
+    expect('ring' in notes[2]).toBe(false);
+  });
+
+  it('rings a chord', () => {
+    const notes = leadNotes('track a role=lead\n| [C4 E4]/4=/1 r/2. |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].tick).toBe(0);
+    expect(notes[0].ticks).toBe(960);
+    expect(notes[0].pitches).toEqual([60, 64]);
+    expect(notes[0].ring).toBe(3840);
+  });
+
+  it('ignores a ring no longer than the written note', () => {
+    const notes = leadNotes('track a role=lead\n| C4/2=/4 r/2 |');
+    expect(notes[0].ticks).toBe(1920);
+    expect('ring' in notes[0]).toBe(false);
+  });
+
+  it('counts a ring in a tie chain from its token start', () => {
+    const notes = leadNotes('track a role=lead\n| C4/4~ C4/4=/2 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].ticks).toBe(1920);
+    expect(notes[0].ring).toBe(2880);
+  });
+
+  it('counts a ring on a non-last tie token from that token start', () => {
+    const notes = leadNotes('track a role=lead\n| C4/4=/1~ C4/4 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].ticks).toBe(1920);
+    expect(notes[0].ring).toBe(3840);
+  });
+
+  it('rings a bend chain from its last token', () => {
+    const notes = leadNotes('track a role=lead\n| G4/4^ A4/4=/2 r/2 |');
+    expect(notes.length).toBe(1);
+    expect(notes[0].ticks).toBe(1920);
+    expect(notes[0].ring).toBe(2880);
+    expect(notes[0].bends).toEqual([{ at: 960, pitch: 69 }]);
+  });
+
+  it('combines a ring with an offset and velocity', () => {
+    const notes = leadNotes('track a role=lead\n| C4/8=/2+10:90 r/2 r/4 r/8 |');
+    expect(notes[0]).toEqual({
+      tick: 0,
+      ticks: 480,
+      pitches: [60],
+      velocity: 90,
+      staccato: false,
+      ring: 1920,
+      offset: 10,
+    });
+  });
+
+  it('leaves notes without a ring without the key', () => {
+    const notes = leadNotes('track a role=lead\n| C4/1 |');
+    expect('ring' in notes[0]).toBe(false);
+  });
+
+  it('rejects a ring with staccato', () => {
+    expect(errorsFor("track a role=lead\n| C4/8=/2' r/2 r/4 r/8 |")).toContain(
+      'line 11: ring and staccato on one note in track a',
+    );
+  });
+
+  it('rejects a ring without a valid duration', () => {
+    expect(errorsFor('track a role=lead\n| C4/8= r/2 r/4 r/8 |')).toContain(
+      "line 11: invalid ring in 'C4/8='",
+    );
+  });
+
+  it('rejects a ring in a drums track', () => {
+    expect(errorsFor('track a role=drums\n| k/8=/2 r/2 r/4 r/8 |')).toContain(
+      'line 11: ring in a drums track a',
+    );
+  });
+});
+
 describe('micro-timing offsets', () => {
   function leadNotes(body: string) {
     const result = parseSong(`${HEADER}\n${body}`);

@@ -366,3 +366,50 @@ describe('volume curves', () => {
     expect(at('vol@3-4=0.2..1', 8)).toBe(1);
   });
 });
+
+describe('rings', () => {
+  const HEADER = [
+    'title: T',
+    'composer: original',
+    'year: 2026',
+    'source: original',
+    'category: originals',
+    'style: chiptune',
+    'key: C major',
+    'tempo: 60',
+    'time: 4/4',
+  ].join('\n');
+
+  function timelineFor(body: string) {
+    const result = parseSong(`${HEADER}\n${body}`);
+    if (!result.ok) throw new Error(`failed to parse: ${result.errors.join('; ')}`);
+    return buildTimeline(result.song);
+  }
+
+  // At 60 BPM one quarter is 1 s and one tick is 1/960 s.
+  it('sounds for the ring while the next notes keep their written starts', () => {
+    const timeline = timelineFor(
+      'track a role=lead\n| C4/8=/2 E4/8=/4. G4/4 r/2 |',
+    );
+    const c4 = timeline.notes.find((note) => note.pitches[0] === 60);
+    expect(c4?.start).toBeCloseTo(0, 6);
+    expect(c4?.duration).toBeCloseTo(2, 6);
+    const e4 = timeline.notes.find((note) => note.pitches[0] === 64);
+    expect(e4?.start).toBeCloseTo(0.5, 6);
+    expect(e4?.duration).toBeCloseTo(1.5, 6);
+    const g4 = timeline.notes.find((note) => note.pitches[0] === 67);
+    expect(g4?.start).toBeCloseTo(1, 6);
+  });
+
+  it('follows a tempo change while ringing', () => {
+    const timeline = timelineFor(
+      '@bar 2 tempo=120\ntrack a role=lead\n| r/2 C4/2=/1 |\n| E4/1 |',
+    );
+    const c4 = timeline.notes.find((note) => note.pitches[0] === 60);
+    expect(c4?.start).toBeCloseTo(2, 6);
+    // 2 s to the bar line at 60 BPM, then 1 s to the ring end at 120 BPM.
+    expect(c4?.duration).toBeCloseTo(3, 6);
+    const e4 = timeline.notes.find((note) => note.pitches[0] === 64);
+    expect(e4?.start).toBeCloseTo(4, 6);
+  });
+});

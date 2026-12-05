@@ -137,6 +137,7 @@ Rejected names and why:
   `src/audio/patch-levels.ts`; `PATCH_LOUDNESS` and `volumeForLoudness()` are library exports.
 - Bend targets can carry cents (`G4+50c`), `^^` glides across the target's written length, and a
   chord can bend to a chord of the same written size.
+- A ring mark (`C4/8=/2`) lets a note sound past its written end without changing its bar time.
 
 ### 5.4 Packaging and CLI
 

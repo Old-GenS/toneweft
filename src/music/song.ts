@@ -40,6 +40,11 @@ export interface Note {
   pitches: number[];
   velocity: number;
   staccato: boolean;
+  /**
+   * How many ticks the note sounds from its start, present only when a ring is longer than `ticks`.
+   * For a tied or bent chain, a ring on any token counts from that token's start.
+   */
+  ring?: number;
   /** Start shift in ticks, -240..240, present only when non-zero. */
   offset?: number;
   bends?: {
@@ -165,6 +170,8 @@ type ParsedToken =
       cents: boolean;
       ticks: number;
       durationWritten: number | null;
+      /** Ticks the note rings for from its own start, or null when it has no ring. */
+      ring: number | null;
       velocity: number | null;
       staccato: boolean;
       offset: number;
@@ -239,6 +246,16 @@ function parseSuffixWithPitches(
     rest = rest.slice(match[0].length);
   }
 
+  let ring: number | null = null;
+  if (rest.startsWith('=')) {
+    const match = /^=\/(\d+)(\.{1,2}|t)?/.exec(rest);
+    if (!match) return { kind: 'error', message: `invalid ring in '${fullText}'` };
+    const ticks = durationTicks(match[0].slice(1));
+    if (ticks === null) return { kind: 'error', message: `invalid ring in '${fullText}'` };
+    ring = ticks;
+    rest = rest.slice(match[0].length);
+  }
+
   let staccato = false;
   if (rest.startsWith("'")) {
     staccato = true;
@@ -299,6 +316,7 @@ function parseSuffixWithPitches(
     cents,
     ticks: tickCount,
     durationWritten,
+    ring,
     velocity,
     staccato,
     offset,
@@ -1007,11 +1025,22 @@ export function parseSong(text: string): ParseResult {
       slow: boolean;
     } | null = null;
 
+    const pushNote = (note: Note): void => {
+      if (note.ring !== undefined && note.ring <= note.ticks) delete note.ring;
+      notes.push(note);
+    };
+
     const flushPending = (): void => {
       if (pending) {
-        notes.push(pending.note);
+        pushNote(pending.note);
         pending = null;
       }
+    };
+
+    /** Records a ring on a token of a chain, counted from that token's start. */
+    const addRing = (note: Note, ringTicks: number, tokenTick: number): void => {
+      const fromToken = tokenTick - note.tick + ringTicks;
+      if (note.ring === undefined || fromToken > note.ring) note.ring = fromToken;
     };
 
     const restError = (line: number): void => {
@@ -1097,6 +1126,15 @@ export function parseSong(text: string): ParseResult {
           staccato: parsed.staccato,
         };
         if (parsed.offset !== 0) note.offset = parsed.offset;
+        if (parsed.ring !== null) {
+          if (parsed.staccato) {
+            err(token.line, `ring and staccato on one note in track ${raw.id}`);
+          }
+          if (raw.role === 'drums') {
+            err(token.line, `ring in a drums track ${raw.id}`);
+          }
+          addRing(note, parsed.ring, noteTick);
+        }
 
         if (raw.role !== 'drums') {
           const range = ROLE_RANGES[raw.role as PitchedRole];
@@ -1120,6 +1158,7 @@ export function parseSong(text: string): ParseResult {
             if (parsed.offset !== 0) {
               err(token.line, `offset on a tie or bend continuation in track ${raw.id}`);
             }
+            if (parsed.ring !== null) addRing(pending.note, parsed.ring, noteTick);
             pending.note.ticks += parsed.ticks;
             if (parsed.tie) {
               // Still waiting for the next note of the tie.
@@ -1128,7 +1167,7 @@ export function parseSong(text: string): ParseResult {
               pending.line = token.line;
               pending.slow = parsed.slow;
             } else {
-              notes.push(pending.note);
+              pushNote(pending.note);
               pending = null;
             }
             continue;
@@ -1152,6 +1191,7 @@ export function parseSong(text: string): ParseResult {
             if (parsed.offset !== 0) {
               err(token.line, `offset on a tie or bend continuation in track ${raw.id}`);
             }
+            if (parsed.ring !== null) addRing(pending.note, parsed.ring, noteTick);
             const chord = pending.note.pitches.length > 1;
             addBend(
               pending.note,
@@ -1166,7 +1206,7 @@ export function parseSong(text: string): ParseResult {
               pending.line = token.line;
               pending.tiePitches = pitches;
             } else if (!bend) {
-              notes.push(pending.note);
+              pushNote(pending.note);
               pending = null;
             } else {
               pending.line = token.line;
@@ -1194,7 +1234,7 @@ export function parseSong(text: string): ParseResult {
             slow: false,
           };
         } else {
-          notes.push(note);
+          pushNote(note);
         }
       }
 
@@ -1216,7 +1256,7 @@ export function parseSong(text: string): ParseResult {
           ? `tie has no following note in track ${raw.id}`
           : `bend has no following note in track ${raw.id}`,
       );
-      notes.push(broken.note);
+      pushNote(broken.note);
     }
 
     notes.sort((a, b) => a.tick - b.tick);

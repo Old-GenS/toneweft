@@ -98,7 +98,9 @@ export function buildTimeline(song: Song): Timeline {
     for (const note of song.tracks[trackIndex].notes) {
       const offset = note.offset ?? 0;
       const start = tickToSeconds(song, Math.max(0, note.tick + offset));
-      const end = tickToSeconds(song, note.tick + note.ticks);
+      // A ring sets the sounding end from the note's own start; otherwise it is the written end.
+      const endTick = note.ring === undefined ? note.tick + note.ticks : note.tick + note.ring;
+      const end = tickToSeconds(song, endTick);
       let duration = end - start;
       if (note.staccato) duration /= 2;
       duration = Math.max(duration, MIN_DURATION);

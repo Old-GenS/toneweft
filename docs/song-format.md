@@ -107,6 +107,27 @@ A note with no duration inherits the last duration written in that track. Every 
 
 A `'` after the duration makes the note staccato: it sounds for half its written length.
 
+A `=` after the duration, followed by another duration, sets how long the note rings from its own
+start without changing the time it takes in the bar:
+
+```text
+C4/8=/2 E4/8=/4. G4/4 r/2
+[C4 E4]/4=/1 r/2.
+```
+
+`C4/8=/2` takes an eighth of the bar and sounds for a half note, overlapping the notes after it. The
+ring uses the same duration syntax as a note (`/1` to `/64`, `.`, `..`, `t`). A ring that is no
+longer than the written note changes nothing. A ring cannot combine with staccato, and drums tracks
+cannot ring.
+
+In a tie or bend chain, a ring counts from the start of the token that carries it, and the chain
+sounds until the latest such ring end:
+
+```text
+C4/4~ C4/4=/2 r/2
+G4/4^ A4/4=/2 r/2
+```
+
 ## Micro-timing
 
 A `+N` or `-N` after the duration shifts the start by N ticks. One tick is 1/960 of a quarter note,
