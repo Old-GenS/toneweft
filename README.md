@@ -403,7 +403,6 @@ tools/        song checks, audition page, browser checks, CLI command bodies
 - custom style registration, or a built-in dark-fantasy style
 - optional radio metadata headers
 - headroom and layer-balance checks
-- publish the package to npm
 
 ## License
 

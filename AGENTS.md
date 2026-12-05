@@ -46,6 +46,13 @@ npm run patch-levels -- --write      # regenerate docs/patch-levels.md and the l
 npm run timbre -- synthwave saw-lead # patch timbre check
 ```
 
+Releasing: bump `version` in `package.json` (semver; below 1.0 an API break is a minor bump), commit,
+then `npm publish`; `prepublishOnly` runs the tests and typecheck and `prepare` builds. On a headless
+box, log in with `npm login --auth-type=web` and open the printed link on another device; publishing
+also prints a link to confirm with the security key, and npm needs a terminal attached to wait for it.
+A new version shows as staged for about a minute before it is live. Hosts then move with
+`npm install --save-exact toneweft@<version>`.
+
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
 song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
 `npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`; for game mode (`bake.ts`, `baked-player.ts`,
@@ -109,7 +116,7 @@ The initial extraction is complete:
 - sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
-- installs from a GitHub commit; `prepare` builds `dist/` on install
+- published to npm as `toneweft` (0.1.0); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
 - first consumer: Emberfall, behind `?toneweft`, with placeholder songs
@@ -118,8 +125,7 @@ Current known limitations, in priority order:
 
 1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. No package is published yet.
-4. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
+3. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
 
 ## Next milestone
 

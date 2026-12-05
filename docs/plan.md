@@ -141,14 +141,14 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is consumed as a Git dependency:
+The package is published to npm (0.1.0 on 2026-12-05):
 
 ```bash
-npm install github:Old-GenS/toneweft#<commit>
+npm install --save-exact toneweft
 ```
 
-Publishing to npm is still planned, but is not a prerequisite for using Toneweft in a game. A Git
-install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
+An unreleased commit can still be installed with `npm install github:Old-GenS/toneweft#<commit>`. A
+Git install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
 `dist/cli.js`; the committed source has no built output. Vite stays an optional peer dependency:
 the library never imports it, and only `balance` and `audition` need it.
 
@@ -205,7 +205,6 @@ Key properties:
 - No headroom or layer-balance game checks yet.
 - `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
 - No SFX system (by design; SFX stay in the host app for now).
-- No npm publish yet; installs use a GitHub commit, which runs `prepare` to build.
 - `src/index.ts` exports the current core and the game API types; there is no separate facade.
 
 ## 7. Target game: Emberfall
@@ -496,8 +495,8 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
   spatial audio and music ducking stay in the host game.
 - **Radio drift:** Drumline Radio remains a separate app. Cherry-pick generic engine fixes when
   useful; do not try to keep both products in lockstep.
-- **Package publishing:** `toneweft` is not published yet. It installs from a pinned GitHub commit
-  for now; publish to npm later, once the API settles.
+- **Package publishing:** `toneweft` is on npm. Hosts install an exact version; a change that breaks
+  the API needs a new minor version while it is below 1.0.
 - **Naming:** Toneweft passed a quick availability check, not legal trademark clearance.
 
 ## 13. Next steps
