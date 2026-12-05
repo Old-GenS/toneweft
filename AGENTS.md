@@ -63,7 +63,7 @@ src/demo.ts   browser demo
 bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, game-mode design, song and sfx formats and workflow
+docs/         plan, song and sfx formats and workflow
 skills/       agent skill (SKILL.md + references), shipped in the package
 tools/        song and sfx checks, audition page, browser balance/scheduler checks, CLI bodies
 tools/cli/    check and report command bodies used by the CLI bundle
@@ -115,7 +115,7 @@ Current known limitations, in priority order:
 
 1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. Game mode ([docs/game-mode.md](docs/game-mode.md)) is only partly built: the `loop:` header and
+3. Game mode is only partly built: the `loop:` header and
    cue length checks exist, baking and the baked player do not.
 4. No package is published yet.
 5. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
@@ -124,7 +124,7 @@ Current known limitations, in priority order:
 
 Extend the engine in [docs/plan.md](docs/plan.md):
 
-- game mode, step 2 of [docs/game-mode.md](docs/game-mode.md): `bakeCue()` and `BakedPlayer`
+- game mode: `bakeCue()` and `BakedPlayer`
 - custom style registration, or a built-in dark-fantasy style
 - optional radio metadata headers
 - game checks for headroom and layer balance

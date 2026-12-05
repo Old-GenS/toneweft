@@ -41,8 +41,7 @@ render (`renderSong()`) ignores it and plays the song straight through.
 
 `npx toneweft check` prints each cue's parts, layers and estimated baked size, and warns (without
 failing) when the loop is over 60 s, the intro or ending over 15 s, the whole song over 90 s, or a
-note that starts in the loop still sounds after it ends. See [game-mode.md](game-mode.md) for why
-cues are kept short.
+note that starts in the loop still sounds after it ends.
 
 A pickup is a short first bar. Its length is the `pickup` duration, and it must be shorter than a
 full bar of the starting time signature.

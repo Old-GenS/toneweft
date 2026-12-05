@@ -341,7 +341,7 @@ src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, game-mode design, song and sfx formats and workflow
+docs/         plan, song and sfx formats and workflow
 skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies
 ```
@@ -349,8 +349,7 @@ tools/        song checks, audition page, browser checks, CLI command bodies
 ## Roadmap
 
 - custom style registration, or a built-in dark-fantasy style
-- game mode: baked cues and sfx ([docs/game-mode.md](docs/game-mode.md)); the `loop:` header and
-  cue length checks are done
+- game mode: baked cues and sfx; the `loop:` header and cue length checks are done
 - optional radio metadata headers
 - headroom and layer-balance checks
 - publish the package to npm
