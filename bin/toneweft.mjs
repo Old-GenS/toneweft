@@ -14,7 +14,11 @@ const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 const USAGE = `Usage: toneweft <command> [arguments]
 
 Commands:
-  check <dir|song|sfx> [--detail]        Parse songs and sfx, report clashes and off-chord notes
+  check <dir|song|sfx> [--detail]        Parse songs and sfx, report clashes and off-chord notes,
+        [--max-loop-seconds=N]           and warn about cues (songs with loop:) over the length
+        [--max-intro-seconds=N]          limits: loop 60, intro 15, ending 15, song 90 seconds
+        [--max-ending-seconds=N]
+        [--max-song-seconds=N]
   report <song> [--verbose]              Report one song's density, register and energy
   balance <song> [style|all] [bars]      Render a song offline and report track balance
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
@@ -62,8 +66,16 @@ async function main(argv) {
     const target = args.find((arg) => !arg.startsWith('-'));
     if (!target) fail('toneweft check: missing <dir|song>');
     const detail = args.includes('--detail');
+    const limits = {};
+    for (const arg of args) {
+      const match = /^--max-(loop|intro|ending|song)-seconds=(.*)$/.exec(arg);
+      if (!match) continue;
+      const value = Number(match[2]);
+      if (!(value > 0)) fail(`toneweft check: ${arg} needs a number of seconds above 0`);
+      limits[`${match[1]}Seconds`] = value;
+    }
     const { runCheck } = await loadCli();
-    const result = runCheck(resolve(process.cwd(), target), { detail });
+    const result = runCheck(resolve(process.cwd(), target), { detail, limits });
     console.log(result.output);
     process.exitCode = result.code;
     return;

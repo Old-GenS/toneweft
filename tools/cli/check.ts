@@ -3,7 +3,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseSfx } from '../../src/sfx/parse';
+import { cueLines } from '../check/cue';
 import { analyzeSong } from '../check/analyze';
+import type { CueLimits } from '../../src/music/cue';
 
 export interface CheckResult {
   code: number;
@@ -11,7 +13,10 @@ export interface CheckResult {
 }
 
 /** Checks a folder (every `*.song` and `*.sfx` directly in it, sorted) or one song or sfx file. */
-export function runCheck(target: string, options: { detail?: boolean } = {}): CheckResult {
+export function runCheck(
+  target: string,
+  options: { detail?: boolean; limits?: Partial<CueLimits> } = {},
+): CheckResult {
   const path = resolve(target);
   const lines: string[] = [];
   let songs: string[];
@@ -64,6 +69,7 @@ export function runCheck(target: string, options: { detail?: boolean } = {}): Ch
     lines.push(
       `${file.padEnd(30)} ${mins.padStart(5)}  ${clashText}${result.clashAt.length ? ` (at ${result.clashAt.join(', ')})` : ''}${offText}${errorText}`,
     );
+    lines.push(...cueLines(song, options.limits));
     if (options.detail) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);

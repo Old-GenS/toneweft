@@ -17,6 +17,7 @@ import { basename, dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { STYLE_DEFS, resolvePatch, withBankInstruments } from '../../src/audio/styles';
 import { analyzeSong } from './analyze';
+import { cueLines } from './cue';
 
 const DIR = process.env.CHECK_DIR ?? 'examples';
 // SONG narrows the check to one song. A name or file name is looked up in DIR; a path brings its
@@ -92,6 +93,7 @@ it(`songs in ${FOLDER} parse; clash report`, () => {
     lines.push(
       `${file.padEnd(30)} ${mins.padStart(5)}  ${clashText}${result.clashAt.length ? ` (at ${result.clashAt.join(', ')})` : ''}${offText}${errorText}`,
     );
+    if (result.song) lines.push(...cueLines(result.song));
     if (DETAIL) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);

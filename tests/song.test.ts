@@ -853,3 +853,42 @@ describe('the hidden header', () => {
     expect(result.errors.some((e) => e.includes('hidden must be true'))).toBe(true);
   });
 });
+
+describe('the loop header', () => {
+  const bars = '| C4/1 | D4/1 | E4/1 | F4/1 |';
+
+  it('reads loop: from-to', () => {
+    const result = parseSong(`${HEADER}\nloop: 2-3\ntrack a role=lead\n${bars}`);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.song.meta.loop).toEqual({ fromBar: 2, toBar: 3 });
+  });
+
+  it('accepts a one-bar loop and a loop to the last bar', () => {
+    for (const value of ['3-3', '1-4']) {
+      const result = parseSong(`${HEADER}\nloop: ${value}\ntrack a role=lead\n${bars}`);
+      expect(result.ok, value).toBe(true);
+    }
+  });
+
+  it('defaults to null without the line', () => {
+    const result = parseSong(`${HEADER}\ntrack a role=lead\n${bars}`);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.song.meta.loop).toBeNull();
+  });
+
+  it('rejects a malformed loop, bar 0 and a loop that ends before it starts', () => {
+    expect(errorsFor(`loop: 2\ntrack a role=lead\n${bars}`)).toContain("line 10: invalid loop '2'");
+    expect(errorsFor(`loop: 0-2\ntrack a role=lead\n${bars}`)).toContain("line 10: invalid loop '0-2'");
+    expect(errorsFor(`loop: 3-2\ntrack a role=lead\n${bars}`)).toContain(
+      "line 10: loop ends before it starts '3-2'",
+    );
+  });
+
+  it('rejects a loop past the last bar', () => {
+    expect(errorsFor(`loop: 2-5\ntrack a role=lead\n${bars}`)).toContain(
+      'line 10: loop bar 5 is past the last bar (the song has 4 bars)',
+    );
+  });
+});

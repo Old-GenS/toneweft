@@ -1,5 +1,5 @@
-// Game API check: routes music through an injected node, plays a bar loop, fades a boss layer off
-// and on, and disposes the engine. Each sub-check gets a fresh AudioContext and Engine; the result
+// Game API check: routes music through an injected node, plays a bar loop (set by setLoop() and by a
+// song's loop: header), fades a boss layer off and on, and disposes the engine. Each sub-check gets a fresh AudioContext and Engine; the result
 // is one JSON line per check and a final {"ok":true|false}.
 // It starts its own Vite server on a free port, uses headless Chromium, and stops both when done.
 //   npm run check:game-api
@@ -43,6 +43,7 @@ try {
           'key: C major',
           'tempo: 240',
           'time: 4/4',
+          ...(options && options.loopHeader ? ['loop: 2-3'] : []),
           '',
           'track base role=pad',
           ...bars,
@@ -112,6 +113,31 @@ try {
           late: window.__late.late,
         };
         result.pass = result.playing && !result.ended && result.position >= 1 && result.position < 3 && result.late === 0;
+        f.engine.dispose();
+        await f.ctx.close();
+        return result;
+      }
+
+      // The same loop as above, set by the song's loop: header instead of setLoop().
+      async function loopHeader() {
+        const f = await fresh(songText({ loopHeader: true }));
+        window.__late = { n: 0, late: 0, min: 1 };
+        let ended = false;
+        f.engine.onEnded = () => { ended = true; };
+        const region = f.engine.loop;
+        f.engine.play();
+        await sleep(5500);
+        const result = {
+          check: 'loop-header',
+          fromBar: region && region.fromBar,
+          toBar: region && region.toBar,
+          playing: f.engine.playing,
+          ended,
+          position: f.engine.position,
+          late: window.__late.late,
+        };
+        result.pass = result.fromBar === 2 && result.toBar === 3 && result.playing && !result.ended &&
+          result.position >= 1 && result.position < 3 && result.late === 0;
         f.engine.dispose();
         await f.ctx.close();
         return result;
@@ -205,7 +231,7 @@ try {
         return result;
       }
 
-      window.__checks = { routing, loop, loopVolumes, layers, dispose };
+      window.__checks = { routing, loop, loopHeader, loopVolumes, layers, dispose };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -214,7 +240,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['routing', 'loop', 'loopVolumes', 'layers', 'dispose']) {
+  for (const name of ['routing', 'loop', 'loopHeader', 'loopVolumes', 'layers', 'dispose']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

@@ -44,6 +44,7 @@ from the current directory, so these examples work from a game repository:
 ```bash
 npx toneweft check music
 npx toneweft check music --detail
+npx toneweft check music --max-loop-seconds=45
 npx toneweft report music/theme.song
 npx toneweft report music/theme.song --verbose
 npx toneweft balance music/theme.song
@@ -56,7 +57,12 @@ npx toneweft audition music --host
 - `check <dir|song|sfx>` parses every `.song` and `.sfx` directly in a folder (songs first, each
   sorted) or one song or sfx file, reports each song's length, clashes, explained clashes and
   off-chord count, and each sfx file's sound count. It exits nonzero on a parse error or when the
-  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line.
+  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line. Under a
+  song with a `loop:` header it prints a `cue:` line (intro, loop and ending seconds, layers, and
+  the estimated size once baked at game quality) and a `warning:` line for each length limit the
+  cue breaks; warnings never fail the command. The limits default to a 60 s loop, a 15 s intro and
+  ending and a 90 s song, and `--max-loop-seconds=N`, `--max-intro-seconds=N`,
+  `--max-ending-seconds=N` and `--max-song-seconds=N` change them.
 - `report <song>` prints the per-track density, register, velocity spread, repetition and energy
   report. `--verbose` adds the track order.
 - `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
@@ -123,7 +129,7 @@ instead of one per note.
 
 | Member | What it does |
 | --- | --- |
-| `load(song)` | Stops playback and loads a parsed `Song`. |
+| `load(song)` | Stops playback and loads a parsed `Song`. A `loop:` header sets the loop; otherwise the loop is cleared. |
 | `play()` | Starts or resumes playback. |
 | `pause()` | Stops playback and keeps the position. |
 | `seek(seconds)` | Moves to a song position, clamped to `duration`; keeps playing if it was. |
@@ -165,10 +171,26 @@ The table is measured before the style's effects, so the numbers hold in every s
 1 needs `vol.<style>=` (up to 4) in the song. See [docs/patch-levels.md](docs/patch-levels.md) for
 the table and how to regenerate it.
 
+### Cues
+
+A song with a `loop:` header is a cue: intro, loop and ending. These pure helpers measure it, the
+same numbers `npx toneweft check` prints:
+
+| Export | What it does |
+| --- | --- |
+| `cueParts(song)` | `{ intro, loop, ending, total }` in seconds, or `null` without a `loop:` header. |
+| `cueLayers(song)` | The layers a bake renders, one stem each, such as `['base', 'boss']`. |
+| `cueBytes(song, quality?)` | Estimated bytes once baked: every part with its tail, once per layer, as 32-bit floats. |
+| `cueWarnings(song, limits?)` | Length and seam warnings, as text; empty when the cue is fine. |
+| `notesPastLoopEnd(song)` | Non-drum notes that start in the loop and sound past its end, as `<track> bar <n>`. |
+| `DEFAULT_CUE_LIMITS` | `{ loopSeconds: 60, introSeconds: 15, endingSeconds: 15, songSeconds: 90 }`. |
+| `GAME_CUE_QUALITY` | `{ sampleRate: 22050, channels: 1, tailSeconds: 2 }`, the `game` bake preset. |
+
 ### Offline rendering
 
 `renderSong(song, style, onProgress?)` needs `OfflineAudioContext`, so it is browser-only. It returns
-an `AudioBuffer`; `encodeWav` turns channel data into WAV bytes.
+an `AudioBuffer`; `encodeWav` turns channel data into WAV bytes. It ignores a `loop:` header and
+renders the song straight through.
 
 ```ts
 import { encodeWav, renderSong } from 'toneweft';
@@ -254,7 +276,8 @@ engine.setLayerVolume('boss', 1, 1.5);
 engine.dispose();
 ```
 
-Loop the bars a game scene repeats with `engine.setLoop({ fromBar, toBar })`; read
+Mark the bars a game scene repeats with a `loop:` header in the song (`load()` applies it), or set
+them from code with `engine.setLoop({ fromBar, toBar })`; read
 `engine.position` and `engine.playing` for UI or scene logic. Do not start audio before the host
 resumes the context.
 
@@ -326,7 +349,8 @@ tools/        song checks, audition page, browser checks, CLI command bodies
 ## Roadmap
 
 - custom style registration, or a built-in dark-fantasy style
-- a `loop:` song header
+- game mode: baked cues and sfx ([docs/game-mode.md](docs/game-mode.md)); the `loop:` header and
+  cue length checks are done
 - optional radio metadata headers
 - headroom and layer-balance checks
 - publish the package to npm

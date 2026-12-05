@@ -28,7 +28,8 @@ style.value = parsed.song.meta.style;
 
 engine.setLayerVolume('boss', 0);
 const applyLoop = (): void => {
-  engine.setLoop(loop.checked ? { fromBar: 1, toBar: 8 } : null);
+  // The demo song's `loop: 1-8` header sets the bars; the checkbox turns it off and on.
+  engine.setLoop(loop.checked ? parsed.song.meta.loop : null);
 };
 applyLoop();
 

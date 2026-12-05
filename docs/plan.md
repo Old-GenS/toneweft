@@ -201,7 +201,6 @@ Key properties:
 ### Current limitations to fix in Toneweft
 
 - No custom style registration; styles are a fixed union.
-- No `loop:` song header; a host sets loops with `Engine.setLoop()`.
 - No optional radio metadata headers.
 - No headroom or layer-balance game checks yet.
 - `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
@@ -325,7 +324,7 @@ Start with bar-based API:
 engine.setLoop({ fromBar: 9, toBar: 24 });
 ```
 
-Later, allow song metadata:
+Song metadata (done): `load()` applies it, and `npx toneweft check` measures the cue.
 
 ```text
 loop: 9-24
@@ -512,7 +511,7 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
 5. Extend the demo to show loop + boss layer — done.
 6. Add the dev-only audition page and docs coverage test — done.
 7. Add custom style registration or a dark-fantasy style.
-8. Add a `loop:` song header and optional radio metadata headers.
+8. Add a `loop:` song header (done) and optional radio metadata headers.
 9. Build game-specific checks: a loop-seam check (no gap, click or cut tail at the loop point), a
    layer-balance check (balance with the boss layer off and on), and a headroom check (music
    loudness under a target so host SFX sit on top).

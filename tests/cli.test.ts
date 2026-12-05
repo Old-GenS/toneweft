@@ -76,6 +76,52 @@ describe('toneweft check', () => {
   });
 });
 
+describe('toneweft check on cues', () => {
+  const cue = (header: string) =>
+    [
+      'title: Cue',
+      'composer: original',
+      'year: 2026',
+      'source: original',
+      'category: originals',
+      'style: chiptune',
+      'key: C major',
+      'tempo: 120',
+      'time: 4/4',
+      header,
+      'track a role=lead',
+      '| C4/1 | D4/1 | E4/1 | F4/1 | G4/1 | A4/1 | B4/1 | C5/1 |',
+    ].join('\n');
+
+  it('prints the parts and baked size of a song with a loop header', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'cue.song'), cue('loop: 3-6'));
+    const result = runCheck(dir);
+    expect(result.code).toBe(0);
+    expect(result.output).toContain(
+      '  cue: intro 4 s · loop 8 s · ending 4 s · 1 layer · about 1.9 MB baked at game quality',
+    );
+    expect(result.output).not.toContain('warning:');
+  });
+
+  it('warns past a limit without failing', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'cue.song'), cue('loop: 1-8'));
+    const result = runCheck(dir, { limits: { loopSeconds: 10 } });
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('  cue: no intro · loop 16 s · no ending');
+    expect(result.output).toContain('  warning: loop is 16 s, over 10 s');
+  });
+
+  it('prints no cue line for a song without a loop header', () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'song.song'), cue(''));
+    const result = runCheck(dir);
+    expect(result.code).toBe(0);
+    expect(result.output).not.toContain('cue:');
+  });
+});
+
 describe('toneweft report', () => {
   it('reports every track id in the demo song', () => {
     const file = join(root, 'examples/demo.song');

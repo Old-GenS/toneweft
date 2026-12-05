@@ -317,3 +317,26 @@ describe('volume', () => {
     expect(engine.volume).toBe(1);
   });
 });
+
+describe('the loop header', () => {
+  const looped = SONG.replace('time: 4/4\n', 'time: 4/4\nloop: 1-1\n');
+
+  it('loops live playback from load, and setLoop() can clear it', () => {
+    const parsed = parseSong(looped);
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const engine = makeEngine(makeContext());
+    engine.load(parsed.song);
+    expect(engine.loop).toMatchObject({ fromBar: 1, toBar: 1, start: 0, end: 2 });
+    engine.setLoop(null);
+    expect(engine.loop).toBeNull();
+  });
+
+  it('leaves a song without the header unlooped', () => {
+    const parsed = parseSong(looped);
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const engine = makeEngine(makeContext());
+    engine.load(parsed.song);
+    engine.load(makeSong());
+    expect(engine.loop).toBeNull();
+  });
+});

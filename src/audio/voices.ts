@@ -227,7 +227,8 @@ export function createChorus(
   const nodes: AudioNode[] = [
     input, dry, dryPan, wet, lfo, plus, minus, delayL, delayR, panL, panR, makeup,
   ];
-  lfo.start();
+  // Start now, not at time 0: a start time in the past reads as a late note to the scheduler checks.
+  lfo.start(ctx.currentTime);
   return { input, nodes, lfo };
 }
 

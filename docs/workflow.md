@@ -31,7 +31,8 @@ Notes:
 - **Tempo and key/mode** set the identity. Reuse a realm's tempo and key across its cues so the
   realm stays recognisable.
 - **Bars** is the full length; **loop bars** is the part a game repeats. A loop should start and end
-  on bar boundaries.
+  on bar boundaries. Keep cues short: a loop of 30–60 s, and an intro and ending of a few bars at
+  most (`check` warns past 60 s, 15 s and a 90 s song).
 - **Layers** name what enters and leaves. `base` always plays; `boss` is the common second layer, but
   any lowercase name works. Say what each layer adds, for example “boss: low brass and double kick”.
 - **Style** is one of the built-in styles. Pick the closest one; the audition page can preview the
@@ -50,7 +51,8 @@ A useful first draft:
 2. Write the lead or melody for the bars where it should be present.
 3. Add drums at the density the game state needs. A menu cue usually needs less than a boss cue.
 4. Put movable parts on a named layer, for example `track brass role=lead2 layer=boss`.
-5. Mark the loop in the cue sheet, not in the song yet: there is no `loop:` header.
+5. Mark the loop with a `loop: <from>-<to>` header. Bars before it are the intro and bars after it
+   the ending. `npx toneweft check` prints the cue's parts and size and warns when it is too long.
 
 Keep each track's bars the same length. The parser rejects a bar that does not add up to the time
 signature, and it reports the line and the tokens in that bar.
@@ -100,7 +102,8 @@ Open the printed `Audition:` URL, or the one it prints when port 5180 is busy. T
 
 - **Play/Stop** starts and stops that song. Playing another card stops the first one.
 - **Style** switches the instrument bank and effects while the page plays.
-- **Loop** takes `from` and `to` bar numbers, defaulting to the whole song. **Seam** turns the loop
+- **Loop** takes `from` and `to` bar numbers. A song with a `loop:` header opens with Loop ticked on
+  those bars; any other song defaults to the whole song, unticked. **Seam** turns the loop
   on, seeks to two bars before its end and plays, so the loop point can be judged quickly.
 - **Layer checkboxes** fade a layer in or out. Unchecking a layer is the same as a game fading it
   out with `setLayerVolume(layer, 0, 1.5)`.
@@ -164,8 +167,7 @@ disable Toneweft's master chain when the game already limits its mix:
 
 ```ts
 const engine = new Engine(ctx, { destination: musicBus, masterChain: false });
-engine.load(parsed.song);
-engine.setLoop({ fromBar: 5, toBar: 12 });
+engine.load(parsed.song); // applies the song's loop: header
 engine.setLayerVolume('boss', 0);
 engine.play();
 

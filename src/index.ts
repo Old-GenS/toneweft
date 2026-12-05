@@ -6,6 +6,7 @@
  */
 
 export * from './music/chords';
+export * from './music/cue';
 export * from './music/pitch';
 export * from './music/roles';
 export * from './music/song';

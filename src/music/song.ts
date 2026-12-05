@@ -24,6 +24,11 @@ export interface SongMeta {
   tempo: number;
   time: [number, number];
   pickupTicks: number;
+  /**
+   * The `loop:` header: the bars a game cue repeats, inclusive. Bars before it are the intro and
+   * bars after it the ending. `null` when the song has no `loop:` header.
+   */
+  loop: { fromBar: number; toBar: number } | null;
 }
 
 export interface BarInfo {
@@ -97,7 +102,14 @@ const REQUIRED_HEADER_KEYS = [
   'time',
 ] as const;
 
-const KNOWN_HEADER_KEYS = new Set<string>([...REQUIRED_HEADER_KEYS, 'pickup', 'arranger', 'about', 'hidden']);
+const KNOWN_HEADER_KEYS = new Set<string>([
+  ...REQUIRED_HEADER_KEYS,
+  'pickup',
+  'arranger',
+  'about',
+  'hidden',
+  'loop',
+]);
 const TIME_DENOMINATORS = [1, 2, 4, 8, 16];
 const DURATION_NUMBERS = [1, 2, 4, 8, 16, 32, 64];
 
@@ -736,6 +748,7 @@ export function parseSong(text: string): ParseResult {
     tempo: 120,
     time: [4, 4],
     pickupTicks: 0,
+    loop: null,
   };
 
   for (const key of REQUIRED_HEADER_KEYS) {
@@ -812,6 +825,17 @@ export function parseSong(text: string): ParseResult {
     } else {
       meta.pickupTicks = ticks;
     }
+  }
+
+  const loopEntry = headerValues.get('loop');
+  let loopHeader: { fromBar: number; toBar: number; line: number } | null = null;
+  if (loopEntry) {
+    const match = /^(\d+)-(\d+)$/.exec(loopEntry.value);
+    const fromBar = match ? Number(match[1]) : NaN;
+    const toBar = match ? Number(match[2]) : NaN;
+    if (!match || fromBar < 1) err(loopEntry.line, `invalid loop '${loopEntry.value}'`);
+    else if (toBar < fromBar) err(loopEntry.line, `loop ends before it starts '${loopEntry.value}'`);
+    else loopHeader = { fromBar, toBar, line: loopEntry.line };
   }
 
   const assembleBars = (tokens: SourceToken[]): AssembledBar[] => {
@@ -923,6 +947,17 @@ export function parseSong(text: string): ParseResult {
   if (assembled.some((track) => track.bars.length !== firstCount)) {
     const summary = assembled.map((track) => `${track.raw.id} ${track.bars.length}`).join(', ');
     err(assembled[0].raw.headerLine, `bar count mismatch: ${summary}`);
+  }
+
+  if (loopHeader) {
+    if (loopHeader.toBar > numberedBarCount) {
+      err(
+        loopHeader.line,
+        `loop bar ${loopHeader.toBar} is past the last bar (the song has ${numberedBarCount} bars)`,
+      );
+    } else {
+      meta.loop = { fromBar: loopHeader.fromBar, toBar: loopHeader.toBar };
+    }
   }
 
   for (const directive of directives) {

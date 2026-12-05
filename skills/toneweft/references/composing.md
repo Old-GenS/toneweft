@@ -35,11 +35,15 @@ written to fit on top of every bar of the loop.
 
 ## Loops and seams
 
-- The loop region is whole bars. A pickup bar (bar 0) is never part of a loop.
+- The loop region is whole bars, written as a `loop: <from>-<to>` header. A pickup bar (bar 0) is
+  never part of a loop.
+- Keep it short: a 30–60 s loop is normal for a game, and `check` warns past 60 s, an intro or
+  ending past 15 s, or a song past 90 s. Short cues bake fast and small in game mode.
 - Make the last bar of the loop lead into its first: a turnaround chord, a drum fill, a melodic
   pickup into the downbeat.
 - Notes that start before the loop end ring out across the seam; they are not cut. A long reverb
-  pad over the seam is fine.
+  pad over the seam is fine, but a note held or tied past the loop end plays over the next pass's
+  first bar; `check` lists each one as a warning.
 - An intro outside the loop (for example bars 1–4, loop 5–32) plays once, then the loop repeats.
 
 ## Levels

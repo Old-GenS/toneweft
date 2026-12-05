@@ -311,6 +311,8 @@ export class Engine {
 
     this.songValue = song;
     this.timelineValue = buildTimeline(song);
+    // A `loop:` header loops live playback from the start; `setLoop()` can change or clear it.
+    if (song.meta.loop) this.loopValue = loopRegion(song, song.meta.loop.fromBar, song.meta.loop.toBar);
     this.styleValue = song.meta.style;
     this.buildChannels(song);
     this.applyStyleFx();

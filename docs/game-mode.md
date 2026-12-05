@@ -1,6 +1,8 @@
 # Game mode: baked music and sound effects
 
-Status: design, not built. Nothing here exists in the code yet.
+Status: step 1 of the build order is done (the `loop:` header, `Engine` reading it, the cue
+helpers in `src/music/cue.ts` and the `toneweft check` limits). Baking and the baked player are
+not built yet.
 
 ## The split
 
@@ -31,8 +33,8 @@ loop: 9-24
 - **Ending:** bars after the loop (25 to the end). Plays once when the game asks for an ending.
   A song may have none.
 
-This is the `loop:` header that [plan.md](plan.md) section 9.3 already reserves. In live mode it
-sets `Engine.setLoop()`; in game mode it defines what gets baked.
+This is the `loop:` header from [plan.md](plan.md) section 9.3. In live mode `Engine.load()`
+applies it as the loop; in game mode it defines what gets baked.
 
 ### Length limits
 
@@ -47,7 +49,8 @@ Short loops keep the bake fast and the memory small, and a loop of 30–60 s is 
 | Notes held across the loop end | 0 | A note tied past the loop end is cut or doubled at the seam |
 
 The check also prints each cue's memory at the default game quality, so a composer sees the
-budget while writing. `--max-loop-seconds` and the other limits can be changed per run.
+budget while writing. `--max-loop-seconds=N` and the other limits can be changed per run. The
+numbers come from `cueParts`, `cueBytes` and `cueWarnings`, exported so a game can show them too.
 
 ## Quality presets
 
@@ -150,7 +153,7 @@ A sound of 0.3 s at game quality is about 26 KB per variation, so a bank of 40 s
 
 ## Build order
 
-1. `loop:` header in the song format, `Engine` reading it, and the `toneweft check` limits.
+1. `loop:` header in the song format, `Engine` reading it, and the `toneweft check` limits. Done.
 2. `bakeCue()` for one stem (no layers) with quality presets, and `BakedPlayer` with intro, loop and
    ending; the loop-seam check.
 3. Layers: one stem per layer, `setLayerVolume()` on the player, crossfading between cues.

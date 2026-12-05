@@ -19,8 +19,8 @@ const trim = ctx.createGain();            // match the old music's loudness; mea
 trim.connect(musicBus);
 const engine = new Engine(ctx, { destination: trim, masterChain: false });
 
-engine.load(parsed.song);
-engine.setLoop({ fromBar: 1, toBar: 32 }); // whole bars, inclusive; RangeError if out of range
+engine.load(parsed.song);                  // applies the song's loop: header
+// engine.setLoop({ fromBar: 1, toBar: 32 }) sets or changes it from code; RangeError if out of range
 engine.setLayerVolume('boss', 0);          // start with the boss layer silent
 engine.play();
 
@@ -37,8 +37,8 @@ engine.dispose();                          // leaves the AudioContext open
 - `masterChain: false` when the game already has a compressor/limiter, so music is not limited twice.
 - Route music only to the music bus so the game's music volume and mute keep working. Toneweft has
   its own reverb; do not also send it into the game's reverb.
-- `setLoop` and the layer volume survive across `play()`/`pause()`; `load()` clears the loop, layer
-  volumes persist per layer name.
+- `setLoop` and the layer volume survive across `play()`/`pause()`; `load()` replaces the loop with
+  the new song's `loop:` header (or none), layer volumes persist per layer name.
 - `onEnded` fires only for a song that is not looping.
 - Put the new path behind a flag first (for example a `?toneweft` URL parameter), keep the old music
   until every cue is written, and add a browser check that plays a cue, fades the boss layer, mutes,

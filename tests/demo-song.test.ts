@@ -9,5 +9,6 @@ describe('the demo song', () => {
     expect(result.song.meta.title).toBe('Toneweft Demo');
     expect(result.song.tracks).toHaveLength(5);
     expect(result.song.tracks[4].layer).toBe('boss');
+    expect(result.song.meta.loop).toEqual({ fromBar: 1, toBar: 8 });
   });
 });

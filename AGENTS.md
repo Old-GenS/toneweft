@@ -55,7 +55,7 @@ no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedule
 ## Layout
 
 ```text
-src/music/    parser, timing, pitch, roles, chords
+src/music/    parser, timing, pitch, roles, chords, cues
 src/sfx/      sound-effect parser and types
 src/audio/    engine, voices, instruments, patches, styles, curves, strings, wav, sfx player
 src/index.ts  public exports
@@ -115,7 +115,8 @@ Current known limitations, in priority order:
 
 1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. There is no `loop:` song header; loops are set through `Engine.setLoop()`.
+3. Game mode ([docs/game-mode.md](docs/game-mode.md)) is only partly built: the `loop:` header and
+   cue length checks exist, baking and the baked player do not.
 4. No package is published yet.
 5. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
 
@@ -123,8 +124,8 @@ Current known limitations, in priority order:
 
 Extend the engine in [docs/plan.md](docs/plan.md):
 
+- game mode, step 2 of [docs/game-mode.md](docs/game-mode.md): `bakeCue()` and `BakedPlayer`
 - custom style registration, or a built-in dark-fantasy style
-- a `loop:` song header
 - optional radio metadata headers
 - game checks for headroom and layer balance
 
@@ -192,6 +193,9 @@ command and that its example song parses.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
+- `load()` applies a song's `loop:` header; `renderSong()` and `bookOffline()` ignore loops and
+  render straight through. Cue measurements live in `src/music/cue.ts`, pure, so the CLI, the
+  checks and hosts share them.
 - Chorus patches share one chorus per track in `Engine`. `playSynth()` builds a per-voice chorus
   only when it is called without `chorusIn` (as `Sfx` does); do not bypass the shared graph.
 - `EngineOptions.reverbMaxSeconds` caps the convolution impulse (default `Infinity`, no cap), and

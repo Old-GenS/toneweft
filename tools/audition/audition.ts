@@ -226,7 +226,12 @@ function renderCard(file: string, text: string, noteText: string): CardView {
   to.type = 'number';
   to.min = '1';
   to.dataset.role = 'loop-to';
-  if (song) {
+  if (song?.meta.loop) {
+    // A `loop:` header opens the card on its loop, ticked, as the engine plays it.
+    from.value = String(song.meta.loop.fromBar);
+    to.value = String(song.meta.loop.toBar);
+    loop.checked = true;
+  } else if (song) {
     from.value = String(song.bars[0].number);
     to.value = String(song.bars[song.bars.length - 1].number);
   }

@@ -25,8 +25,24 @@ The header is a list of `key: value` lines before the first `track` line. Every 
 | `tempo` | yes | Number from 20 to 400, quarter notes per minute. |
 | `time` | yes | `N/D`, with N an integer 1 to 32 and D one of 1, 2, 4, 8, 16. |
 | `pickup` | no | A duration such as `/4` or `/4.`. |
+| `loop` | no | `from-to`, two bar numbers with `1 <= from <= to <= the last bar`, for example `9-24`. See [Loop](#loop). |
 
 A bar of `N/D` lasts `N * 3840 / D` ticks. The header time signature applies at the start.
+
+### Loop
+
+`loop: 9-24` makes the song a game cue: bars before the loop (1–8) are the **intro** and play once,
+the loop's bars (9–24, inclusive) repeat, and bars after it (25 to the end) are the **ending**. A
+cue may have no intro (`loop: 1-24`) and no ending (the loop reaching the last bar). A pickup bar
+is never part of the loop.
+
+`Engine.load()` loops live playback over these bars; `setLoop()` changes or clears it. An offline
+render (`renderSong()`) ignores it and plays the song straight through.
+
+`npx toneweft check` prints each cue's parts, layers and estimated baked size, and warns (without
+failing) when the loop is over 60 s, the intro or ending over 15 s, the whole song over 90 s, or a
+note that starts in the loop still sounds after it ends. See [game-mode.md](game-mode.md) for why
+cues are kept short.
 
 A pickup is a short first bar. Its length is the `pickup` duration, and it must be shorter than a
 full bar of the starting time signature.

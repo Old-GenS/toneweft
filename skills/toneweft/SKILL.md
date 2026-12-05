@@ -55,6 +55,7 @@ style: cinematic          # synthwave chiptune orchestral techno lofi cinematic 
 key: D minor
 tempo: 96
 time: 4/4
+loop: 1-4                 # bars the game repeats; bars before are the intro, after the ending
 
 # The next line is the chord map: one symbol per bar, cycling. Nothing else on that line.
 # chords: Dm Dm Bb C
@@ -82,6 +83,9 @@ track brass role=counter layer=boss
   pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd`.
 - `layer=<name>` (default `base`) groups tracks for `setLayerVolume`; `boss` is the convention for
   intensity.
+- `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Keep cues short (loop 30–60 s,
+  intro and ending a few bars): `check` prints a `cue:` line and warns past 60 s, 15 s or a 90 s
+  song, and when a note in the loop sounds past its end.
 
 ## Sound effects
 
@@ -105,7 +109,8 @@ sound's **×8** button.
 - A boss/intensity layer must change the energy — extra drums, low brass or stabs, a louder line
   above the lead — not add one quiet voice. Run `balance` and look at the layer's column.
 - Loops start and end on bar boundaries, and the last bar must lead back into the loop's first bar.
-  Ask the person to check it with the audition page's **Seam** button.
+  Write the loop as a `loop:` header, and ask the person to check it with the audition page's
+  **Seam** button. Fix every `warning:` under the cue's `check` line, or tell the user why it stays.
 - Leave headroom for sound effects: music sits under SFX in the game's mix.
 - Do not edit `node_modules/toneweft`. Engine bugs or missing features go to the Toneweft repo.
 - Report what you could not verify: you have not heard the song; say so and ask for a listen.
