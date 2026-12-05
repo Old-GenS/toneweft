@@ -80,7 +80,7 @@
     "url": "https://github.com/Old-GenS/toneweft/issues"
   },
   "bin": {
-    "toneweft": "./bin/toneweft.mjs"
+    "toneweft": "bin/toneweft.mjs"
   },
   "peerDependencies": {
     "vite": ">=6"
