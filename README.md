@@ -18,23 +18,20 @@ next milestone. The audition page is a dev-only review tool; it is not part of t
 
 ## Install
 
-Install Toneweft straight from GitHub at a commit:
-
 ```bash
-npm install github:Old-GenS/toneweft#<commit>
+npm install toneweft
 ```
 
-A git install runs the package's `prepare` script, so it builds `dist/` and the CLI bundle before
-the package lands in `node_modules`. The library has no runtime dependencies. The `balance` and
-`audition` commands need Vite, which is an optional peer dependency; add it to the project that uses
-them:
+The library has no runtime dependencies. The `balance` and `audition` commands need Vite, which is
+an optional peer dependency; add it to the project that uses them:
 
 ```bash
 npm install -D vite
 ```
 
-Toneweft is not published to npm yet. Pinning a commit is deliberate: the package has no tagged
-release.
+An unreleased commit can still be installed from GitHub with
+`npm install github:Old-GenS/toneweft#<commit>`; a git install runs the package's `prepare` script,
+so it builds `dist/` and the CLI bundle before the package lands in `node_modules`.
 
 ## Command line
 
@@ -369,6 +366,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run build:lib` | Library bundle and type declarations only. |
 | `npm run build:cli` | Node CLI bundle (`dist/cli.js`). |
 | `npm run prepare` | Build the library and CLI, as a git install does. |
+| `npm run prepublishOnly` | Unit tests and typecheck; `npm publish` runs it first, then `prepare` builds. |
 | `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
 | `npm run report:song` | Per-track density, register, dynamics and energy report. |
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |

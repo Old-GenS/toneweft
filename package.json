@@ -25,7 +25,10 @@
     "tools/analysis/report.ts",
     "README.md",
     "LICENSE",
-    "docs",
+    "docs/song-format.md",
+    "docs/sfx-format.md",
+    "docs/workflow.md",
+    "docs/patch-levels.md",
     "skills"
   ],
   "main": "./dist/toneweft.js",
@@ -59,7 +62,8 @@
     "check:audition": "node tools/browser/audition.mjs",
     "build:lib": "vite build && tsc -p tsconfig.types.json",
     "build:cli": "vite build -c vite.cli.config.ts",
-    "prepare": "npm run build:lib && npm run build:cli"
+    "prepare": "npm run build:lib && npm run build:cli",
+    "prepublishOnly": "npm test && npm run typecheck"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
