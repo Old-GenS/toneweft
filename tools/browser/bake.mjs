@@ -1,0 +1,206 @@
+// Game mode check: bakes cues in headless Chromium, plays each through BakedPlayer offline (intro,
+// three loop passes, then the ending), and checks the result: every stem starts and ends silent,
+// no seam has a gap, the passes after the first match, the ending plays and onEnded fires. Then it
+// bakes the demo sound effects and checks each sounds as loud as when played live. Prints bake times
+// and sizes, one JSON line per check, then {"ok":true|false}.
+//   npm run check:bake
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { openEdge } from './cdp.mjs';
+import { startServer } from './server.mjs';
+
+const root = resolve(import.meta.dirname, '../..');
+const demo = readFileSync(resolve(root, 'examples/demo.song'), 'utf8');
+const demoSfx = readFileSync(resolve(root, 'examples/demo.sfx'), 'utf8');
+
+// A cue with an intro, an ending, a boss layer, a pad held to the loop end and a long-reverb style,
+// so the seams have tails to overlap.
+const seamTest = `title: Seam test
+composer: original
+year: 2026
+source: original
+category: originals
+style: cinematic
+key: D minor
+tempo: 100
+time: 4/4
+loop: 3-6
+
+track pad role=pad
+| [D3 F3 A3]/1 | % | [D3 F3 A3]/1 | [Bb2 D3 F3]/1 | [C3 E3 G3]/1 | [A2 C#3 E3]/1 | [D3 F3 A3]/1 | % |
+
+track lead role=lead
+| r/1 | r/2 A4/4 C5/4 | D5/4 E5/4 F5/2 | D5/2 Bb4/2 | C5/4 E5/4 G5/2 | E5/1 | D5/1 | r/1 |
+
+track drums role=drums
+| R | R | [k cr]/4 s/4 k/4 s/4 | k/4 s/4 k/4 s/4 | k/4 s/4 k/4 s/4 | k/4 s/4 [k s]/8 s/8 s/8 s/8 | [k cr]/1 | R |
+
+track brass role=counter layer=boss
+| R | R | D3/2 F3/2 | Bb2/1 | C3/2 E3/2 | A2/1 | R | R |
+`;
+
+const cues = [
+  { name: 'demo', text: demo },
+  { name: 'seam-test', text: seamTest },
+];
+
+const server = await startServer();
+let b;
+try {
+  b = await openEdge();
+  await b.goto(server.url, 2000);
+  const base = new URL(server.url).pathname;
+  let ok = true;
+  for (const cue of cues) {
+    const result = await b.ev(`(async () => {
+      try {
+        const T = await import(${JSON.stringify(base + 'src/index.ts')});
+        const parsed = T.parseSong(${JSON.stringify(cue.text)});
+        if (!parsed.ok) return { error: parsed.errors.join('; ') };
+        const t0 = performance.now();
+        const baked = await T.bakeCue(parsed.song);
+        const bakeMs = Math.round(performance.now() - t0);
+
+        // Every stem must start and end silent, or a pass would click where it starts or stops.
+        let edge = 0;
+        for (const part of [baked.intro, baked.loop, baked.ending]) {
+          if (!part) continue;
+          for (const buffer of Object.values(part.stems)) {
+            const data = buffer.getChannelData(0);
+            edge = Math.max(edge, Math.abs(data[0]), Math.abs(data[data.length - 1]));
+          }
+        }
+
+        const rate = baked.quality.sampleRate;
+        const loop = baked.loop.seconds;
+        const intro = baked.intro ? baked.intro.seconds : 0;
+        const origin = baked.preroll + 0.05;
+        const loopStart = origin + intro;
+        const endingStart = loopStart + 3 * loop;
+        const length = endingStart + (baked.ending ? baked.ending.seconds : 0) + baked.quality.tailSeconds + 1;
+        const ctx = new OfflineAudioContext(1, Math.ceil(length * rate), rate);
+        const player = new T.BakedPlayer(ctx, { lookahead: length + 10 });
+        let ended = false;
+        player.onEnded = () => { ended = true; };
+        player.play(baked);
+        void ctx.suspend(Math.floor((loopStart + 2.5 * loop) * 100) / 100).then(() => {
+          player.stop({ ending: true });
+          return ctx.resume();
+        });
+        const out = (await ctx.startRendering()).getChannelData(0);
+        player.dispose();
+
+        const win = Math.round(0.05 * rate);
+        const rms = (from) => {
+          const start = Math.max(0, Math.round(from * rate));
+          let sum = 0;
+          for (let i = start; i < start + win && i < out.length; i += 1) sum += out[i] * out[i];
+          return Math.sqrt(sum / win);
+        };
+        const windows = [];
+        for (let t = loopStart; t < endingStart; t += 0.05) windows.push(rms(t));
+        const sorted = [...windows].sort((x, y) => x - y);
+        const median = sorted[Math.floor(sorted.length / 2)];
+
+        // A gap is a 50 ms window near a seam far quieter than the loop's median level.
+        const seams = [];
+        if (intro > 0) seams.push(loopStart);
+        for (let k = 1; k <= 3; k += 1) seams.push(loopStart + k * loop);
+        let quietest = Infinity;
+        for (const seam of seams) {
+          for (let t = seam - 0.3; t < seam + 0.3; t += 0.05) quietest = Math.min(quietest, rms(t));
+        }
+        const gap = quietest < median / 100;
+
+        // Passes 2 and 3 start from the same overlapping tails, so their levels must match.
+        let worst = 0;
+        for (let t = 0; t + 0.05 <= loop; t += 0.05) {
+          const a = rms(loopStart + loop + t);
+          const c = rms(loopStart + 2 * loop + t);
+          if (Math.max(a, c) < median / 30) continue;
+          worst = Math.max(worst, Math.abs(20 * Math.log10((a + 1e-9) / (c + 1e-9))));
+        }
+
+        const endingLevel = baked.ending ? rms(endingStart + 0.1) : null;
+        const silentEnd = rms(length - 0.2) < 1e-4;
+        const pass = edge < 1e-3 && !gap && worst < 1 && ended && silentEnd &&
+          (endingLevel === null || endingLevel > median / 30);
+        return {
+          check: ${JSON.stringify(cue.name)},
+          pass,
+          bakeMs,
+          mb: +(baked.bytes / 1e6).toFixed(2),
+          layers: baked.layers,
+          parts: { intro: +intro.toFixed(2), loop: +loop.toFixed(2), ending: baked.ending ? +baked.ending.seconds.toFixed(2) : 0 },
+          stemEdge: +edge.toExponential(1),
+          seamGap: gap,
+          passMatchDb: +worst.toFixed(2),
+          ending: endingLevel === null ? 'none' : +endingLevel.toFixed(4),
+          onEnded: ended,
+          silentEnd,
+        };
+      } catch (e) {
+        return { error: String(e && e.stack || e) };
+      }
+    })()`);
+    if (!result || result.pass !== true) ok = false;
+    console.log(JSON.stringify(result ?? { check: cue.name, pass: false, error: 'no result' }));
+  }
+
+  // Baked sound effects must sound like the live ones: same loudness and peak per sound.
+  const sfx = await b.ev(`(async () => {
+    try {
+      const T = await import(${JSON.stringify(base + 'src/index.ts')});
+      const parsed = T.parseSfx(${JSON.stringify(demoSfx)});
+      if (!parsed.ok) return { error: parsed.errors.join('; ') };
+      const rate = 22050;
+      const measure = async (name, baked) => {
+        const sound = parsed.bank.sounds.find((s) => s.name === name);
+        const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 0.2) * rate), rate);
+        const player = new T.Sfx(ctx, { destination: ctx.destination, random: () => 0.5 });
+        player.load(parsed.bank);
+        if (baked) await player.bake({ variations: 1 });
+        player.play(name, { when: 0 });
+        const out = (await ctx.startRendering()).getChannelData(0);
+        let sum = 0;
+        let peak = 0;
+        for (const x of out) { sum += x * x; peak = Math.max(peak, Math.abs(x)); }
+        return { rms: Math.sqrt(sum / out.length), peak };
+      };
+      const rows = [];
+      let worst = 0;
+      for (const sound of parsed.bank.sounds) {
+        const live = await measure(sound.name, false);
+        const baked = await measure(sound.name, true);
+        const db = Math.abs(20 * Math.log10((baked.rms + 1e-9) / (live.rms + 1e-9)));
+        worst = Math.max(worst, db);
+        rows.push(sound.name + ' ' + db.toFixed(2) + ' dB');
+      }
+      const ctx = new OfflineAudioContext(1, rate, rate);
+      const player = new T.Sfx(ctx, { destination: ctx.destination });
+      player.load(parsed.bank);
+      const t0 = performance.now();
+      await player.bake();
+      return {
+        check: 'sfx',
+        pass: worst < 0.5 && player.isBaked,
+        sounds: rows,
+        bakeMs: Math.round(performance.now() - t0),
+        kb: Math.round(player.bakedBytes / 1000),
+      };
+    } catch (e) {
+      return { error: String(e && e.stack || e) };
+    }
+  })()`);
+  if (!sfx || sfx.pass !== true) ok = false;
+  console.log(JSON.stringify(sfx ?? { check: 'sfx', pass: false, error: 'no result' }));
+
+  console.log(JSON.stringify({ ok }));
+  process.exitCode = ok ? 0 : 1;
+} catch (error) {
+  console.error('bake check failed:', error);
+  process.exitCode = 1;
+} finally {
+  await b?.close().catch(() => {});
+  await server.close();
+}

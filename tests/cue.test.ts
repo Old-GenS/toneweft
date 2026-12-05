@@ -3,6 +3,7 @@ import {
   cueBytes,
   cueLayers,
   cueParts,
+  cuePlan,
   cueWarnings,
   DEFAULT_CUE_LIMITS,
   GAME_CUE_QUALITY,
@@ -117,5 +118,32 @@ describe('cueBytes', () => {
 
   it('is null without a loop header', () => {
     expect(cueBytes(song('', `track a role=lead\n${EIGHT}`))).toBeNull();
+  });
+});
+
+describe('cuePlan', () => {
+  it('lists the intro, loop and ending with their bars, starts and lengths', () => {
+    const plan = cuePlan(song('loop: 3-6', `track a role=lead\n${EIGHT}`));
+    expect(plan?.parts).toEqual([
+      { name: 'intro', fromBar: 1, toBar: 2, start: 0, seconds: 4 },
+      { name: 'loop', fromBar: 3, toBar: 6, start: 4, seconds: 8 },
+      { name: 'ending', fromBar: 7, toBar: 8, start: 12, seconds: 4 },
+    ]);
+    expect(plan?.preroll).toBeCloseTo(0.05);
+  });
+
+  it('leaves out a missing intro and ending', () => {
+    const plan = cuePlan(song('loop: 1-8', `track a role=lead\n${EIGHT}`));
+    expect(plan?.parts.map((part) => part.name)).toEqual(['loop']);
+  });
+
+  it('adds the earliest micro-timing pull to the preroll', () => {
+    // -240 ticks at 120 BPM is a sixteenth note early: 0.125 s.
+    const plan = cuePlan(song('loop: 1-8', `track a role=lead\n| C4/1 | D4/1-240 | E4/1 | F4/1 | G4/1 | A4/1 | B4/1 | C5/1 |`));
+    expect(plan?.preroll).toBeCloseTo(0.175);
+  });
+
+  it('is null without a loop header', () => {
+    expect(cuePlan(song('', `track a role=lead\n${EIGHT}`))).toBeNull();
   });
 });

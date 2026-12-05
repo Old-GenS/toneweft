@@ -520,7 +520,8 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
 14. Remove the old Emberfall music engine after parity.
 15. Add the `.sfx` format, `Sfx` player, CLI check and levels tool — done (section 17).
 16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — next.
-17. Game mode: baked cues and sfx with quality presets and length limits — not built.
+17. Game mode: baked cues and sfx with quality presets and length limits — done (`bakeCue()`,
+    `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Next: Emberfall switches to it behind its flag.
 
 ## 14. Commands and links
 

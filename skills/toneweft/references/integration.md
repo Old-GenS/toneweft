@@ -31,6 +31,22 @@ engine.setLayerVolume('boss', 1, 1.5);
 engine.dispose();                          // leaves the AudioContext open
 ```
 
+## Game mode (baked)
+
+For a game that cannot spare CPU for the live synth, bake each cue at load and play the buffers:
+
+```ts
+const cue = await bakeCue(parsed.song);              // needs a loop: header; ~1 s per cue
+const music = new BakedPlayer(ctx, { destination: musicBus });
+music.play(cue);                                     // intro, then the loop
+music.setLayerVolume('boss', 1, 1.5);
+music.stop({ ending: true });                        // ending after the current pass
+
+await sfx.bake();                                    // sound effects from buffers too
+```
+
+Nothing is stored: only the `.song` and `.sfx` text ship, and the buffers live in memory.
+
 ## Rules of thumb
 
 - One `Engine` per music bus. Switch songs with `load()`; parse each song once and cache it.

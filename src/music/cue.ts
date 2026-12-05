@@ -129,3 +129,47 @@ export function cueBytes(song: Song, quality: CueQuality = GAME_CUE_QUALITY): nu
     .reduce((sum, length) => sum + length + quality.tailSeconds, 0);
   return Math.round(rendered * quality.sampleRate) * quality.channels * 4 * cueLayers(song).length;
 }
+
+/** One part of a cue to bake: its bars, where it starts in the song, and its length. */
+export interface CuePart {
+  name: 'intro' | 'loop' | 'ending';
+  fromBar: number;
+  toBar: number;
+  /** Song seconds where the part's first bar starts. */
+  start: number;
+  /** Seconds from the part's first bar to the end of its last bar. */
+  seconds: number;
+}
+
+/** What `bakeCue()` renders: the parts that exist, and the preroll every part buffer starts with. */
+export interface CuePlan {
+  parts: CuePart[];
+  /** Seconds before each part's first bar, so notes a micro-timing offset pulls early still fit. */
+  preroll: number;
+}
+
+/** Plans the bake of a song with a `loop:` header, or returns `null` for a song without one. */
+export function cuePlan(song: Song): CuePlan | null {
+  const loop = song.meta.loop;
+  if (!loop) return null;
+  const numbered = song.bars.filter((bar) => bar.number >= 1);
+  const lastBar = numbered[numbered.length - 1].number;
+  const part = (name: CuePart['name'], fromBar: number, toBar: number): CuePart => {
+    const start = tickToSeconds(song, barEdge(song, fromBar, 'start'));
+    return { name, fromBar, toBar, start, seconds: tickToSeconds(song, barEdge(song, toBar, 'end')) - start };
+  };
+  const parts: CuePart[] = [];
+  if (loop.fromBar > 1) parts.push(part('intro', 1, loop.fromBar - 1));
+  parts.push(part('loop', loop.fromBar, loop.toBar));
+  if (loop.toBar < lastBar) parts.push(part('ending', loop.toBar + 1, lastBar));
+
+  let early = 0;
+  for (const track of song.tracks) {
+    for (const note of track.notes) {
+      if ((note.offset ?? 0) >= 0) continue;
+      const written = tickToSeconds(song, note.tick);
+      early = Math.max(early, written - tickToSeconds(song, Math.max(0, note.tick + (note.offset ?? 0))));
+    }
+  }
+  return { parts, preroll: 0.05 + early };
+}

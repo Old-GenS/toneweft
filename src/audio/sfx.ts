@@ -7,6 +7,19 @@ export interface SfxOptions {
   random?: () => number;
 }
 
+export interface SfxBakeOptions {
+  /** Baked variations per sound that has a `vary` line; default 4. A sound without one bakes once. */
+  variations?: number;
+  /** Sample rate of the baked buffers; default 22050. */
+  sampleRate?: number;
+}
+
+/** One baked variation: the dry sound, and its reverb send when a layer has `verb`. */
+interface BakedSound {
+  dry: AudioBuffer;
+  wet: AudioBuffer | null;
+}
+
 export interface SfxPlayOptions {
   volume?: number;
   pitch?: number;
@@ -35,6 +48,7 @@ export class Sfx {
   private sounds = new Map<string, SfxSound>();
   private limits = new Map<string, { last: number; plays: AcceptedPlay[] }>();
   private voices = new Set<Voice>();
+  private baked = new Map<string, BakedSound[]>();
   private isDisposed = false;
 
   constructor(ctx: BaseAudioContext, options: SfxOptions) {
@@ -53,6 +67,67 @@ export class Sfx {
     this.bank = bank;
     this.sounds = new Map(bank.sounds.map((sound) => [sound.name, sound]));
     this.limits.clear();
+    this.baked.clear();
+  }
+
+  /**
+   * Renders every sound in the loaded bank into buffers, so `play()` starts one buffer source per
+   * sound instead of building oscillators, filters and envelopes. Each sound with a `vary` line gets
+   * several variations and `play()` picks one at random. `limit` works as before; `pitch` on a play
+   * changes the playback rate. Needs `OfflineAudioContext`, so it runs in a browser. `load()` clears
+   * the bake.
+   */
+  async bake(options: SfxBakeOptions = {}): Promise<void> {
+    if (this.isDisposed) return;
+    const rate = options.sampleRate ?? 22050;
+    const baked = new Map<string, BakedSound[]>();
+    for (const sound of this.bank.sounds) {
+      const varies = sound.vary.pitch > 0 || sound.vary.vol > 0;
+      const count = varies ? Math.max(1, options.variations ?? 4) : 1;
+      const wet = this.reverb !== undefined && sound.layers.some((layer) => layer.verb > 0);
+      const length = Math.ceil((sound.length + TAIL) * rate);
+      const variants: BakedSound[] = [];
+      for (let index = 0; index < count; index += 1) {
+        // Spread the variations evenly over the vary range, pitch and volume in opposite orders.
+        const spread = count === 1 ? 0 : -1 + (2 * index) / (count - 1);
+        const pitchMul = 1 + spread * (sound.vary.pitch / 100);
+        const volMul = 1 - spread * (sound.vary.vol / 100);
+        const ctx = new OfflineAudioContext(2, length, rate);
+        const merger = ctx.createChannelMerger(2);
+        merger.connect(ctx.destination);
+        const dryOut = ctx.createGain();
+        dryOut.connect(merger, 0, 0);
+        const wetOut = ctx.createGain();
+        wetOut.connect(merger, 0, 1);
+        const renderer = new Sfx(ctx, { destination: dryOut, reverb: wet ? wetOut : undefined });
+        for (const layer of sound.layers) renderer.playLayer(layer, 0, pitchMul, volMul);
+        const rendered = await ctx.startRendering();
+        const dry = this.ctx.createBuffer(1, length, rate);
+        dry.copyToChannel(rendered.getChannelData(0), 0);
+        let wetBuffer: AudioBuffer | null = null;
+        if (wet) {
+          wetBuffer = this.ctx.createBuffer(1, length, rate);
+          wetBuffer.copyToChannel(rendered.getChannelData(1), 0);
+        }
+        variants.push({ dry, wet: wetBuffer });
+      }
+      baked.set(sound.name, variants);
+    }
+    if (!this.isDisposed) this.baked = baked;
+  }
+
+  /** Whether `bake()` has rendered the loaded bank. */
+  get isBaked(): boolean {
+    return this.baked.size > 0;
+  }
+
+  /** Bytes the baked buffers take, as 32-bit floats; 0 before `bake()`. */
+  get bakedBytes(): number {
+    let bytes = 0;
+    for (const variants of this.baked.values()) {
+      for (const variant of variants) bytes += (variant.dry.length + (variant.wet?.length ?? 0)) * 4;
+    }
+    return bytes;
   }
 
   has(name: string): boolean {
@@ -69,6 +144,14 @@ export class Sfx {
     if (!sound) return false;
     const t = options.when ?? this.ctx.currentTime;
     if (!this.accept(name, sound, t)) return false;
+
+    const variants = this.baked.get(name);
+    if (variants) {
+      const variant = variants[Math.min(variants.length - 1, Math.floor(this.random() * variants.length))];
+      this.playBuffer(variant.dry, this.destination, t, options);
+      if (variant.wet && this.reverb) this.playBuffer(variant.wet, this.reverb, t, options);
+      return true;
+    }
 
     const pitchMul = (options.pitch ?? 1) * (1 + this.variation(sound.vary.pitch));
     const volMul = (options.volume ?? 1) * (1 + this.variation(sound.vary.vol));
@@ -98,6 +181,7 @@ export class Sfx {
     }
     this.voices.clear();
     this.limits.clear();
+    this.baked.clear();
   }
 
   get disposed(): boolean {
@@ -117,6 +201,24 @@ export class Sfx {
     limit.plays.push({ start: t, end: t + sound.length + TAIL });
     this.limits.set(name, limit);
     return true;
+  }
+
+  private playBuffer(buffer: AudioBuffer, out: AudioNode, t: number, options: SfxPlayOptions): void {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = options.pitch ?? 1;
+    const gain = this.ctx.createGain();
+    gain.gain.value = options.volume ?? 1;
+    source.connect(gain);
+    gain.connect(out);
+    const nodes: AudioNode[] = [gain];
+    const voice: Voice = { source, nodes };
+    this.voices.add(voice);
+    source.onended = () => {
+      this.voices.delete(voice);
+      gain.disconnect();
+    };
+    source.start(t);
   }
 
   private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number): void {

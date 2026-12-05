@@ -188,6 +188,7 @@ function scheduleEight(engine: Engine, track: number): void {
     const note = song.tracks[track].notes[index];
     schedule.scheduleNote({
       track,
+      tick: 0,
       start: index * 0.5,
       duration: 0.5,
       pitches: note.pitches,
@@ -250,6 +251,7 @@ describe('per-voice chord bends', () => {
 
     schedule.scheduleNote({
       track: 1,
+      tick: 0,
       start: 0,
       duration: 1,
       pitches: [67, 71],

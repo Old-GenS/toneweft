@@ -57,6 +57,48 @@ const RENDER_RATE = 44100;
 /** How much of an offline render is booked at once, in seconds. */
 const RENDER_CHUNK = 2;
 
+/** Toneweft's final compressor, makeup gain, limiter and soft clip, wired in that order. */
+export interface MasterChain {
+  compressor: DynamicsCompressorNode;
+  makeup: GainNode;
+  limiter: DynamicsCompressorNode;
+  clip: WaveShaperNode;
+  /** Connect the mix here. */
+  input: AudioNode;
+  /** Connect this to the output. */
+  output: AudioNode;
+}
+
+/** Builds the master chain `Engine` and `BakedPlayer` share, so both sound the same. */
+export function createMasterChain(ctx: BaseAudioContext): MasterChain {
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.value = -20;
+  compressor.knee.value = 6;
+  compressor.ratio.value = 3;
+  compressor.attack.value = 0.01;
+  compressor.release.value = 0.25;
+
+  // Makeup gain after the compressor brings songs up to normal music loudness.
+  const makeup = ctx.createGain();
+  makeup.gain.value = MAKEUP_GAIN;
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.15;
+
+  const clip = ctx.createWaveShaper();
+  clip.curve = softClipCurve();
+  clip.oversample = '4x';
+
+  compressor.connect(makeup);
+  makeup.connect(limiter);
+  limiter.connect(clip);
+  return { compressor, makeup, limiter, clip, input: compressor, output: clip };
+}
+
 export interface EngineOptions {
   /** The node the music is routed to; defaults to the context destination. */
   destination?: AudioNode;
@@ -167,27 +209,11 @@ export class Engine {
     this.lowpass.frequency.value = 18000;
     this.lowpass.Q.value = 0.7;
 
-    this.compressor = own(ctx.createDynamicsCompressor());
-    this.compressor.threshold.value = -20;
-    this.compressor.knee.value = 6;
-    this.compressor.ratio.value = 3;
-    this.compressor.attack.value = 0.01;
-    this.compressor.release.value = 0.25;
-
-    // Makeup gain after the compressor brings songs up to normal music loudness.
-    this.makeup = own(ctx.createGain());
-    this.makeup.gain.value = MAKEUP_GAIN;
-
-    this.limiter = own(ctx.createDynamicsCompressor());
-    this.limiter.threshold.value = -3;
-    this.limiter.knee.value = 0;
-    this.limiter.ratio.value = 20;
-    this.limiter.attack.value = 0.003;
-    this.limiter.release.value = 0.15;
-
-    this.clip = own(ctx.createWaveShaper());
-    this.clip.curve = softClipCurve();
-    this.clip.oversample = '4x';
+    const chain = createMasterChain(ctx);
+    this.compressor = own(chain.compressor);
+    this.makeup = own(chain.makeup);
+    this.limiter = own(chain.limiter);
+    this.clip = own(chain.clip);
 
     this.master = own(ctx.createGain());
     this.master.gain.value = this.volumeValue;
@@ -225,9 +251,6 @@ export class Engine {
     this.wetGain.connect(this.lowpass);
     if (masterChain) {
       this.lowpass.connect(this.compressor);
-      this.compressor.connect(this.makeup);
-      this.makeup.connect(this.limiter);
-      this.limiter.connect(this.clip);
       this.clip.connect(this.master);
     } else {
       this.lowpass.connect(this.master);
@@ -418,6 +441,60 @@ export class Engine {
       void ctx.suspend(k * RENDER_CHUNK).then(() => {
         book(from, to);
         onProgress?.((k * RENDER_CHUNK) / duration);
+        return ctx.resume();
+      });
+    }
+  }
+
+  /**
+   * Books one part of a cue into an offline context: the notes written in bars `fromBar` to
+   * `toBar`, timed so the part's first bar starts at `preroll` seconds. Notes a micro-timing offset
+   * pulls early land in the preroll; release and reverb ring on after the part. Loops and the
+   * crackle and air beds are left out. With `layer`, only that layer's tracks are booked.
+   * `bakeCue()` uses it for each intro, loop and ending stem.
+   */
+  bookOfflinePart(
+    ctx: OfflineAudioContext,
+    fromBar: number,
+    toBar: number,
+    preroll: number,
+    layer?: string,
+  ): void {
+    const song = this.songValue;
+    const timeline = this.timelineValue;
+    if (!song || !timeline) throw new Error('no song loaded');
+    const region = loopRegion(song, fromBar, toBar);
+    const fromTick = song.bars.find((bar) => bar.number === fromBar)!.startTick;
+    const last = song.bars.find((bar) => bar.number === toBar)!;
+    const toTick = last.startTick + last.ticks;
+    this.startPos = region.start - preroll;
+    this.startCtx = 0;
+    this.scheduleTrackVolumes(0, this.startPos, true);
+
+    const notes = timeline.notes.filter(
+      (note) =>
+        note.tick >= fromTick &&
+        note.tick < toTick &&
+        (layer === undefined || song.tracks[note.track]?.layer === layer),
+    );
+    const book = (from: number, to: number): void => {
+      for (const note of notes) {
+        const at = note.start - this.startPos;
+        if (at >= from && at < to) this.scheduleNote(note);
+      }
+      this.voices.clear();
+    };
+    const length = ctx.length / ctx.sampleRate;
+    book(-Infinity, RENDER_CHUNK * 2);
+    if (typeof ctx.suspend !== 'function') {
+      book(RENDER_CHUNK * 2, Infinity);
+      return;
+    }
+    for (let k = 0; (k + 2) * RENDER_CHUNK < length; k += 1) {
+      const from = (k + 2) * RENDER_CHUNK;
+      const to = (k + 3) * RENDER_CHUNK;
+      void ctx.suspend(k * RENDER_CHUNK).then(() => {
+        book(from, to);
         return ctx.resume();
       });
     }

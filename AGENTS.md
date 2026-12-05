@@ -39,6 +39,7 @@ npm run sfx -- examples/demo.sfx     # per-sound length, peak, loudness and repe
 npm run check:late                   # scheduler late-note browser check
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
+npm run check:bake                   # game mode: baked cue seams, ending, baked sfx vs live
 npm run levels -- saw-lead:67        # patch level check
 npm run patch-levels                 # playing loudness of every patch at vol=1
 npm run patch-levels -- --write      # regenerate docs/patch-levels.md and the library table
@@ -47,7 +48,8 @@ npm run timbre -- synthwave saw-lead # patch timbre check
 
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
 song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
-`npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`.
+`npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`; for game mode (`bake.ts`, `baked-player.ts`,
+`Sfx.bake()`, `bookOfflinePart`), run `npm run check:bake`.
 For changes to audio scheduling, voices, style effects or `dispose()`, also run the browser demo and
 listen to it. For changes to the audition page or server, run `npm run check:audition`. Vitest has
 no Web Audio or DOM, so unit tests cannot prove that a change sounds or schedules correctly.
@@ -103,6 +105,7 @@ The initial extraction is complete:
 - unit tests and fixture song
 - library build with type declarations
 - game API: output routing, `dispose()`, bar loops and layer fades
+- game mode: `loop:` header, cue checks, `bakeCue()`, `BakedPlayer` and `Sfx.bake()`
 - sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
@@ -115,16 +118,13 @@ Current known limitations, in priority order:
 
 1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. Game mode is only partly built: the `loop:` header and
-   cue length checks exist, baking and the baked player do not.
-4. No package is published yet.
-5. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
+3. No package is published yet.
+4. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
 
 ## Next milestone
 
 Extend the engine in [docs/plan.md](docs/plan.md):
 
-- game mode: `bakeCue()` and `BakedPlayer`
 - custom style registration, or a built-in dark-fantasy style
 - optional radio metadata headers
 - game checks for headroom and layer balance
@@ -196,6 +196,10 @@ command and that its example song parses.
 - `load()` applies a song's `loop:` header; `renderSong()` and `bookOffline()` ignore loops and
   render straight through. Cue measurements live in `src/music/cue.ts`, pure, so the CLI, the
   checks and hosts share them.
+- Game mode bakes a cue's intro, loop and ending once per layer (`bakeCue()` in `src/audio/bake.ts`)
+  and plays them with `BakedPlayer` (`src/audio/baked-player.ts`), which overlaps each loop pass's
+  tail with the next pass. Both reuse `Engine` and `createMasterChain()`; do not give game mode a
+  synth or mix of its own.
 - Chorus patches share one chorus per track in `Engine`. `playSynth()` builds a per-voice chorus
   only when it is called without `chorusIn` (as `Sfx` does); do not bypass the shared graph.
 - `EngineOptions.reverbMaxSeconds` caps the convolution impulse (default `Infinity`, no cap), and

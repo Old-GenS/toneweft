@@ -3,6 +3,8 @@ import type { BarInfo, Song, VolumeChange } from './song';
 
 export interface ScheduledNote {
   track: number;
+  /** The written start in ticks, before any micro-timing offset; says which bar owns the note. */
+  tick: number;
   pitches: number[];
   velocity: number;
   start: number;
@@ -106,6 +108,7 @@ export function buildTimeline(song: Song): Timeline {
       duration = Math.max(duration, MIN_DURATION);
       const scheduled: ScheduledNote = {
         track: trackIndex,
+        tick: note.tick,
         pitches: note.pitches,
         velocity: note.velocity,
         start,

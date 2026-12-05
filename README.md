@@ -140,6 +140,7 @@ instead of one per note.
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades one layer to a volume from 0 to 1. |
 | `getLayerVolume(layer)` | Returns the layer's current volume. |
 | `dispose()` | Stops timers, voices and beds, disconnects owned nodes and leaves the host context open. |
+| `bookOfflinePart(ctx, fromBar, toBar, preroll, layer?)` | Books the notes written in those bars (only `layer`'s tracks when given) into an `OfflineAudioContext`, the part's first bar at `preroll` seconds; `bakeCue()` uses it. |
 | `song` | The loaded `Song`, or `null`. |
 | `timeline` | The loaded song's timeline, or `null`. |
 | `style` | The current style id. |
@@ -226,6 +227,9 @@ usually the host's SFX bus. `options.reverb` is any node the host uses as a reve
 | `play(name, options?)` | Plays one sound. Options are `volume`, `pitch` and `when`. Returns `false` for an unknown name, after `dispose()`, or when a `limit` drops the play; returns `true` otherwise. |
 | `has(name)` | Whether the current bank has that sound. |
 | `names` | The sound names in file order. |
+| `bake(options?)` | Renders every sound into buffers so `play()` starts one buffer per sound instead of a synth voice. `variations` (default 4) per sound with a `vary` line, `sampleRate` (default 22050). Browser-only; `load()` clears it. |
+| `isBaked` | Whether `bake()` has rendered the loaded bank. |
+| `bakedBytes` | Bytes the baked buffers take; 0 before `bake()`. |
 | `dispose()` | Stops every playing voice and leaves the host context open. |
 | `disposed` | Whether `dispose()` has run. |
 
@@ -248,6 +252,55 @@ sfx.play('hit', { pitch: 0.9, when: ctx.currentTime + 0.1 });
 
 Keep the music and SFX on separate buses so the game can mix them independently. `dispose()` the
 `Sfx` when the scene ends; it never closes the shared context or touches the music `Engine`.
+
+## Game mode: baked music
+
+For games, a cue can be rendered once in the browser and played from buffers, instead of running the
+synth live. Nothing is stored or downloaded: the game ships the `.song` text, `bakeCue()` renders it
+when the game loads (about a second per cue on a low-power laptop), and the buffers live in memory
+until the page closes. Playback then costs a few buffer sources.
+
+A cue is a song with a `loop:` header: the intro plays once, the loop repeats, and the ending plays
+when the game stops it. Each part is rendered once per layer, with its reverb tail; the player starts
+each loop pass exactly one loop length after the last while the previous pass's tail still rings, so
+the seam has no gap or click.
+
+```ts
+import { BakedPlayer, bakeCue, parseSong } from 'toneweft';
+
+const cue = await bakeCue(parsed.song, { quality: 'game' }); // or 'game-stereo', 'full'
+const music = new BakedPlayer(ctx, { destination: musicBus });
+music.play(cue);                         // intro, then the loop
+music.setLayerVolume('boss', 1, 1.5);    // fade a layer
+music.play(nextCue, { crossfade: 2 });   // change cue
+music.stop({ ending: true });            // ending at the end of the current pass
+```
+
+| Quality | Sample rate | Channels | Reverb cap | Memory per minute |
+| --- | --- | --- | --- | --- |
+| `game` (default) | 22 050 Hz | mono | 1.5 s | about 5 MB |
+| `game-stereo` | 22 050 Hz | stereo | 1.5 s | about 11 MB |
+| `full` | 44 100 Hz | stereo | none | about 21 MB |
+
+`bakeCue(song, { style?, quality?, onProgress? })` returns `{ intro, loop, ending, layers, preroll,
+quality, bytes }`; `intro` and `ending` are `null` when the song has none. A custom quality is
+`{ sampleRate, channels, reverbMaxSeconds, tailSeconds }`. Stems are rendered without the master
+chain, and the player runs one master chain over their sum. The crackle and air beds are not baked.
+
+| `BakedPlayer` member | What it does |
+| --- | --- |
+| `new BakedPlayer(ctx, options?)` | `destination` (default `ctx.destination`), `masterChain` (default `true`), `lookahead` seconds (default 1). |
+| `play(cue, { crossfade? })` | Plays the intro (if any), then repeats the loop. A playing cue is cut quickly, or crossfaded over `crossfade` seconds. |
+| `stop({ ending?, fadeSeconds? })` | With `ending`, finishes the current pass and plays the ending (or just stops at the end of the pass when there is none); otherwise fades out from now (default 0.03 s). |
+| `setLayerVolume(layer, value, fadeSeconds?)` | Fades a layer from 0 to 1; the volume holds for later cues with that layer. |
+| `getLayerVolume(layer)` | The layer's volume; 1 by default. |
+| `setVolume(value)`, `volume` | The output volume from 0 to 1. |
+| `playing`, `cue` | Whether a cue is playing, and which. |
+| `onEnded` | Runs when a cue ends on its own, after its ending or last pass; not after a fade-out stop. |
+| `dispose()`, `disposed` | Stops everything and disconnects; the context stays open. |
+
+`npm run check:bake` bakes the demo song and a seam-test cue, plays each through the player, and
+checks the seams, the passes, the ending and the baked sound effects.
 
 ## Game integration
 
@@ -324,6 +377,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:late` | Browser scheduler late-note check. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
+| `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |
 | `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check. |
@@ -349,7 +403,6 @@ tools/        song checks, audition page, browser checks, CLI command bodies
 ## Roadmap
 
 - custom style registration, or a built-in dark-fantasy style
-- game mode: baked cues and sfx; the `loop:` header and cue length checks are done
 - optional radio metadata headers
 - headroom and layer-balance checks
 - publish the package to npm

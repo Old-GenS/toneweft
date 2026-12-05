@@ -13,11 +13,16 @@ export * from './music/song';
 export * from './music/timing';
 export * from './sfx/parse';
 
-export { Engine, renderSong } from './audio/engine';
+export { Engine, createMasterChain, renderSong } from './audio/engine';
+export type { MasterChain } from './audio/engine';
+export { BAKE_QUALITIES, bakeCue, resolveBakeQuality } from './audio/bake';
+export type { BakeOptions, BakeQuality, BakeQualitySettings, BakedCue, BakedPart } from './audio/bake';
+export { BakedPlayer } from './audio/baked-player';
+export type { BakedPlayOptions, BakedPlayerOptions, BakedStopOptions } from './audio/baked-player';
 export { PATCH_LOUDNESS } from './audio/patch-levels';
 export { volumeForLoudness } from './audio/loudness';
 export { Sfx } from './audio/sfx';
-export type { SfxOptions, SfxPlayOptions } from './audio/sfx';
+export type { SfxBakeOptions, SfxOptions, SfxPlayOptions } from './audio/sfx';
 export type { EngineOptions } from './audio/engine';
 export { createVoiceKit, playDrum, playSynth } from './audio/voices';
 export type { Voice, VoiceKit } from './audio/voices';
