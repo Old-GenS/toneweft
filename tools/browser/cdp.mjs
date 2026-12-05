@@ -110,7 +110,9 @@ export async function openEdge({ port = 9400 + Math.floor(Math.random() * 400) }
   writeFileSync(join(profile, OWNER), String(process.pid));
   const edge = spawn(EDGE, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run', 'about:blank',
+    '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run',
+    // Keep Chromium away from the desktop keyring: a locked KDE Wallet would prompt and hang it.
+    '--password-store=basic', 'about:blank',
   ], {
     stdio: 'ignore',
     detached: !WINDOWS,
