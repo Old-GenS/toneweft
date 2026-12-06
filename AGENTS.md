@@ -47,10 +47,10 @@ npm run timbre -- synthwave saw-lead # patch timbre check
 ```
 
 Releasing: bump `version` in `package.json` (semver; below 1.0 an API break is a minor bump), commit,
-then `npm publish`; `prepublishOnly` runs the tests and typecheck and `prepare` builds. On a headless
-box, log in with `npm login --auth-type=web` and open the printed link on another device; publishing
-also prints a link to confirm with the security key, and npm needs a terminal attached to wait for it.
-A new version shows as staged for about a minute before it is live. Hosts then move with
+push, then push a matching tag (`git tag v0.1.2 && git push origin v0.1.2`). The
+`.github/workflows/publish.yml` workflow runs the tests and publishes to npm; npm trusts that
+workflow (trusted publishing), so no login, token or 2FA is involved. A new version shows as staged
+for about a minute before it is live. Hosts then move with
 `npm install --save-exact toneweft@<version>`.
 
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
