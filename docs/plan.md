@@ -141,7 +141,7 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is published to npm (0.1.0 on 2026-12-05):
+The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06):
 
 ```bash
 npm install --save-exact toneweft

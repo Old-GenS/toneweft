@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A tiny Web Audio music engine for browser games.",
   "license": "MIT",
   "author": "SZ",

@@ -116,7 +116,7 @@ The initial extraction is complete:
 - sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
-- published to npm as `toneweft` (0.1.0); a GitHub commit install still works, `prepare` builds `dist/`
+- published to npm as `toneweft` (0.1.0, then 0.1.1); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
 - first consumer: Emberfall, behind `?toneweft`, with placeholder songs
