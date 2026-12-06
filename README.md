@@ -1,6 +1,6 @@
 # Toneweft
 
-A small browser-first Web Audio music engine for games. A song is a plain-text score: Toneweft
+A small browser-first Web Audio music engine for music apps, games and sound effects. A song is a plain-text score: Toneweft
 parses it, builds a timeline and plays it through a synthesized instrument bank and a style, either
 live in a game or offline to an `AudioBuffer`. It has no runtime dependencies and no audio assets.
 
