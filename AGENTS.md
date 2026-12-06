@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Toneweft is a browser-first, text-score music engine for games and other browser apps. It is
-extracted from Drumline Radio, but it is **not** the radio app. The radio UI, song library, PWA,
+Toneweft is a browser-first, text-score music engine for music apps, games and sound effects. It
+started as Drumline Radio's engine and the radio now uses it, but it is **not** the radio app. The radio UI, song library, PWA,
 playlist, jukebox and authoring tools are intentionally not part of this project.
 
 Repository: https://github.com/Old-GenS/toneweft
@@ -119,7 +119,7 @@ The initial extraction is complete:
 - published to npm as `toneweft` (0.1.0, then 0.1.1); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
-- first consumer: Emberfall, behind `?toneweft`, with placeholder songs
+- used from npm by Drumline Radio, Tabweft, Emberfall (all 7 songs and its sound effects) and Emberswarm
 
 Current known limitations, in priority order:
 
@@ -266,6 +266,6 @@ command and that its example song parses.
 
 - Drumline Radio: https://github.com/stansz/drumline-radio
 - Emberfall: https://github.com/Old-GenS/Emberfall
-- Emberfall's current audio is `src/audio.ts`: 7 generative themes, a step sequencer, boss
-  intensity, SFX and separate music/SFX buses. The plan is to replace its music scheduler with
-  Toneweft while keeping its SFX.
+- Emberfall's audio is `src/audio.ts`: Toneweft's `Engine` plays one song per theme with a boss
+  layer, and `Sfx` plays `sfx/emberfall.sfx`, on separate music and SFX buses. It does not use game
+  mode yet.

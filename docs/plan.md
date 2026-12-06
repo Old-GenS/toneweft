@@ -1,21 +1,21 @@
 # Toneweft: design, research and delivery plan
 
-Status: game API, sound effects, audition page, GitHub install, CLI and agent skill done; Emberfall wired behind a flag; custom styles next
-Last updated: 2026-11-28
+Status: game API, game mode, sound effects, audition page, npm package, CLI and agent skill done; used by Drumline Radio, Tabweft, Emberfall and Emberswarm; custom styles next
+Last updated: 2026-12-06
 
 ## 1. What Toneweft is
 
-Toneweft is a small browser-first music engine for games and other browser apps. A song is a
+Toneweft is a small browser-first music engine for music apps, games and sound effects. A song is a
 plain-text score; the engine parses it, builds a timeline, and plays it through a Web Audio synth
 using an instrument bank and a style. The same core can render a song offline to an `AudioBuffer`.
 
 It was extracted from [Drumline Radio](https://github.com/stansz/drumline-radio), but it is not the
-radio app. Toneweft is the runtime engine that games and tools consume.
+radio app. Toneweft is the runtime engine that the radio, Tabweft, games and tools consume.
 
 ## 2. Decision summary
 
 - **Product:** runtime library first, not an authoring/render tool.
-- **Target:** browser games and other browser apps using Web Audio.
+- **Target:** browser music apps, games and other browser apps using Web Audio.
 - **Repo:** new standalone repo, not a fork of the full radio app.
 - **First consumer:** Emberfall (`Old-GenS/Emberfall`), a browser RPG / auto-battler.
 - **Integration approach:** replace Emberfall's hand-written music sequencer with Toneweft, while
@@ -423,9 +423,9 @@ Internally:
 Done in Emberfall (`src/audio.ts`, `src/music.ts`): the flag is `?toneweft` or `VITE_TONEWEFT=1`;
 every theme plays `music/placeholder.song` until its real song lands; a trim gain matches the old
 sequencer's loudness; `npm run check:music` covers playback, boss fade, theme switch, mute, stop and
-the flag-off path. Toneweft is pinned to a commit in Emberfall's `package.json`.
+the flag-off path. The flag and the old sequencer are gone now (Phase 5).
 
-### Phase 4 — compose Emberfall songs (in progress)
+### Phase 4 — compose Emberfall songs (done)
 
 The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come first.
 
@@ -437,18 +437,21 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
 - loop points at clean bar boundaries
 - leave headroom for SFX
 
-### Phase 5 — rollout (planned)
+### Phase 5 — rollout (done)
+
+Emberfall plays only Toneweft songs, and its sound effects are `sfx/emberfall.sfx` played by `Sfx`.
+It installs Toneweft from npm. The original steps:
 
 1. Menu/map behind the flag.
 2. One realm + boss layer.
 3. All realms.
-4. Remove the old music sequencer; keep the SFX.
+4. Remove the old music sequencer; keep the SFX (later ported to `.sfx` as well).
 5. Test mobile Safari/Chrome, autoplay, mute, volume, loop seam and CPU.
 
 ### Acceptance criteria
 
 - Toneweft demo plays, loops and fades a layer.
-- Emberfall builds and runs with the new engine behind the flag.
+- Emberfall builds and runs with the new engine.
 - All 7 themes load and loop.
 - Boss intensity fades a layer without a second scheduler.
 - Music volume/mute and SFX still work.
@@ -514,13 +517,13 @@ The cue sheet is `music/CUES.md` in the Emberfall repo; `menu` and `ashen` come 
    loudness under a target so host SFX sit on top).
 10. Validate the package against a fresh Vite consumer. — done (GitHub-style `npm pack` install with `check`, `report`, `balance`, `audition` and library imports).
 11. Integrate behind a flag in Emberfall — done.
-12. Compose the 7 Emberfall songs — in progress (cue sheet agreed).
+12. Compose the 7 Emberfall songs — done.
 13. Ship an agent skill for composing with Toneweft — done (`skills/toneweft/`).
-14. Remove the old Emberfall music engine after parity.
+14. Remove the old Emberfall music engine after parity — done.
 15. Add the `.sfx` format, `Sfx` player, CLI check and levels tool — done (section 17).
-16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — next.
+16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — done.
 17. Game mode: baked cues and sfx with quality presets and length limits — done (`bakeCue()`,
-    `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Next: Emberfall switches to it behind its flag.
+    `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Emberfall does not use it yet.
 
 ## 14. Commands and links
 

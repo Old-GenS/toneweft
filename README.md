@@ -1,20 +1,21 @@
 # Toneweft
 
-A small browser-first Web Audio music engine for music apps, games and sound effects. A song is a plain-text score: Toneweft
-parses it, builds a timeline and plays it through a synthesized instrument bank and a style, either
-live in a game or offline to an `AudioBuffer`. It has no runtime dependencies and no audio assets.
+A small browser-first Web Audio music engine for music apps, games and sound effects. A song is a
+plain-text score: Toneweft parses it, builds a timeline and plays it through a synthesized instrument bank and a style, either
+live or offline to an `AudioBuffer`. It has no runtime dependencies and no audio assets.
 
-Toneweft is extracted from [Drumline Radio](https://github.com/stansz/drumline-radio): the parser,
-timeline, voices, instruments, styles and offline renderer, without the radio UI or song library.
+Toneweft started as the engine inside [Drumline Radio](https://github.com/stansz/drumline-radio),
+without the radio UI or song library. It now powers Drumline Radio, Tabweft (Guitar Pro playback),
+Emberfall and Emberswarm.
 
 ## Status
 
-The engine, game API, sound effects, audition page, command line and agent skill work. The game API
-covers output routing, disposal, bar loops and layer fades, each with a browser check. Sound effects
+The engine, game API, game mode, sound effects, audition page, command line and agent skill work.
+The game API covers output routing, disposal, bar loops and layer fades, each with a browser check.
+Game mode pre-renders cues and sound effects in the browser and plays them from memory. Sound effects
 have their own `.sfx` format and `Sfx` player, with a browser API check and a levels tool. The package
-installs from a GitHub commit (it is not on npm yet) and ships the `toneweft` command and an agent
-skill. Emberfall uses it behind a flag. Custom style registration and a dark-fantasy style are the
-next milestone. The audition page is a dev-only review tool; it is not part of the library bundle.
+is on npm and ships the `toneweft` command and an agent skill. Custom style registration and a
+dark-fantasy style are the next milestone. The audition page is a dev-only review tool; it is not part of the library bundle.
 
 ## Install
 
