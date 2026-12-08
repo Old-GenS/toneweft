@@ -1,8 +1,10 @@
 # Modelled piano
 
 A piano that sounds like a recorded one, still synthesized from numbers. Toneweft ships no samples
-(see AGENTS.md), so the plan is to record a real piano once, measure the recordings, and keep only
-the measurements: a table of numbers per note that the engine rebuilds every note from.
+(see AGENTS.md), so recordings of a real piano are measured once and only the measurements ship:
+a table of numbers per note that the engine rebuilds every note from. The recordings can be any
+set of single notes: `modeled-piano` uses free ones (University of Iowa), so recording our own is
+optional.
 
 ## How the sound is made
 
@@ -37,7 +39,7 @@ The bank instrument is `modeled-piano`. The old oscillator `grand-piano` is unch
 | Model | Source | Status |
 |---|---|---|
 | `DEFAULT_PIANO` (`hand`) | Set by hand from piano acoustics | Default for a `piano:` patch with no model |
-| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `modeled-piano`; a stand-in until our own recordings are measured |
+| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `modeled-piano` |
 
 Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
 hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
@@ -50,10 +52,11 @@ the library bundle.
 npm run piano -- notes                          # the note list to play
 npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
-node tools/piano/fetch-standin.mjs <dir>        # download the Iowa stand-in takes (needs ffmpeg)
+node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings as three takes (needs ffmpeg)
 ```
 
-1. **Record** three takes (below): `soft.wav`, `medium.wav`, `hard.wav` in one folder.
+1. **Get three takes**, `soft.wav`, `medium.wav` and `hard.wav`, in one folder: from a free set (the
+   Iowa script does this) or recorded yourself (checklist below).
 2. **Analyse.** `analyze` splits each take at the strikes, labels them from the note list, measures
    each note and writes the model and `<dir>/analysis.json`. It prints a table: tuning, stiffness,
    partials measured, decay, and a **match** score per note: how far the rebuilt note's partial
@@ -69,7 +72,14 @@ node tools/piano/fetch-standin.mjs <dir>        # download the Iowa stand-in tak
 
 Only the generated model file is committed. Recordings and `analysis.json` stay out of the repo.
 
-## Recording checklist
+## Next steps
+
+1. Listen to `IOWA_PIANO` on the comparison page. If it sounds right, nothing more is needed.
+2. If it sounds close but not right, measure another free set with more velocity layers, such as
+   Salamander Grand Piano (free to use with credit), and compare.
+3. Record our own piano only to get that piano's character, or if no free set is good enough.
+
+## Recording checklist (optional)
 
 - **Mic:** a clip-on/lav (e.g. DJI Mic Mini) on a small stand or taped down 30–50 cm from the piano,
   near the open lid or soundboard, not clipped to the player. Into a DAW (GarageBand is fine).

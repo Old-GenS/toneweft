@@ -671,9 +671,9 @@ Full notes in [piano.md](piano.md).
   envelope and sends. No new node types; works offline and live.
 - **Velocity changes the tone, the engine keeps loudness.** Buffers are peak-normalised; anchors at
   three velocities give the brightness change.
-- **Stand-in data until our own recordings exist.** The University of Iowa piano notes (free to use)
-  are measured into a stand-in model with the same tools, so the pipeline is proven before
-  recording day.
+- **Free recordings first.** The University of Iowa piano notes (free to use) are measured with the
+  same tools; recording our own piano is optional, for its character or if no free set is good
+  enough.
 - **Hammer knock is hand-set.** Measuring it by separating noise from the partials at the strike
   was unreliable (it confused small partial-fit errors with the knock); it is tuned by ear instead.
 - **Old `grand-piano` stays.** `modeled-piano` is a new bank id; songs that use `grand-piano` keep
@@ -685,10 +685,11 @@ Full notes in [piano.md](piano.md).
   scheduler on a new chord. `Engine.load()` and `setStyle()` render the song's piano notes ahead, in
   8 ms slices; `dispose()` stops it.
 - **`modeled-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
-  hand-set model) until our own recordings are measured.
+  hand-set model).
 
 ### Open
 
-- Record our own piano (checklist in piano.md), measure it and compare with the Iowa model by ear.
+- Listen to the Iowa model. If it falls short, measure another free set (e.g. Salamander Grand Piano,
+  more velocity layers) before recording our own.
 - Measure the hammer knock, or tune it by ear.
 - The same measure-and-rebuild approach for acoustic guitar.

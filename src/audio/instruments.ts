@@ -205,7 +205,7 @@ export const KEYS: Record<string, Patch> = {
   // A modelled grand piano: every note rendered from partials that sit slightly sharp (string
   // stiffness), fade in two stages, beat across two or three strings and start with a hammer knock.
   // Velocity changes the tone. The numbers are measured from the University of Iowa piano
-  // recordings, a stand-in until our own recordings are measured; see docs/piano.md.
+  // recordings (free to use); see docs/piano.md.
   'modeled-piano': synth({ name: 'Modelled piano', oscs: [],
     piano: { level: 1, model: IOWA_PIANO },
     env: env(0.001, 0.1, 1, 0.3),

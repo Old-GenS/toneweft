@@ -1,5 +1,5 @@
-// Downloads stand-in piano recordings (University of Iowa Electronic Music Studios, Steinway model B,
-// free to use "for any projects, without restrictions") for the notes in notes.mjs, and joins them
+// Downloads free piano recordings (University of Iowa Electronic Music Studios, Steinway model B,
+// free to use "for any projects, without restrictions") for the notes in notes.ts, and joins them
 // into one take per layer, the same shape as a home recording: one long WAV, notes low to high.
 //
 //   node tools/piano/fetch-standin.mjs <out-dir>
