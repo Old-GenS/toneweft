@@ -654,3 +654,41 @@ sounding one. `dispose()` stops every voice and leaves the context open.
 - **Emberfall port next:** Emberfall already has `sfxTone` and `sfxNoise` and separate music/SFX
   buses. The player's envelope matches those helpers, so the next step is to move its effect
   definitions into `.sfx` files and call `Sfx` while keeping its mixer.
+
+## 18. Modelled piano
+
+Full notes in [piano.md](piano.md).
+
+### Decisions
+
+- **Measure, don't sample.** Real piano and guitar tone is where oscillator patches fall shortest,
+  and samples would break the "no runtime audio assets" rule (asset loading, size, text-only songs).
+  Instead a piano is recorded once, measured, and only the measurements ship: per anchor note, the
+  string stiffness, tuning stretch, each partial's level and two-stage decay, and the beating
+  between unison strings. `src/audio/piano.ts` rebuilds every note by additive synthesis.
+- **Rendered buffers, like the plucked string.** A note is rendered once per pitch and velocity
+  step (six steps) and cached in the voice kit, then played through the patch's normal filter,
+  envelope and sends. No new node types; works offline and live.
+- **Velocity changes the tone, the engine keeps loudness.** Buffers are peak-normalised; anchors at
+  three velocities give the brightness change.
+- **Stand-in data until our own recordings exist.** The University of Iowa piano notes (free to use)
+  are measured into a stand-in model with the same tools, so the pipeline is proven before
+  recording day.
+- **Hammer knock is hand-set.** Measuring it by separating noise from the partials at the strike
+  was unreliable (it confused small partial-fit errors with the knock); it is tuned by ear instead.
+- **Old `grand-piano` stays.** `modeled-piano` is a new bank id; songs that use `grand-piano` keep
+  their sound.
+- **Shallow beating.** Equal in-phase unison strings cancel fully at each beat; rebuilt notes with
+  that matched the Iowa recordings at 6–8 dB, against 2–3 dB with no beating at all. The outer
+  strings are now 0.15 of the main string.
+- **Background rendering.** A bass note takes up to ~0.1 s to render, which could stall the
+  scheduler on a new chord. `Engine.load()` and `setStyle()` render the song's piano notes ahead, in
+  8 ms slices; `dispose()` stops it.
+- **`modeled-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
+  hand-set model) until our own recordings are measured.
+
+### Open
+
+- Record our own piano (checklist in piano.md), measure it and compare with the Iowa model by ear.
+- Measure the hammer knock, or tune it by ear.
+- The same measure-and-rebuild approach for acoustic guitar.

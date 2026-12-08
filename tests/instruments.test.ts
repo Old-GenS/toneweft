@@ -9,7 +9,7 @@ describe('the instrument bank', () => {
       (sum, family) => sum + Object.keys(family).length,
       0,
     );
-    expect(total).toBe(75);
+    expect(total).toBe(76);
     expect(Object.keys(INSTRUMENTS).length).toBe(total);
   });
 

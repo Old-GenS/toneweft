@@ -3,6 +3,7 @@
 
 import { drums, env, osc, synth, VOWELS } from './patches';
 import type { Patch } from './patches';
+import { IOWA_PIANO } from './piano-models/iowa';
 
 export const LEADS: Record<string, Patch> = {
   // Synthwave lead: two detuned saws through a swept low-pass, with vibrato.
@@ -201,6 +202,14 @@ export const KEYS: Record<string, Patch> = {
   'grand-piano': synth({ name: 'Grand piano', oscs: [osc('triangle', 0, 0, 0.6), osc('sine', 1, 0, 0.25), osc('sawtooth', 0, 3, 0.15)],
     env: env(0.002, 2.6, 0, 0.45), filter: { type: 'lowpass', hz: 1500, q: 0.6, envAmount: 3.5, envDecay: 0.5 },
     gain: 0.32, sends: { reverb: 1.1, delay: 0.2 } }),
+  // A modelled grand piano: every note rendered from partials that sit slightly sharp (string
+  // stiffness), fade in two stages, beat across two or three strings and start with a hammer knock.
+  // Velocity changes the tone. The numbers are measured from the University of Iowa piano
+  // recordings, a stand-in until our own recordings are measured; see docs/piano.md.
+  'modeled-piano': synth({ name: 'Modelled piano', oscs: [],
+    piano: { level: 1, model: IOWA_PIANO },
+    env: env(0.001, 0.1, 1, 0.3),
+    gain: 0.4, sends: { reverb: 1, delay: 0.2 } }),
   // Cinematic arp: a warm analog-style synth.
   'analog-synth': synth({ name: 'Analog synth', oscs: [osc('sawtooth', 0, -6, 0.5), osc('pulse25', 0, 6, 0.5)],
     env: env(0.005, 0.35, 0.2, 0.3), filter: { type: 'lowpass', hz: 1400, q: 3, envAmount: 3, envDecay: 0.18 },

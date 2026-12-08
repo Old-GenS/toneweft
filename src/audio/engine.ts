@@ -13,7 +13,7 @@ import {
   volumeCurve,
 } from '../music/timing';
 import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
-import { createChorus, createVoiceKit, playDrum, playSynth } from './voices';
+import { createChorus, createVoiceKit, playDrum, playSynth, warmPiano } from './voices';
 import type { SynthPatch } from './patches';
 import type { Chorus, Voice, VoiceKit } from './voices';
 
@@ -158,6 +158,9 @@ export class Engine {
   private startPos = 0;
   private scheduledUntil = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Piano notes still to render ahead of playback, earliest first, and the timer rendering them. */
+  private warmQueue: { patch: SynthPatch; midi: number; velocity: number }[] = [];
+  private warmTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly airBuffer: AudioBuffer;
   private readonly airGain: GainNode;
   // The looping beds (vinyl crackle, air) while playing, each with the fade it starts and stops on.
@@ -340,6 +343,7 @@ export class Engine {
     this.buildChannels(song);
     this.applyStyleFx();
     this.scheduleTrackVolumes(this.ctx.currentTime, 0, false);
+    this.warmPianos();
   }
 
   setStyle(id: StyleId): void {
@@ -347,6 +351,7 @@ export class Engine {
     this.styleValue = id;
     this.applyStyleFx();
     this.rebook();
+    this.warmPianos();
   }
 
   setLoop(loop: { fromBar: number; toBar: number } | null): void {
@@ -393,6 +398,43 @@ export class Engine {
     this.scheduleTrackVolumes(now, from, this.playingValue);
     if (!this.playingValue || this.timer === null) return;
     this.tick();
+  }
+
+  /**
+   * Renders the loaded song's modelled-piano notes in the background, earliest first, a few ms at a
+   * time, so a note's first play does not stall the scheduler. A note played before its turn is
+   * rendered when it is scheduled, as before.
+   */
+  private warmPianos(): void {
+    const timeline = this.timelineValue;
+    if (!timeline) return;
+    const def = STYLE_DEFS[this.styleValue];
+    const seen = new Set<string>();
+    this.warmQueue = [];
+    for (const note of timeline.notes) {
+      const channel = this.channels[note.track];
+      if (!channel) continue;
+      const patch = resolvePatch(def, channel.track);
+      if (patch.kind !== 'synth' || !patch.piano) continue;
+      for (const midi of note.pitches) {
+        const key = `${note.track}:${midi}:${note.velocity}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        this.warmQueue.push({ patch, midi, velocity: note.velocity });
+      }
+    }
+    if (this.warmQueue.length > 0 && this.warmTimer === null) this.warmTimer = setTimeout(() => this.warmStep(), 0);
+  }
+
+  private warmStep(): void {
+    this.warmTimer = null;
+    if (this.disposedValue) return;
+    const until = Date.now() + 8;
+    while (this.warmQueue.length > 0 && Date.now() < until) {
+      const { patch, midi, velocity } = this.warmQueue.shift()!;
+      warmPiano(this.voiceKit, patch, midi, velocity);
+    }
+    if (this.warmQueue.length > 0) this.warmTimer = setTimeout(() => this.warmStep(), 0);
   }
 
   /** The virtual playback clock: song seconds since playback began, plus the start position. */
@@ -575,6 +617,9 @@ export class Engine {
     if (this.disposedValue) return;
     this.disposedValue = true;
     this.stopAll();
+    if (this.warmTimer !== null) clearTimeout(this.warmTimer);
+    this.warmTimer = null;
+    this.warmQueue = [];
     for (const timer of this.channelTimers) clearTimeout(timer);
     this.channelTimers.clear();
     for (const entry of this.choruses) {

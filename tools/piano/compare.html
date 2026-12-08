@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Toneweft piano compare</title>
+    <style>
+      :root { color-scheme: dark; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #0d0b12; color: #eee6d8; }
+      header { padding: 1.25rem 1rem .5rem; }
+      h1 { margin: 0; font-size: 1.35rem; letter-spacing: .04em; }
+      header p { margin: .35rem 0 0; color: #a79bb6; font-size: .8rem; line-height: 1.4; max-width: 60rem; }
+      .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem 1rem; }
+      button, select { font: inherit; font-size: .78rem; padding: .4rem .6rem; border-radius: .4rem; border: 1px solid #5c4b6e; background: #241b2f; color: inherit; cursor: pointer; }
+      button:hover { background: #332542; }
+      button:disabled { opacity: .5; cursor: default; }
+      label { font-size: .75rem; color: #a79bb6; }
+      .status { color: #9fd0a5; font-size: .75rem; padding: 0 1rem; min-height: 1.2em; }
+      .error { color: #ff9b9b; }
+      main { padding: .5rem 1rem 2rem; overflow-x: auto; }
+      table { border-collapse: collapse; font-size: .75rem; min-width: 40rem; }
+      th, td { padding: .3rem .5rem; border-bottom: 1px solid #2a2233; text-align: left; white-space: nowrap; }
+      th { color: #a79bb6; font-weight: normal; }
+      td.match { text-align: right; }
+      td.good { color: #9fd0a5; } td.ok { color: #f0c98a; } td.bad { color: #ff9b9b; }
+      td button { padding: .2rem .45rem; font-size: .72rem; }
+      tr.selected td { background: #1d1626; }
+      .warn { color: #ff9b9b; font-size: .7rem; white-space: normal; }
+      canvas { display: block; width: 100%; max-width: 60rem; height: 14rem; margin: 0 1rem; border: 1px solid #3d3347; border-radius: .5rem; background: #120e18; }
+      .legend { padding: .3rem 1rem; font-size: .72rem; color: #a79bb6; }
+      .legend b { font-weight: normal; } .rec { color: #f0c98a; } .reb { color: #8fd3ff; }
+      @media (max-width: 500px) { header, .bar, main { padding-left: .6rem; padding-right: .6rem; } canvas { margin: 0 .6rem; width: calc(100% - 1.2rem); } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Piano compare</h1>
+      <p>Each recorded note next to its rebuild from the measured model, the hand-set model and the old
+        <code>grand-piano</code> patch. Match is the average difference in partial levels over the first
+        four seconds: under 3 dB is close, over 6 dB worth a listen. Click a row to plot its partials.</p>
+    </header>
+    <div class="bar">
+      <label>A/B gap <select id="gap"><option value="0.3">0.3 s</option><option value="0.8" selected>0.8 s</option></select></label>
+      <label>length <select id="length"><option value="2">2 s</option><option value="4" selected>4 s</option><option value="7">7 s</option></select></label>
+      <button id="chord-rec" disabled>Chords: rebuilt</button>
+      <button id="chord-hand" disabled>Chords: hand model</button>
+      <button id="chord-old" disabled>Chords: old patch</button>
+      <button id="stop">Stop</button>
+    </div>
+    <div class="status" id="status">Loading…</div>
+    <canvas id="plot" width="1200" height="280"></canvas>
+    <div class="legend"><b class="rec">— recording</b> &nbsp; <b class="reb">— rebuilt</b> &nbsp; partial levels in dB at 0.1 s (bright) and 1.5 s (dim)</div>
+    <main><table><thead><tr><th>note</th><th>take</th><th>match</th><th>cents</th><th>partials</th><th>decay</th><th>listen</th><th></th></tr></thead><tbody id="rows"></tbody></table></main>
+    <script type="module" src="/tools/piano/compare.ts"></script>
+  </body>
+</html>

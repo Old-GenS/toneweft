@@ -3,6 +3,7 @@ import { midiToFreq } from '../music/pitch';
 import { kitClap, kitToms } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
+import { DEFAULT_PIANO, pianoSamples, pianoVelocityStep } from './piano';
 
 export interface Voice {
   end: number;
@@ -18,6 +19,8 @@ export interface VoiceKit {
   driveCurves: Map<number, Float32Array<ArrayBuffer>>;
   /** Rendered plucked-string buffers, keyed by sample rate, pitch, and string spec. */
   strings: Map<string, AudioBuffer>;
+  /** Rendered piano notes, keyed by sample rate, model, pitch and velocity step. */
+  pianos: Map<string, AudioBuffer>;
 }
 
 const CHIP_NOISE_HOLD = 14;
@@ -68,6 +71,7 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     pulse25: ctx.createPeriodicWave(second.real, second.imag),
     driveCurves: new Map(),
     strings: new Map(),
+    pianos: new Map(),
   };
 }
 
@@ -399,6 +403,22 @@ export function playSynth(
     detuneTargets.push(source.detune);
   }
 
+  // The modelled piano is voiced like the string: one rendered buffer per pitch and velocity step.
+  const piano = patch.piano;
+  if (piano) {
+    const buffer = pianoBuffer(kit, piano, midi, velocity);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const level = ctx.createGain();
+    level.gain.value = piano.level;
+    source.connect(level);
+    level.connect(oscTarget);
+    if (bends.length > 0) scheduleBends(source.detune, 0);
+    collected.nodes.push(source, level);
+    collected.sources.push({ node: source });
+    detuneTargets.push(source.detune);
+  }
+
   // Breath: band-passed white noise mixed in with the oscillators and string, through the same
   // formants, drive, filter, and envelope, for a flute's air or a breathy pad.
   const breath = patch.breath;
@@ -463,6 +483,32 @@ export function playSynth(
 
   const end = relStart + release * 2 + 0.05;
   return makeVoice(end, env, collected, time);
+}
+
+/** A piano note's buffer, rendered the first time its pitch and velocity step play, then cached. */
+function pianoBuffer(kit: VoiceKit, piano: NonNullable<SynthPatch['piano']>, midi: number, velocity: number): AudioBuffer {
+  const { ctx } = kit;
+  const model = piano.model ?? DEFAULT_PIANO;
+  const step = pianoVelocityStep(velocity);
+  const key = `${ctx.sampleRate}:${model.name}:${midi}:${step}`;
+  let buffer = kit.pianos.get(key);
+  if (!buffer) {
+    const samples = pianoSamples(ctx.sampleRate, midi, step, model);
+    buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    kit.pianos.set(key, buffer);
+  }
+  return buffer;
+}
+
+/**
+ * Renders a piano patch's note ahead of time, so playing it later costs nothing. Returns false for
+ * a patch without a piano. Rendering a bass note takes up to about 0.1 s.
+ */
+export function warmPiano(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): boolean {
+  if (!patch.piano) return false;
+  pianoBuffer(kit, patch.piano, midi, velocity);
+  return true;
 }
 
 function silentVoice(time: number): Voice {

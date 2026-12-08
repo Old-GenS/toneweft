@@ -1,0 +1,106 @@
+# Modelled piano
+
+A piano that sounds like a recorded one, still synthesized from numbers. Toneweft ships no samples
+(see AGENTS.md), so the plan is to record a real piano once, measure the recordings, and keep only
+the measurements: a table of numbers per note that the engine rebuilds every note from.
+
+## How the sound is made
+
+`src/audio/piano.ts` renders each note by additive synthesis:
+
+- **Partials, slightly sharp.** A stiff string's overtones sit above whole multiples of the
+  fundamental: partial n sounds at n · f0 · √(1 + B·n²). B (inharmonicity) is small in the low
+  tenor and grows steeply into the treble. This stretch is most of what makes a piano sound like a
+  piano.
+- **Two-stage decay per partial.** Each partial fades fast at first (the "prompt sound"), then much
+  more slowly (the "aftersound"). High partials die sooner, so the tone darkens as it rings.
+- **Unison strings.** One string in the low bass, two above it, three from the tenor up, slightly
+  detuned. They start in phase (one hammer hits them all) and drift apart: the slow shimmer. The
+  outer strings are kept quiet (`OUTER_STRING_LEVEL`, 0.15 of the main string): equal strings
+  cancel completely at every beat, and measured pianos beat far more shallowly than that.
+- **Hammer knock.** A short burst of low-passed noise at the strike.
+- **Velocity changes the tone.** Each anchor note is stored at three velocities; harder notes have
+  more upper partials. Loudness still comes from the engine's velocity gain.
+
+A `PianoModel` holds anchor notes (every third semitone, A0 to C8, at velocities 40, 80 and 115);
+every other note and velocity is interpolated. Notes are rendered once per pitch and velocity step
+(at most 5 s long; the release ends held notes) and cached, like the plucked string. Rendering
+takes about 10–100 ms a note (most in the bass), so `Engine.load()` renders the song's piano notes
+in the background, a few ms at a time, earliest first; a note that plays before its turn renders
+when it is scheduled.
+
+Use it in a patch with `piano: { level: 1 }` (the hand-set model) or `piano: { level: 1, model }`.
+The bank instrument is `modeled-piano`. The old oscillator `grand-piano` is unchanged.
+
+## Models
+
+| Model | Source | Status |
+|---|---|---|
+| `DEFAULT_PIANO` (`hand`) | Set by hand from piano acoustics | Default for a `piano:` patch with no model |
+| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `modeled-piano`; a stand-in until our own recordings are measured |
+
+Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
+hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
+two or three partials) are left out and interpolated. The model adds about 50 KB (16 KB gzipped) to
+the library bundle.
+
+## Workflow
+
+```bash
+npm run piano -- notes                          # the note list to play
+npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
+npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
+node tools/piano/fetch-standin.mjs <dir>        # download the Iowa stand-in takes (needs ffmpeg)
+```
+
+1. **Record** three takes (below): `soft.wav`, `medium.wav`, `hard.wav` in one folder.
+2. **Analyse.** `analyze` splits each take at the strikes, labels them from the note list, measures
+   each note and writes the model and `<dir>/analysis.json`. It prints a table: tuning, stiffness,
+   partials measured, decay, and a **match** score per note: how far the rebuilt note's partial
+   levels are from the recording over its first four seconds. Under 3 dB is close; over 6 dB is
+   flagged. Warnings name notes that sound like a different pitch (a skipped or doubled note) or
+   that were too quiet to measure. If a take leaves notes out, list the notes it does hold in
+   `<dir>/takes.json` (`{"soft": ["C1", "Eb1", …]}`).
+3. **Compare.** The page plays each recording, its rebuild (A/B), the hand-set model and the old
+   patch, plots recorded vs rebuilt partials, and plays a short chord progression with each.
+4. **Tune** what sounds off (in the analysis, or the synthesis), re-run, compare again.
+5. **Ship** by pointing `modeled-piano` at the measured model in `src/audio/instruments.ts`, and
+   rerun `npm run patch-levels -- --write`.
+
+Only the generated model file is committed. Recordings and `analysis.json` stay out of the repo.
+
+## Recording checklist
+
+- **Mic:** a clip-on/lav (e.g. DJI Mic Mini) on a small stand or taped down 30–50 cm from the piano,
+  near the open lid or soundboard, not clipped to the player. Into a DAW (GarageBand is fine).
+- **Turn off** noise cancellation and any automatic gain on the mic and in the DAW. Noise
+  cancellation eats the quiet tails, which are half of what is measured.
+- **Gain:** fixed, set so the hardest low note peaks around −6 dB and nothing clips. Keep the same
+  gain for all three takes.
+- **DAW:** 48 kHz, 24-bit, no effects on the track. Export each take as WAV (mono or stereo).
+- **Room:** quiet; no fans, fridge, traffic if you can help it. Sustain pedal **off**.
+- **Takes:** three of them, `soft`, `medium` and `hard`, each the full note list from
+  `npm run piano -- notes` (A0 C1 Eb1 Gb1 A1 C2 … C8, every third key), low to high, one note at a
+  time. Let each note ring at least 4–5 s (until it has mostly faded) before the next; a little
+  silence between notes helps but is not needed.
+- **Even strikes:** within a take, play every note at the same strength. That is what makes the
+  velocity layers.
+- **Mistakes:** if you hit a wrong or extra note, either start the take again or note it; the
+  analysis warns about notes that do not match the list.
+
+About 30–45 minutes for all three takes.
+
+## Status and limits
+
+- Synthesis, analysis, splitting, match scores, the comparison page, background rendering and tests
+  are built. The analysis rebuilds rendered test notes within about 1 dB across the keyboard, and the
+  Iowa recordings at a median of 4 dB.
+- The match score compares partial levels averaged over beating; it says nothing about the attack
+  or the hammer. Listen on the comparison page before trusting a number.
+- Unison-string beating is measured roughly (from what the decay fits leave over) and capped at
+  2 cents; treat it as a starting point to tune by ear.
+- The hammer knock is not measured: separating it from the partials at the strike proved
+  unreliable, so measured models take it from the hand-set model. Tune it by ear.
+- Not modelled: sympathetic resonance, the sustain pedal, soundboard body resonance, damper noise
+  and key release sounds. Reverb comes from the style's effects.
+- The top octave (A7, C8) measures poorly from the Iowa set; those anchors come from neighbours.

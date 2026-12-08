@@ -36,8 +36,9 @@ one into the `vol` for a target loudness.
 | pulse-lead | leads | -34 | chiptune, studio |
 | crunch-guitar | keys | -25 | altrock, studio |
 | clean-electric | keys | -27 | altrock, studio |
-| fm-bells | keys | -27 | orchestral, ambient, studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
+| fm-bells | keys | -28 | orchestral, ambient, studio |
+| modeled-piano | keys | -29 | studio |
 | grand-piano | keys | -30 | cinematic, ambient, studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
 | glockenspiel | keys | -30 | orchestral, studio |

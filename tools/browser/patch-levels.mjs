@@ -54,7 +54,9 @@ try {
 }
 
 const SLOT = 6; // four bars of phrase, two for the release to die away
-const CHUNK = 20; // patches per render, so one render stays well inside the balance deadline
+// Patches per render: inside the balance deadline, and at most 14 + 2 + 14 low-band channels, under
+// the 32 an OfflineAudioContext allows even when every patch in a chunk is a bass or kit.
+const CHUNK = 14;
 const dir = mkdtempSync(join(tmpdir(), 'patch-levels-'));
 const levels = new Map(); // id -> LU
 try {

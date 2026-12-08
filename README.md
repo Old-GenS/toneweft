@@ -382,12 +382,13 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check. |
 | `npm run patch-levels [-- --write] [style]` | Measure every bank patch's playing loudness at vol 1; write the docs table and library data with `--write`. |
 | `npm run timbre -- <style> <patch,...>` | Patch harmonic-timbre check. |
+| `npm run piano -- analyze <dir> --name <id>` | Measure piano recordings into a modelled-piano table; `compare <dir>` opens the listening page, `notes` prints the note list. See [docs/piano.md](docs/piano.md). |
 
 ## Layout
 
 ```text
 src/music/    song parser, timing, pitch, roles, chords
-src/audio/    engine, voices, patches, instruments, styles, curves, strings, WAV, sfx player
+src/audio/    engine, voices, patches, instruments, styles, curves, strings, piano, WAV, sfx player
 src/sfx/      sound-effect parser
 src/index.ts  public exports
 src/demo.ts   browser demo

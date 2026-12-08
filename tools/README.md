@@ -10,6 +10,7 @@ tests do not ship.
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
+| `piano/` | Measures piano recordings into a modelled-piano table, with a listening page (see docs/piano.md) |
 | `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
 
 A game project runs the installed package with `npx toneweft check <dir>`,
@@ -119,6 +120,23 @@ wants about twice the vol; past 1, raise the velocities or use `vol.<style>=` (u
 With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels.ts`, the library's
 `PATCH_LOUDNESS` table. Rerun it after changing a patch's gain or the audition phrases in
 `browser/patch-phrases.mjs`. The default style is Studio; name another style to measure there.
+
+## Modelled piano
+
+```bash
+npm run piano -- notes
+npm run piano -- analyze <dir> --name <id>
+npm run piano -- compare <dir>
+node tools/piano/fetch-standin.mjs <dir>
+```
+
+`analyze` splits `soft.wav`, `medium.wav` and `hard.wav` in `<dir>` into notes at the strikes,
+measures each note (tuning, string stiffness, per-partial two-stage decay, unison-string beating),
+and writes the model to `src/audio/piano-models/<id>.ts` and split points, measurements and match
+scores to `<dir>/analysis.json`. `compare` serves a page that plays each recording against its
+rebuild. `fetch-standin.mjs` downloads the University of Iowa piano notes and joins them into the
+same three takes. These run in Node (24+, which runs the TypeScript directly) and do not ship in
+the package. The recording checklist is in [docs/piano.md](../docs/piano.md).
 
 ## Browser checks
 

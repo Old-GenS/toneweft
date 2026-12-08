@@ -1,3 +1,5 @@
+import type { PianoModel } from './piano';
+
 export type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'pulse12' | 'pulse25';
 
 export interface Osc {
@@ -100,6 +102,14 @@ export interface SynthPatch {
     decay: number;       // seconds for the string to fall 60 dB
     brightness: number;  // 0 (mellow, plain averaging) to 1 (bright, metallic)
     pick: number;        // pick position, 0.05 (near the bridge, thin) to 0.5 (middle, round)
+  };
+  /** A modelled piano: each note is rendered from a PianoModel (partials, decays, unison strings,
+   *  hammer knock) and voiced with the oscillators, through the same filter and envelope. Velocity
+   *  changes its tone as well as its level. Leave `env.sustain` at 1 so the note's own decay shapes
+   *  it and the release acts as the damper. */
+  piano?: {
+    level: number;       // like Osc.level
+    model?: PianoModel;  // default DEFAULT_PIANO, the hand-set model
   };
   /** Formant bands: the oscillators and string pass through these band-pass filters in parallel,
    *  summed, before drive, filter, and envelope. Fixed frequencies make a vowel or a reed body. */

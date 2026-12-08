@@ -1,0 +1,381 @@
+// Measures one recorded piano note into the numbers a PianoAnchor holds: tuning, string stiffness
+// (inharmonicity), each partial's starting level and two-stage decay, and the beating between
+// unison strings. The hammer knock comes from the hand-set model. Dev-only; nothing here ships in
+// the package.
+
+import type { PianoAnchor, PianoPartial } from '../../src/audio/piano.ts';
+import { DEFAULT_PIANO, partialHz, pianoAnchorAt, pianoStrings, stringShare } from '../../src/audio/piano.ts';
+import { fitLine, median, nextPow2, peakIn, spectrum } from './dsp.ts';
+import { noteHz, noteName } from './notes.ts';
+
+/** Partials above this frequency are not measured. */
+const TOP_HZ = 12000;
+const MAX_PARTIALS = 32;
+/** Only this much of a note is tracked; the rest of a long bass ring adds little. */
+const TRACK_SECONDS = 6;
+
+export interface NoteReport {
+  midi: number;
+  note: string;
+  /** Measured tuning against equal temperament at A440, before the global offset is removed. */
+  cents: number;
+  inharmonicity: number;
+  /** How many partials had a clear decay to fit. */
+  partials: number;
+  /** Seconds the loudest partial takes to fall 60 dB in its early stage. */
+  decay: number;
+  warnings: string[];
+}
+
+export interface NoteAnalysis {
+  anchor: PianoAnchor;
+  report: NoteReport;
+}
+
+/** Partial frequencies found in one spectrum, given a guess at f0 and B. */
+export function findPartials(mags: Float64Array, binHz: number, f0: number, b: number, count: number, width: number) {
+  const found: { n: number; hz: number; mag: number }[] = [];
+  const loudest = Math.max(...mags);
+  for (let n = 1; n <= count; n += 1) {
+    const hz = partialHz(f0, n, b);
+    if (hz > TOP_HZ) break;
+    const lo = (hz - width * f0) / binHz;
+    const hi = (hz + width * f0) / binHz;
+    const peak = peakIn(mags, lo, hi);
+    // A real partial stands well clear of the bins between it and its neighbours, and of the room noise.
+    const around: number[] = [];
+    const from = Math.max(1, Math.floor((hz - 0.45 * f0) / binHz));
+    const to = Math.min(mags.length - 1, Math.ceil((hz + 0.45 * f0) / binHz));
+    for (let k = from; k <= to; k += 1) around.push(mags[k]);
+    if (peak.mag > loudest * 1e-3 && peak.mag > 4 * median(around)) found.push({ n, hz: peak.bin * binHz, mag: peak.mag });
+  }
+  return found;
+}
+
+/**
+ * f0 and B from partial frequencies: (f_n / n)² = f0² + f0²·B·n² is a straight line in n², so a
+ * least-squares line gives f0² as its intercept and f0²·B as its slope.
+ */
+export function fitStiffness(found: { n: number; hz: number }[]): { f0: number; b: number } | null {
+  if (found.length < 3) return null;
+  const xs = found.map((p) => p.n * p.n);
+  const ys = found.map((p) => (p.hz / p.n) ** 2);
+  const { a, b } = fitLine(xs, ys);
+  if (a <= 0) return null;
+  return { f0: Math.sqrt(a), b: Math.min(0.05, Math.max(1e-6, b / a)) };
+}
+
+interface DecayFit {
+  amp: number;
+  decay1: number;
+  decay2: number;
+  mix: number;
+  /** dB left after the fit, per frame, for the beat estimate. */
+  residual: number[];
+  times: number[];
+}
+
+function t60(slopeDbPerSecond: number): number {
+  if (slopeDbPerSecond >= -1) return 60;
+  return Math.min(60, Math.max(0.05, -60 / slopeDbPerSecond));
+}
+
+/**
+ * Fits a partial's level curve (dB against seconds) with two straight lines, fast then slow, at
+ * the knee that fits best; one line when two lines are not clearly better.
+ */
+export function fitDecay(times: number[], db: number[]): DecayFit | null {
+  const n = times.length;
+  if (n < 4) return null;
+  const single = fitLine(times, db);
+  let best = { k: -1, err: single.mse * n, l1: single, l2: single };
+  for (let k = 3; k <= n - 3; k += 1) {
+    const l1 = fitLine(times, db, 0, k);
+    const l2 = fitLine(times, db, k, n);
+    // The early stage must fall faster than the late one, and the late line must start below the early one.
+    if (!(l1.b < l2.b)) continue;
+    const err = l1.mse * k + l2.mse * (n - k);
+    if (err < best.err) best = { k, err, l1, l2 };
+  }
+  const twoStage = best.k > 0 && best.err < 0.85 * single.mse * n;
+  let l1 = twoStage ? best.l1 : single;
+  const l2 = twoStage ? best.l2 : single;
+  let late = 0;
+  if (twoStage) {
+    // Peel: the early points hold both stages, so take the late stage out (in linear level) and
+    // refit the early line on what is left, where the early stage still dominates.
+    const ts: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i < best.k; i += 1) {
+      const total = 10 ** (db[i] / 20);
+      const slow = 10 ** ((l2.a + l2.b * times[i]) / 20);
+      if (total > slow * 1.5) {
+        ts.push(times[i]);
+        ys.push(20 * Math.log10(total - slow));
+      }
+    }
+    if (ts.length >= 2) {
+      const peeled = fitLine(ts, ys);
+      if (peeled.b < l2.b) l1 = peeled;
+    }
+    late = 10 ** (l2.a / 20);
+  }
+  const amp = 10 ** (l1.a / 20) + late;
+  const residual = db.map((value, i) => {
+    const t = times[i];
+    const model = 10 ** ((l1.a + l1.b * t) / 20) + (twoStage ? 10 ** ((l2.a + l2.b * t) / 20) : 0);
+    return value - 20 * Math.log10(model);
+  });
+  return {
+    amp,
+    decay1: t60(l1.b),
+    decay2: twoStage ? t60(l2.b) : t60(l1.b),
+    mix: twoStage ? Math.min(0.9, late / amp) : 0,
+    residual,
+    times,
+  };
+}
+
+/**
+ * The dominant period of a residual level curve, by autocorrelation, as a frequency in Hz; null
+ * when nothing repeats clearly.
+ */
+function beatHz(times: number[], residual: number[]): number | null {
+  if (times.length < 20) return null;
+  const hop = (times[times.length - 1] - times[0]) / (times.length - 1);
+  const mean = residual.reduce((s, v) => s + v, 0) / residual.length;
+  const r = residual.map((v) => v - mean);
+  const energy = r.reduce((s, v) => s + v * v, 0);
+  if (energy <= 0) return null;
+  const minLag = Math.max(2, Math.round(0.15 / hop));
+  const maxLag = Math.min(r.length >> 1, Math.round(4 / hop));
+  let bestLag = 0;
+  let bestScore = 0.3;
+  let previous = 1;
+  let falling = true;
+  for (let lag = 1; lag <= maxLag; lag += 1) {
+    let sum = 0;
+    for (let i = 0; i + lag < r.length; i += 1) sum += r[i] * r[i + lag];
+    const score = sum / energy;
+    // Only peaks after the first dip count, so the slope at lag 0 is not mistaken for a period.
+    if (falling && score > previous) falling = false;
+    if (!falling && lag >= minLag && score > bestScore) {
+      bestScore = score;
+      bestLag = lag;
+    }
+    previous = score;
+  }
+  return bestLag ? 1 / (bestLag * hop) : null;
+}
+
+/**
+ * How much in-phase unison strings, spread `beat` cents apart (outer to outer), cancel at time `t`
+ * on a partial at `hz`: 1 when they line up, toward 0 at a beating dip. pianoSamples() detunes them
+ * the same way.
+ */
+export function beatDepth(hz: number, beat: number, strings: number, t: number): number {
+  let re = 0;
+  let im = 0;
+  for (let s = 0; s < strings; s += 1) {
+    const offset = (s / (strings - 1) - 0.5) * beat;
+    const phase = 2 * Math.PI * hz * (2 ** (offset / 1200) - 1) * t;
+    const share = stringShare(strings, s);
+    re += share * Math.cos(phase);
+    im += share * Math.sin(phase);
+  }
+  return Math.hypot(re, im);
+}
+
+/** A partial's fitted level at `t`, linear. */
+export function decayLevel(fit: { amp: number; decay1: number; decay2: number; mix: number }, t: number): number {
+  return fit.amp * ((1 - fit.mix) * 10 ** ((-3 * t) / fit.decay1) + fit.mix * 10 ** ((-3 * t) / fit.decay2));
+}
+
+/**
+ * Distance in dB between a raw level curve and a fit (times a beating depth per point), averaged
+ * with louder points counting more: the loud start is what is heard, not the long quiet tail.
+ */
+function curveError(ts: number[], db: number[], fit: DecayFit, depth: (i: number) => number): number {
+  let sum = 0;
+  let weights = 0;
+  ts.forEach((t, i) => {
+    const w = 10 ** (db[i] / 40);
+    sum += w * Math.abs(db[i] - 20 * Math.log10(Math.max(1e-12, decayLevel(fit, t) * depth(i))));
+    weights += w;
+  });
+  return sum / Math.max(1e-12, weights);
+}
+
+/**
+ * A level curve averaged (in power) over a window that widens with time: 20 ms at the strike, up to
+ * 0.4 s later. Beating dips average out of the slow tail without blurring the fast early fall.
+ */
+export function smoothCurve(ts: number[], db: number[]): number[] {
+  return ts.map((t) => {
+    const half = Math.min(0.4, 0.02 + 0.25 * t) / 2;
+    let sum = 0;
+    let count = 0;
+    ts.forEach((u, j) => {
+      if (Math.abs(u - t) <= half) {
+        sum += 10 ** (db[j] / 10);
+        count += 1;
+      }
+    });
+    return 10 * Math.log10(sum / count);
+  });
+}
+
+/**
+ * Measures one note. `samples` starts a few ms before the strike and ends before the next one.
+ * `velocity` is the take's velocity, stored on the anchor.
+ */
+export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number): NoteAnalysis {
+  const warnings: string[] = [];
+  const nominal = noteHz(midi);
+  const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / nominal)));
+  const binHz = sampleRate / size;
+
+  // Tuning and stiffness from a long window just after the hammer: guess, measure, refit, widen.
+  const steady = spectrum(samples, Math.round(0.03 * sampleRate), size);
+  let f0 = nominal;
+  let b = 3e-4;
+  let stiffnessFound = false;
+  for (const [count, width] of [[6, 0.3], [12, 0.15], [MAX_PARTIALS, 0.1]] as const) {
+    const fit = fitStiffness(findPartials(steady, binHz, f0, b, count, width));
+    if (fit) {
+      ({ f0, b } = fit);
+      stiffnessFound = true;
+    }
+  }
+  if (!stiffnessFound) {
+    // The top notes have too few partials below 12 kHz to fit stiffness: tune from the fundamental
+    // alone and leave stiffness to the neighbouring notes (NaN is filled in when the model is built).
+    const peak = peakIn(steady, (nominal * 2 ** (-60 / 1200)) / binHz, (nominal * 2 ** (60 / 1200)) / binHz);
+    f0 = peak.bin * binHz;
+    b = 10 ** (-3.3 + (midi - 60) * 0.035);
+  }
+  const cents = 1200 * Math.log2(f0 / nominal);
+  if (Math.abs(cents) > 60) {
+    const heard = Math.round(69 + 12 * Math.log2(f0 / 440));
+    warnings.push(`sounds like ${noteName(heard)}, not ${noteName(midi)} (${cents.toFixed(0)} cents): a skipped or extra note in the take?`);
+  }
+
+  // Track each partial's level over time.
+  const hop = Math.max(Math.round(0.02 * sampleRate), size >> 3);
+  const lastStart = Math.min(samples.length, Math.round(TRACK_SECONDS * sampleRate)) - size;
+  const frames: Float64Array[] = [];
+  const times: number[] = [];
+  for (let start = 0; start <= lastStart; start += hop) {
+    frames.push(spectrum(samples, start, size));
+    times.push((start + size / 2) / sampleRate);
+  }
+  if (frames.length < 4) {
+    warnings.push('too short to measure its decay; let each note ring for at least two seconds');
+  }
+  // Room noise: the quiet half of the last frame's bins.
+  const last = frames[frames.length - 1] ?? steady;
+  const noise = median(Array.from(last));
+
+  // Each partial's level curve, from its loudest frame on. A beating dip can sink below the room
+  // noise for a moment, so a quiet frame is skipped and the curve ends only after half a second of them.
+  const curves: { n: number; hz: number; ts: number[]; db: number[] }[] = [];
+  const quietLimit = Math.max(2, Math.round((0.5 * sampleRate) / hop));
+  for (let n = 1; n <= MAX_PARTIALS; n += 1) {
+    const hz = partialHz(f0, n, b);
+    if (hz > Math.min(TOP_HZ, sampleRate * 0.45)) break;
+    const lo = (hz - 0.08 * f0) / binHz - 1;
+    const hi = (hz + 0.08 * f0) / binHz + 1;
+    const mags = frames.map((frame) => peakIn(frame, lo, hi).mag);
+    const peakIndex = mags.reduce((best, mag, i) => (mag > mags[best] ? i : best), 0);
+    const ts: number[] = [];
+    const db: number[] = [];
+    let quiet = 0;
+    for (let i = peakIndex; i < frames.length && quiet < quietLimit; i += 1) {
+      if (mags[i] < noise * 4) {
+        quiet += 1;
+        continue;
+      }
+      quiet = 0;
+      ts.push(times[i]);
+      db.push(20 * Math.log10(mags[i]));
+    }
+    curves.push({ n, hz, ts, db });
+  }
+
+  // Pass 1: plain fits, and the beat rate from what they leave over.
+  const beats: number[] = [];
+  for (const curve of curves) {
+    if (curve.n > 12 || curve.ts.length < 20) continue;
+    const fit = fitDecay(curve.ts, curve.db);
+    const rate = fit && beatHz(fit.times, fit.residual);
+    // A beat of `rate` Hz between strings `c` cents apart: rate = hz · (2^(c/1200) − 1). With
+    // three strings the strongest beat is between neighbours, half the outer spread.
+    if (rate) beats.push(1200 * Math.log2(1 + rate / curve.hz) * Math.max(1, pianoStrings(midi) - 1));
+  }
+  const beat = beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN;
+
+  // Pass 2: fit each partial's smoothed curve two ways, as it is and with the beating pattern that
+  // `beat` predicts divided out, and keep whichever explains the raw curve better. Real strings do
+  // not beat as cleanly as the model, so the correction only wins where it really fits.
+  const strings = pianoStrings(midi);
+  const partials: (PianoPartial | null)[] = [];
+  let fitted = 0;
+  for (const curve of curves) {
+    const plain = fitDecay(curve.ts, smoothCurve(curve.ts, curve.db));
+    let fit = plain;
+    if (plain && strings > 1 && Number.isFinite(beat)) {
+      const depths = curve.ts.map((t) => beatDepth(curve.hz, beat, strings, t));
+      const ts: number[] = [];
+      const db: number[] = [];
+      curve.ts.forEach((t, i) => {
+        if (depths[i] > 0.4) {
+          ts.push(t);
+          db.push(curve.db[i] - 20 * Math.log10(depths[i]));
+        }
+      });
+      const corrected = fitDecay(ts, smoothCurve(ts, db));
+      if (corrected) {
+        const plainError = curveError(curve.ts, curve.db, plain, () => 1);
+        const correctedError = curveError(curve.ts, curve.db, corrected, (i) => depths[i]);
+        if (correctedError < plainError) fit = corrected;
+      }
+    }
+    if (!fit) {
+      partials.push(null);
+      continue;
+    }
+    fitted += 1;
+    partials.push({ amp: fit.amp, decay1: fit.decay1, decay2: fit.decay2, mix: fit.mix });
+  }
+  if (fitted < 3) warnings.push(`only ${fitted} partials measured: too quiet, too short, or a noisy room?`);
+
+  // Fill unmeasured partials with silence, borrowing decays from their measured neighbours.
+  const loudest = Math.max(1e-12, ...partials.map((p) => p?.amp ?? 0));
+  const filled: PianoPartial[] = partials.map((p, i) => {
+    if (p) return { ...p, amp: p.amp / loudest };
+    const near = partials.slice(Math.max(0, i - 3), i + 4).filter((q): q is PianoPartial => q !== null);
+    const decay1 = near.length ? median(near.map((q) => q.decay1)) : 1;
+    const decay2 = near.length ? median(near.map((q) => q.decay2)) : 1;
+    return { amp: 0, decay1, decay2, mix: 0 };
+  });
+  while (filled.length > 0 && filled[filled.length - 1].amp < 0.001) filled.pop();
+
+  const anchor: PianoAnchor = { midi, velocity, inharmonicity: stiffnessFound ? b : NaN, cents, partials: filled, beat, hammer: { level: 0, hz: 2000, decay: 0.03 } };
+  // The knock is not measured: separating it from the partials at the strike proved unreliable, so
+  // it comes from the hand-set model, to tune by ear on the comparison page.
+  anchor.hammer = { ...pianoAnchorAt(DEFAULT_PIANO, midi, velocity).hammer };
+  const main = filled.reduce((best, p) => (p.amp > best.amp ? p : best), filled[0] ?? { amp: 0, decay1: 0, decay2: 0, mix: 0 });
+
+  return {
+    anchor,
+    report: {
+      midi,
+      note: noteName(midi),
+      cents: Number(cents.toFixed(1)),
+      inharmonicity: stiffnessFound ? Number(b.toPrecision(3)) : NaN,
+      partials: fitted,
+      decay: Number(main.decay1.toFixed(2)),
+      warnings,
+    },
+  };
+}

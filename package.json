@@ -58,6 +58,7 @@
     "levels": "node tools/browser/levels.mjs",
     "patch-levels": "node tools/browser/patch-levels.mjs",
     "timbre": "node tools/browser/timbre.mjs",
+    "piano": "node tools/piano/cli.ts",
     "check:game-api": "node tools/browser/game-api.mjs",
     "check:bake": "node tools/browser/bake.mjs",
     "audition": "node tools/audition/server.mjs",

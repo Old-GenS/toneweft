@@ -49,4 +49,7 @@ export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, osc, 
 export type { DrumKit, Formant, Osc, Patch, SynthPatch, Wave } from './audio/patches';
 export * from './audio/curves';
 export { STRING_SECONDS, pluckSamples } from './audio/strings';
+export { DEFAULT_PIANO, OUTER_STRING_LEVEL, PIANO_MAX_SECONDS, packPianoModel, partialHz, pianoAnchorAt, pianoSamples, pianoStrings, pianoVelocityStep, stringShare, unpackPianoModel } from './audio/piano';
+export type { PackedPianoAnchor, PackedPianoModel, PianoAnchor, PianoModel, PianoPartial } from './audio/piano';
+export { IOWA_PIANO } from './audio/piano-models/iowa';
 export { encodeWav } from './audio/wav';
