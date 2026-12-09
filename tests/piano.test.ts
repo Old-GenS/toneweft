@@ -11,8 +11,10 @@ import {
   unpackPianoModel,
 } from '../src/audio/piano';
 import type { PianoModel } from '../src/audio/piano';
+import { IOWA_PIANO } from '../src/audio/piano-models/iowa';
 import { encodeWav } from '../src/audio/wav';
 import { analyzeNote, beatDepth, fitDecay } from '../tools/piano/analyze';
+import { peakIn, spectrum } from '../tools/piano/dsp';
 import { matchError } from '../tools/piano/match';
 import { NOTES, noteName } from '../tools/piano/notes';
 import { splitTake } from '../tools/piano/split';
@@ -71,6 +73,63 @@ describe('piano synthesis', () => {
     expect(b.partials.length).toBe(a.partials.length);
     expect(b.partials[2].decay1).toBeCloseTo(a.partials[2].decay1, 1);
     expect(b.hammer.level).toBeCloseTo(a.hammer.level, 3);
+  });
+});
+
+describe('piano measured ratios and single-body models', () => {
+  it('renders the shipped models unchanged', () => {
+    const cases = [
+      { model: DEFAULT_PIANO, midi: 30, sum: 8973.460608, s1000: 0.21935667, s30000: -0.00568887 },
+      { model: DEFAULT_PIANO, midi: 60, sum: 8702.590347, s1000: 0.68514013, s30000: 0.10862201 },
+      { model: DEFAULT_PIANO, midi: 90, sum: 3155.339789, s1000: 0.22422853, s30000: 0.00077887 },
+      { model: IOWA_PIANO, midi: 30, sum: 7134.803433, s1000: -0.01637166, s30000: 0.10830095 },
+      { model: IOWA_PIANO, midi: 60, sum: 6123.610328, s1000: 0.80655956, s30000: 0.00513356 },
+      { model: IOWA_PIANO, midi: 90, sum: 10732.403288, s1000: -0.11348626, s30000: 0.19293553 },
+    ];
+    for (const { model, midi, sum, s1000, s30000 } of cases) {
+      const samples = pianoSamples(44100, midi, 80, model, 1);
+      expect(samples.reduce((total, v) => total + Math.abs(v), 0), `${model.name} ${midi}`).toBeCloseTo(sum, 3);
+      expect(samples[1000], `${model.name} ${midi}`).toBeCloseTo(s1000, 6);
+      expect(samples[30000], `${model.name} ${midi}`).toBeCloseTo(s30000, 6);
+    }
+  });
+
+  it('plays a single-body model at measured ratios', () => {
+    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const anchor = { ...base, ratios: [1, 3.93, 9.2, 15.4], partials: base.partials.slice(0, 4), beat: 1.5 };
+    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
+    const samples = pianoSamples(RATE, 60, 80, model, 2);
+    const size = 16384;
+    const mags = spectrum(samples, Math.round(0.05 * RATE), size);
+    const binHz = RATE / size;
+    const f0 = 440 * 2 ** ((60 - 69) / 12) * 2 ** (anchor.cents / 1200);
+    for (const ratio of [3.93, 9.2]) {
+      const hz = f0 * ratio;
+      const peak = peakIn(mags, (hz * 0.995) / binHz, (hz * 1.005) / binHz);
+      expect(Math.abs(peak.bin * binHz - hz) / hz).toBeLessThan(0.005);
+    }
+  });
+
+  it('recovers a modal note', () => {
+    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const anchor = { ...base, ratios: [1, 3.93, 9.2, 15.4], partials: base.partials.slice(0, 4), beat: 1.5 };
+    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
+    const samples = pianoSamples(RATE, 60, 80, model, 3);
+    const { anchor: measured, report } = analyzeNote(samples, RATE, 60, 80, 'modal');
+    measured.ratios!.slice(0, 4).forEach((ratio, i) => expect(Math.abs(ratio - anchor.ratios[i]) / anchor.ratios[i]).toBeLessThan(0.01));
+    expect(report.warnings).toEqual([]);
+    const f0 = 440 * 2 ** ((60 - 69) / 12) * 2 ** (measured.cents / 1200);
+    const rebuilt = pianoSamples(RATE, 60, 80, { name: 'r', source: 'test', unison: false, anchors: [measured] }, 3);
+    expect(matchError(samples, rebuilt, RATE, f0, 0, anchor.ratios).mean).toBeLessThan(2);
+  });
+
+  it('packs ratios and unison', () => {
+    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const ratios = [1, 3.93271, 9.20444, 15.4009];
+    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [{ ...base, ratios, partials: base.partials.slice(0, 4) }] };
+    const unpacked = unpackPianoModel(packPianoModel(model));
+    expect(unpacked.unison).toBe(false);
+    expect(unpacked.anchors[0].ratios).toEqual(ratios.map((r) => Number(r.toPrecision(4))));
   });
 });
 

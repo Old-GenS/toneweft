@@ -23,6 +23,9 @@ export interface PianoAnchor {
   velocity: number;
   /** String stiffness: partial n sounds at n · f0 · √(1 + B·n²). */
   inharmonicity: number;
+  /** Measured frequency ratios: partial n sounds at f0 · ratios[n − 1]. When present it replaces the
+   *  stiffness formula; struck bars use it because their modes are not whole-number multiples. */
+  ratios?: number[];
   /** Tuning of the fundamental against equal temperament, in cents (stretch tuning). */
   cents: number;
   /** Partials 1, 2, 3, … in order. */
@@ -38,6 +41,8 @@ export interface PianoModel {
   name: string;
   /** Where the numbers came from. */
   source: string;
+  /** Whether a note plays on unison strings (default true). A struck bar is one body, so false. */
+  unison?: boolean;
   anchors: PianoAnchor[];
 }
 
@@ -91,10 +96,15 @@ function blendAnchors(a: PianoAnchor, b: PianoAnchor, t: number): PianoAnchor {
       mix: lerp(pa.mix, pb.mix, t),
     });
   }
+  const ratios =
+    a.ratios || b.ratios
+      ? Array.from({ length: count }, (_, i) => logLerp(partialRatio(a, i + 1), partialRatio(b, i + 1), t))
+      : undefined;
   return {
     midi: lerp(a.midi, b.midi, t),
     velocity: lerp(a.velocity, b.velocity, t),
     inharmonicity: logLerp(a.inharmonicity, b.inharmonicity, t),
+    ...(ratios ? { ratios } : {}),
     cents: lerp(a.cents, b.cents, t),
     partials,
     beat: lerp(a.beat, b.beat, t),
@@ -166,6 +176,12 @@ export function partialHz(f0: number, n: number, inharmonicity: number): number 
   return n * f0 * Math.sqrt(1 + inharmonicity * n * n);
 }
 
+/** Partial n's frequency ratio to f0: measured when the anchor carries ratios, else the stiffness formula. */
+export function partialRatio(anchor: PianoAnchor, n: number): number {
+  const measured = anchor.ratios?.[n - 1];
+  return typeof measured === 'number' && Number.isFinite(measured) ? measured : partialHz(1, n, anchor.inharmonicity);
+}
+
 /** Seconds until a note's partials have all fallen 60 dB below its peak, within the cap. */
 function ringSeconds(anchor: PianoAnchor): number {
   let longest = 0.5;
@@ -194,7 +210,7 @@ export function pianoSamples(
   const length = Math.ceil((seconds ?? ringSeconds(anchor)) * sampleRate);
   const out = new Float64Array(length);
   const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
-  const strings = pianoStrings(midi);
+  const strings = model.unison === false ? 1 : pianoStrings(midi);
   const nyquist = Math.min(TOP_HZ, sampleRate * 0.45);
   const random = seededNoise(29 + midi);
   // A 2 ms rise on every partial, so the strike has no click below the hammer noise.
@@ -204,7 +220,7 @@ export function pianoSamples(
   for (let n = 1; n <= count; n += 1) {
     const p = anchor.partials[n - 1];
     if (p.amp <= 0.0005) continue;
-    const base = partialHz(f0, n, anchor.inharmonicity);
+    const base = f0 * partialRatio(anchor, n);
     if (base >= nyquist) break;
     const k1 = Math.exp(-LN1000 / (Math.max(0.01, p.decay1) * sampleRate));
     const k2 = Math.exp(-LN1000 / (Math.max(0.01, p.decay2) * sampleRate));
@@ -334,6 +350,7 @@ export interface PackedPianoAnchor {
   midi: number;
   velocity: number;
   inharmonicity: number;
+  ratios?: number[];
   cents: number;
   beat: number;
   hammer: [number, number, number];
@@ -343,6 +360,7 @@ export interface PackedPianoAnchor {
 export interface PackedPianoModel {
   name: string;
   source: string;
+  unison?: boolean;
   anchors: PackedPianoAnchor[];
 }
 
@@ -350,10 +368,12 @@ export function unpackPianoModel(packed: PackedPianoModel): PianoModel {
   return {
     name: packed.name,
     source: packed.source,
+    ...(packed.unison === undefined ? {} : { unison: packed.unison }),
     anchors: packed.anchors.map((a) => ({
       midi: a.midi,
       velocity: a.velocity,
       inharmonicity: a.inharmonicity,
+      ...(a.ratios === undefined ? {} : { ratios: a.ratios }),
       cents: a.cents,
       beat: a.beat,
       hammer: { level: a.hammer[0], hz: a.hammer[1], decay: a.hammer[2] },
@@ -368,10 +388,12 @@ export function packPianoModel(model: PianoModel): PackedPianoModel {
   return {
     name: model.name,
     source: model.source,
+    ...(model.unison === false ? { unison: false } : {}),
     anchors: model.anchors.map((a) => ({
       midi: a.midi,
       velocity: a.velocity,
-      inharmonicity: r(a.inharmonicity),
+      inharmonicity: Number.isFinite(a.inharmonicity) ? r(a.inharmonicity) : 0,
+      ...(a.ratios ? { ratios: a.ratios.map((x) => Number(x.toPrecision(4))) } : {}),
       cents: Number(a.cents.toFixed(1)),
       beat: Number(a.beat.toFixed(2)),
       hammer: [r(a.hammer.level), Math.round(a.hammer.hz), r(a.hammer.decay)],

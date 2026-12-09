@@ -10,9 +10,10 @@ export const MATCH_TIMES = [0.1, 0.3, 0.6, 1, 1.5, 2, 3, 4];
 const RANGE_DB = 40;
 
 /** Each partial's level in dB at each time: rows are times, columns partials 1, 2, 3, …. */
-export function partialLevels(samples: Float32Array, sampleRate: number, f0: number, b: number, times = MATCH_TIMES, count = 24): number[][] {
+export function partialLevels(samples: Float32Array, sampleRate: number, f0: number, b: number, times = MATCH_TIMES, count = 24, ratios?: number[]): number[][] {
   const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / f0)));
   const binHz = sampleRate / size;
+  const partialCount = ratios ? Math.min(count, ratios.length) : count;
   const rows: number[][] = [];
   for (const t of times) {
     // Power-average three frames around t (±15% of t, up to ±0.2 s), so the comparison follows a
@@ -22,8 +23,8 @@ export function partialLevels(samples: Float32Array, sampleRate: number, f0: num
     if (centres[2] + size > samples.length) break;
     const spectra = centres.map((start) => spectrum(samples, Math.max(0, start), size));
     const row: number[] = [];
-    for (let n = 1; n <= count; n += 1) {
-      const hz = partialHz(f0, n, b);
+    for (let n = 1; n <= partialCount; n += 1) {
+      const hz = ratios ? f0 * ratios[n - 1] : partialHz(f0, n, b);
       if (hz > Math.min(12000, sampleRate * 0.45)) break;
       let power = 0;
       for (const mags of spectra) power += peakIn(mags, (hz - 0.08 * f0) / binHz - 1, (hz + 0.08 * f0) / binHz + 1).mag ** 2;
@@ -39,9 +40,9 @@ export function partialLevels(samples: Float32Array, sampleRate: number, f0: num
  * level at the first moment, over partials within 40 dB of the loudest. Lower is closer; under about
  * 3 dB is close, over 8 dB clearly different. Also returns the error at each moment.
  */
-export function matchError(original: Float32Array, rebuilt: Float32Array, sampleRate: number, f0: number, b: number): { mean: number; byTime: number[] } {
-  const a = partialLevels(original, sampleRate, f0, b);
-  const c = partialLevels(rebuilt, sampleRate, f0, b);
+export function matchError(original: Float32Array, rebuilt: Float32Array, sampleRate: number, f0: number, b: number, ratios?: number[]): { mean: number; byTime: number[] } {
+  const a = partialLevels(original, sampleRate, f0, b, MATCH_TIMES, 24, ratios);
+  const c = partialLevels(rebuilt, sampleRate, f0, b, MATCH_TIMES, 24, ratios);
   const rows = Math.min(a.length, c.length);
   if (rows === 0) return { mean: NaN, byTime: [] };
   const peakA = Math.max(...a[0]);

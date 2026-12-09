@@ -35,6 +35,17 @@ Use it in a patch with `piano: { level: 1 }` (the hand-set model) or `piano: { l
 The bank instrument is `grand-piano`, used for chords and second lead by the Cinematic, Ambient
 and Studio styles. It replaced an oscillator patch of the same name.
 
+## Measured ratios (struck bars)
+
+A piano anchor may carry measured `ratios`: partial n then sounds at f0 · ratios[n − 1] instead of
+the stiff-string formula. A model with `unison: false` plays every note on one body, with one string
+and no beating, so the whole partial level sits on that oscillator. The shipped piano models set
+neither, so they render exactly as before.
+
+For instruments whose modes are not a stretched string series, `analyze --mode modal` finds partials
+by peak-picking the measured spectrum, tracks and fits each one, and writes the ratios and a
+single-body model. `--mode piano` remains the default.
+
 ## Models
 
 | Model | Source | Status |
@@ -52,6 +63,7 @@ the library bundle.
 ```bash
 npm run piano -- notes                          # the note list to play
 npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
+npm run piano -- analyze <dir> --name <id> --mode modal  # struck bars: peak-pick partial ratios
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
 node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings as three takes (needs ffmpeg)
 ```

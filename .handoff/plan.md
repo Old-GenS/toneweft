@@ -1,83 +1,131 @@
 ## Goal
 
-Toneweft (browser-first text-score music engine) plays each note for exactly its written length
-(half of it when staccato). Instruments such as guitar (let ring), harp and sustained piano need a
-note to keep sounding after the next note starts. Add a general **ring** mark: `=` and a duration
-right after a note's duration sets how long the note sounds, measured from its own start, without
-changing the time it takes in the bar:
-
-```text
-C4/8=/2 E4/8=/4. G4/4 r/2
-[C4 E4]/4=/1 r/2.
-```
-
-`C4/8=/2` takes an eighth of the bar, sounds for a half note and overlaps the notes after it. A
-ring shorter than or equal to the written length changes nothing. Existing songs must parse to
-exactly the same `Song` as before.
-
-Read `AGENTS.md`, `README.md`, `docs/song-format.md` ("Notes and durations", "Ties and bends"),
-`docs/plan.md` (5.3), `src/music/song.ts` (`Note`, `parseSuffixWithPitches`, the pending tie/bend
-state machine), `src/music/timing.ts` (`buildTimeline`), `src/audio/engine.ts` (`scheduleNote`,
-voice bookkeeping), `tests/song.test.ts`, `tests/timing.test.ts` and `skills/toneweft/SKILL.md`.
-AGENTS.md's rules apply.
+Toneweft's modelled piano (`src/audio/piano.ts`) builds each note from partials whose frequencies
+follow the stiff-string formula `n · f0 · √(1 + B·n²)`, on one to three detuned unison strings.
+Generalise it so a model can instead store each partial's **measured frequency ratio** and play on
+a **single body** (no unison strings), which is what struck bars (marimba, vibraphone, xylophone,
+glockenspiel) need. Extend the analysis tools with a matching `modal` mode that finds partials by
+peak-picking instead of assuming the string formula. The shipped piano models must render exactly
+as before. No mallet instruments are added in this run.
 
 ## Files to touch
 
-- `src/music/song.ts`: parse `=`, `Note.ring`
-- `src/music/timing.ts`: sounding duration from `ring`
-- `src/audio/engine.ts`: only if voice bookkeeping assumes a note ends before the next one starts
-- `tests/song.test.ts`, `tests/timing.test.ts`: new cases
-- `docs/song-format.md`, `docs/plan.md` (5.3, one bullet), `skills/toneweft/SKILL.md` (syntax
-  line)
+- `src/audio/piano.ts`
+- `src/index.ts`
+- `tools/piano/analyze.ts`
+- `tools/piano/match.ts`
+- `tools/piano/cli.ts`
+- `tests/piano.test.ts`
+- `docs/piano.md`
 
 ## Steps
 
 1. Run `npm ci`.
-2. Parsing (`src/music/song.ts`): in the note suffix, after the duration and before the staccato
-   mark, accept `=` followed by a duration in the same syntax as note durations (`/1` to `/64`,
-   `.`, `..`, `t`). The suffix order becomes duration, ring, staccato, offset, velocity, tie/bend.
-   Errors: `=` without a valid duration (`invalid ring in '<token>'`), a ring with staccato
-   (`ring and staccato on one note in track <id>`), a ring in a drums track (`ring in a drums track
-   <id>`). A ring works on single notes and chords.
-3. `Note` gets `ring?: number`: how many ticks the note sounds from its start, present only when a
-   ring longer than the note's written ticks was given. For a tie or bend chain (merged into one
-   `Note`), a ring on a token counts from that token's start: the merged note's `ring` is
-   `tokenStartTick - note.tick + ringTicks`, kept only when larger than the merged note's ticks
-   (when several tokens of a chain have rings, the largest result wins). A ring on a token that is
-   not the last of its chain still counts that way. Doc comment on the field.
-4. `src/music/timing.ts`: a note with `ring` sounds from its start to
-   `tickToSeconds(song, note.tick + note.ring)` (respecting tempo changes) instead of its written
-   end; offsets shift the start as now. `ScheduledNote` keeps its shape (`duration` is the sounding
-   length). Notes without `ring` are unchanged.
-5. `src/audio/engine.ts`: check that overlapping voices of one track (same or different pitch) each
-   play and release on their own and are stopped correctly by `stop()`, seeking and loop restarts;
-   change only what is needed for that, and say what in the report.
-6. Tests:
-   - `tests/song.test.ts`: `C4/8=/2 ...` gives `ring: 1920` and `ticks: 480`; `[C4 E4]/4=/1` gives
-     `ring: 3840`; `C4/2=/4` has no `ring` key; `C4/8=/2'`, `C4/8=` and `k/8=/2` (drums) are errors;
-     a tie chain `C4/4~ C4/4=/2 r/2` gives ticks 1920 and ring 2880; a bend chain with a ring on its
-     last token; a ring with offset and velocity `C4/8=/2+10:90`; notes without a ring have no
-     `ring` key.
-   - `tests/timing.test.ts`: a ring's sounding duration in seconds at a known tempo and across a
-     tempo change; the next note still starts at its written time.
-7. Docs: `docs/song-format.md` documents the ring mark with the examples above (in "Notes and
-   durations", after staccato), including how it counts in tie and bend chains and that it cannot
-   combine with staccato or appear in drums. `skills/toneweft/SKILL.md` syntax line gains
-   `=/2 ring (sounds a half note, takes its written time)`. `docs/plan.md` 5.3: one bullet.
-   `tests/docs.test.ts` must pass.
-8. Run the Acceptance commands and write the report, including the parsed notes of the Goal's
-   examples printed from the built `dist/toneweft.js` with a small `node --input-type=module`
-   script.
+
+2. `src/audio/piano.ts`:
+   - Add to `PianoAnchor` an optional field `ratios?: number[]`: partial n (1-based) sounds at
+     `f0 · ratios[n − 1]`. When present it replaces the `inharmonicity` formula for that anchor.
+     Document it with a `/** */` comment like the other fields.
+   - Add to `PianoModel` an optional field `unison?: boolean` (default `true`). When `false`, every
+     note plays on one body: one string, no beating (`beat` is ignored), the whole partial level on
+     that one oscillator.
+   - Add an exported function `partialRatio(anchor: PianoAnchor, n: number): number` returning
+     `anchor.ratios?.[n - 1]` when it is a finite number, else `partialHz(1, n, anchor.inharmonicity)`.
+   - In `blendAnchors`: when either anchor has `ratios`, the result gets
+     `ratios` of length `count`, where entry i is `logLerp(partialRatio(a, i + 1), partialRatio(b, i + 1), t)`.
+     When neither has `ratios`, the result has no `ratios` field (exactly as today).
+   - In `pianoSamples`: compute each partial's base frequency as `f0 * partialRatio(anchor, n)`
+     instead of `partialHz(f0, n, anchor.inharmonicity)`. Use `const strings = model.unison === false ? 1 : pianoStrings(midi);`.
+     Keep every other line of the synthesis, including the order of random-number calls, so
+     models without `ratios` and without `unison` render bit-for-bit as before.
+   - `PackedPianoAnchor` gets optional `ratios?: number[]`; `PackedPianoModel` gets optional
+     `unison?: boolean`. `packPianoModel` writes `ratios` (each `Number(x.toPrecision(4))`) only when
+     the anchor has them, and writes `unison: false` only when the model has `unison === false`.
+     `packPianoModel` writes `inharmonicity` as `0` when it is not finite. `unpackPianoModel`
+     copies `ratios` and `unison` back only when present.
+
+3. `src/index.ts`: add `partialRatio` to the existing export list from `./audio/piano`.
+
+4. `tools/piano/match.ts`: `partialLevels` and `matchError` get an optional last parameter
+   `ratios?: number[]`. When given, partial n's frequency is `f0 * ratios[n - 1]` and the partial
+   count is `Math.min(count, ratios.length)` (for `partialLevels`) or `ratios.length` (for
+   `matchError`, which passes it through). Without it, behaviour is unchanged.
+
+5. `tools/piano/analyze.ts`:
+   - `analyzeNote` gets an optional fifth parameter `mode: 'piano' | 'modal' = 'piano'`. In
+     `'piano'` mode nothing changes.
+   - In `'modal'` mode:
+     a. f0: the peak of the 30 ms spectrum (`steady`, as now) within `noteHz(midi) · 2^(±60/1200)`,
+        via `peakIn`. `cents` is computed from it as now. No stiffness fit; the anchor's
+        `inharmonicity` is `0`.
+     b. Partial frequencies: an exported function
+        `findModes(mags: Float64Array, binHz: number, f0: number, maxHz: number): number[]`
+        returning up to `MODAL_PARTIALS = 12` frequencies, sorted ascending, always starting with
+        `f0`. Candidates are local maxima (bin k greater than bins k−1 and k+1) between
+        `1.15 · f0` and `maxHz`, with magnitude at least `loudest · 10^(−50/20)` (loudest = max of
+        `mags`) and at least 4 × the median of the bins within ±0.25 · f0 of the peak. Refine each
+        with `peakIn(mags, k − 1, k + 1)`. Drop a candidate within `0.2 · f0` of a stronger kept one.
+        Keep the strongest 11 candidates, add f0, sort by frequency. `maxHz` is
+        `Math.min(TOP_HZ, sampleRate * 0.45)`.
+     c. Tracking and decay fitting: the same frame loop, quiet-frame rule, `smoothCurve` and
+        `fitDecay` as piano mode, but for each found frequency `hz` the search window is
+        `hz ± Math.max(2 * binHz, 0.03 * hz)`. No beat estimate and no beat-corrected pass: `beat`
+        is `0`.
+     d. The anchor gets `ratios: freqs.map((hz) => hz / f0)`, and `partials` in the same order. Do
+        not trim trailing quiet partials in modal mode (ratios and partials must stay the same
+        length).
+     e. The hammer comes from `DEFAULT_PIANO` as in piano mode.
+     f. Warnings: "only N partials measured" as now; no "sounds like" check beyond f0 being found
+        (if no clear peak is within ±60 cents, push `no clear fundamental near <note>`).
+   - Report lines and `NoteReport` stay the same shape; in modal mode `inharmonicity` is `NaN`.
+
+6. `tools/piano/cli.ts`:
+   - `analyze` accepts `--mode piano|modal` (default `piano`) and passes it to `analyzeNote`.
+   - In modal mode: skip the stiffness and beat smoothing (keep the tuning offset removal and the
+     cents smoothing); build the model with `unison: false`; score each note with `matchError`
+     passing the anchor's `ratios`.
+   - Update the usage comment at the top of the file to mention `--mode`.
+
+7. `tests/piano.test.ts`: add, without changing existing tests:
+   - `renders the shipped models unchanged`: with `pianoSamples(44100, midi, 80, model, 1)`, the sum of
+     absolute sample values and two samples equal these values (`toBeCloseTo(sum, 3)`,
+     `toBeCloseTo(sample, 6)`), using `DEFAULT_PIANO` and `IOWA_PIANO` (import from
+     `../src/audio/piano-models/iowa`):
+
+     | model | midi | sum of abs | sample[1000] | sample[30000] |
+     |---|---|---|---|---|
+     | DEFAULT_PIANO | 30 | 8973.460608 | 0.21935667 | -0.00568887 |
+     | DEFAULT_PIANO | 60 | 8702.590347 | 0.68514013 | 0.10862201 |
+     | DEFAULT_PIANO | 90 | 3155.339789 | 0.22422853 | 0.00077887 |
+     | IOWA_PIANO | 30 | 7134.803433 | -0.01637166 | 0.10830095 |
+     | IOWA_PIANO | 60 | 6123.610328 | 0.80655956 | 0.00513356 |
+     | IOWA_PIANO | 90 | 10732.403288 | -0.11348626 | 0.19293553 |
+
+   - `plays a single-body model at measured ratios`: a model `{ name: 'bar', source: 'test',
+     unison: false, anchors: [anchor] }` where `anchor` is `pianoAnchorAt(DEFAULT_PIANO, 60, 80)`
+     with `ratios: [1, 3.93, 9.2, 15.4]`, `partials` cut to its first 4 entries, and `beat: 1.5`.
+     Render 2 s at 48000 Hz; its spectrum (use `spectrum` and `peakIn` from `tools/piano/dsp`,
+     16384-point window starting at 0.05 s) has peaks within 0.5% of `f0·3.93` and `f0·9.2` where
+     `f0 = 440·2^((60−69)/12)·2^(anchor.cents/1200)`.
+   - `recovers a modal note`: render that same model 3 s at 48000 Hz, `analyzeNote(samples, 48000,
+     60, 80, 'modal')`; the first four returned `ratios` are within 1% of `[1, 3.93, 9.2, 15.4]`,
+     `report.warnings` is `[]`, and `matchError(samples, rebuilt, 48000, f0, 0, anchor.ratios)` is
+     under 2 dB, where `rebuilt` renders `{ name: 'r', source: 'test', unison: false, anchors: [returned anchor] }`.
+   - `packs ratios and unison`: `unpackPianoModel(packPianoModel(model))` keeps `unison === false`
+     and `ratios` within 4 significant figures.
+
+8. `docs/piano.md`: add a section `## Measured ratios (struck bars)` after "How the sound is made":
+   two short paragraphs saying an anchor may carry measured `ratios` (replacing the stiff-string
+   formula), a model with `unison: false` plays one body per note, and `analyze --mode modal` finds
+   partials by peak-picking for such instruments. Add `npm run piano -- analyze <dir> --name <id> --mode modal`
+   to the Workflow command block.
 
 ## Acceptance
 
-- `npm test` exits 0.
+- `npm test` exits 0, and its output includes the four new test names from step 7.
 - `npm run typecheck` exits 0.
 - `npm run build` exits 0.
-- `npm run build:lib` exits 0.
-- `npm run check:songs` exits 0.
-- `git diff --stat -- src/audio/instruments.ts src/audio/styles.ts src/audio/patch-levels.ts
-  src/audio/voices.ts` prints nothing.
+- `git diff --stat -- src/audio/piano-models` prints nothing (the shipped model file is unchanged).
 
 ## Parallel work
 
@@ -88,23 +136,27 @@ None — do it sequentially.
 - Do not commit, push, or switch branches.
 - A step may touch a file outside **Files to touch** when it has to, but list every such file in
   the report under "outside the plan", one line each saying why.
-- No runtime dependencies; `src/music/` stays free of DOM and audio.
-- Every existing song must parse to an identical `Song` (no new keys on notes without a ring).
-  Don't change any instrument, style, gain or the sound of existing songs.
-- Code style as the repo: TypeScript strict, LF, UTF-8, 2-space indents, prose at 100 columns.
-- The only checks to run are the Acceptance commands (plus the report's `node` print); don't write
-  or run extra end-to-end tests, and don't run a script against a server or service the plan
-  doesn't set up for it. `npm run check:game-api` has known pre-existing failures: don't run it.
+- The only checks to run are the **Acceptance** commands; don't write or run extra end-to-end
+  tests, and don't run a script against a server or service the plan doesn't set up.
   If something outside Acceptance fails, note it in the report and finish.
+- Write every output the report or a later step needs under `.handoff/results/` in the repo clone,
+  never under `/tmp`. Append each step's outcome to `.handoff/report.md` as soon as the step
+  finishes, not only at the end.
+- Do not add runtime dependencies. `src/` stays free of Node APIs, DOM and `window`.
+- Do not change the existing tests' expectations, the piano-mode analysis results, or
+  `src/audio/piano-models/iowa.ts`.
+- Do not download recordings or run `npm run piano -- analyze` on real data in this run.
+- Comments in the code follow the existing style: plain sentences explaining why.
 
 ## Out of scope
 
-- A track-wide or bar-wide sustain pedal, damping rules, release-time changes.
-- Tabweft changes (planned separately once this lands).
+- Mallet instruments, recordings, fetch scripts and new bank instruments (a later run).
+- The comparison page (`tools/piano/compare.ts`, `compare.html`).
+- Changing `src/audio/voices.ts`, `engine.ts` or `instruments.ts`.
 
 ## If blocked
 
-If `=` clashes with an existing token form (a test in `tests/song.test.ts` breaks), keep the
-existing form working, pick the nearest unused mark, and say which spelling you used. If the
-engine cannot run overlapping voices of one track without a large change, stop and report what
-blocks it.
+If the bit-for-bit test in step 7 fails after your changes, find the synthesis change that alters
+the old path and restore the old order of operations; do not change the expected values. If it
+still fails, stop and report the actual values next to the expected ones. For any other step that
+is wrong or impossible, stop and write what you found in `.handoff/report.md`.

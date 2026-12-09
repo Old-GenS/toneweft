@@ -52,6 +52,42 @@ export function findPartials(mags: Float64Array, binHz: number, f0: number, b: n
   return found;
 }
 
+/** How many partials a modal (struck bar) note is measured at, including the fundamental. */
+export const MODAL_PARTIALS = 12;
+
+/**
+ * Struck bars put their modes wherever the shape says, not near whole multiples, so find them by
+ * peak-picking instead of following the string formula. Returns up to MODAL_PARTIALS frequencies,
+ * ascending and always starting with f0.
+ */
+export function findModes(mags: Float64Array, binHz: number, f0: number, maxHz: number): number[] {
+  const loudest = Math.max(...mags);
+  const floor = loudest * 10 ** (-50 / 20);
+  const from = Math.max(2, Math.ceil((1.15 * f0) / binHz));
+  const to = Math.min(mags.length - 2, Math.floor(maxHz / binHz));
+  const candidates: { hz: number; mag: number }[] = [];
+  for (let k = from; k <= to; k += 1) {
+    if (!(mags[k] > mags[k - 1] && mags[k] > mags[k + 1])) continue;
+    if (mags[k] < floor) continue;
+    const around: number[] = [];
+    const near = Math.max(1, Math.floor(k - (0.25 * f0) / binHz));
+    const far = Math.min(mags.length - 1, Math.ceil(k + 0.25 * f0 / binHz));
+    for (let j = near; j <= far; j += 1) around.push(mags[j]);
+    if (mags[k] < 4 * median(around)) continue;
+    const peak = peakIn(mags, k - 1, k + 1);
+    candidates.push({ hz: peak.bin * binHz, mag: peak.mag });
+  }
+  // A strong mode can own more than one local maximum; keep the stronger one.
+  candidates.sort((a, b) => b.mag - a.mag);
+  const kept: { hz: number; mag: number }[] = [];
+  for (const candidate of candidates) {
+    if (kept.some((k) => Math.abs(k.hz - candidate.hz) < 0.2 * f0)) continue;
+    kept.push(candidate);
+  }
+  const strongest = kept.slice(0, MODAL_PARTIALS - 1);
+  return [f0, ...strongest.map((c) => c.hz)].sort((a, b) => a - b);
+}
+
 /**
  * f0 and B from partial frequencies: (f_n / n)² = f0² + f0²·B·n² is a straight line in n², so a
  * least-squares line gives f0² as its intercept and f0²·B as its slope.
@@ -227,35 +263,50 @@ export function smoothCurve(ts: number[], db: number[]): number[] {
 
 /**
  * Measures one note. `samples` starts a few ms before the strike and ends before the next one.
- * `velocity` is the take's velocity, stored on the anchor.
+ * `velocity` is the take's velocity, stored on the anchor. `piano` fits a stiff string; `modal`
+ * peak-picks the modes of a struck bar and stores their measured ratios.
  */
-export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number): NoteAnalysis {
+export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' = 'piano'): NoteAnalysis {
   const warnings: string[] = [];
   const nominal = noteHz(midi);
   const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / nominal)));
   const binHz = sampleRate / size;
 
-  // Tuning and stiffness from a long window just after the hammer: guess, measure, refit, widen.
+  // Tuning from a long window just after the hammer, then string stiffness for a piano. A struck bar
+  // has no stiff-string series to fit, so it takes its f0 from the peak and its modes by peak-picking.
   const steady = spectrum(samples, Math.round(0.03 * sampleRate), size);
   let f0 = nominal;
   let b = 3e-4;
   let stiffnessFound = false;
-  for (const [count, width] of [[6, 0.3], [12, 0.15], [MAX_PARTIALS, 0.1]] as const) {
-    const fit = fitStiffness(findPartials(steady, binHz, f0, b, count, width));
-    if (fit) {
-      ({ f0, b } = fit);
-      stiffnessFound = true;
+  let modalPeak: { bin: number; mag: number } | null = null;
+  if (mode === 'modal') {
+    modalPeak = peakIn(steady, (nominal * 2 ** (-60 / 1200)) / binHz, (nominal * 2 ** (60 / 1200)) / binHz);
+    f0 = modalPeak.bin * binHz;
+    b = 0;
+  } else {
+    for (const [count, width] of [[6, 0.3], [12, 0.15], [MAX_PARTIALS, 0.1]] as const) {
+      const fit = fitStiffness(findPartials(steady, binHz, f0, b, count, width));
+      if (fit) {
+        ({ f0, b } = fit);
+        stiffnessFound = true;
+      }
+    }
+    if (!stiffnessFound) {
+      // The top notes have too few partials below 12 kHz to fit stiffness: tune from the fundamental
+      // alone and leave stiffness to the neighbouring notes (NaN is filled in when the model is built).
+      const peak = peakIn(steady, (nominal * 2 ** (-60 / 1200)) / binHz, (nominal * 2 ** (60 / 1200)) / binHz);
+      f0 = peak.bin * binHz;
+      b = 10 ** (-3.3 + (midi - 60) * 0.035);
     }
   }
-  if (!stiffnessFound) {
-    // The top notes have too few partials below 12 kHz to fit stiffness: tune from the fundamental
-    // alone and leave stiffness to the neighbouring notes (NaN is filled in when the model is built).
-    const peak = peakIn(steady, (nominal * 2 ** (-60 / 1200)) / binHz, (nominal * 2 ** (60 / 1200)) / binHz);
-    f0 = peak.bin * binHz;
-    b = 10 ** (-3.3 + (midi - 60) * 0.035);
-  }
   const cents = 1200 * Math.log2(f0 / nominal);
-  if (Math.abs(cents) > 60) {
+  if (mode === 'modal') {
+    const around: number[] = [];
+    const from = Math.max(1, Math.floor((0.75 * f0) / binHz));
+    const to = Math.min(steady.length - 1, Math.ceil((1.25 * f0) / binHz));
+    for (let k = from; k <= to; k += 1) around.push(steady[k]);
+    if (modalPeak!.mag < 4 * median(around)) warnings.push(`no clear fundamental near ${noteName(midi)}`);
+  } else if (Math.abs(cents) > 60) {
     const heard = Math.round(69 + 12 * Math.log2(f0 / 440));
     warnings.push(`sounds like ${noteName(heard)}, not ${noteName(midi)} (${cents.toFixed(0)} cents): a skipped or extra note in the take?`);
   }
@@ -280,11 +331,20 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   // noise for a moment, so a quiet frame is skipped and the curve ends only after half a second of them.
   const curves: { n: number; hz: number; ts: number[]; db: number[] }[] = [];
   const quietLimit = Math.max(2, Math.round((0.5 * sampleRate) / hop));
-  for (let n = 1; n <= MAX_PARTIALS; n += 1) {
-    const hz = partialHz(f0, n, b);
-    if (hz > Math.min(TOP_HZ, sampleRate * 0.45)) break;
-    const lo = (hz - 0.08 * f0) / binHz - 1;
-    const hi = (hz + 0.08 * f0) / binHz + 1;
+  const targets: { n: number; hz: number; lo: number; hi: number }[] = [];
+  if (mode === 'modal') {
+    for (const hz of findModes(steady, binHz, f0, Math.min(TOP_HZ, sampleRate * 0.45))) {
+      const half = Math.max(2 * binHz, 0.03 * hz);
+      targets.push({ n: targets.length + 1, hz, lo: (hz - half) / binHz, hi: (hz + half) / binHz });
+    }
+  } else {
+    for (let n = 1; n <= MAX_PARTIALS; n += 1) {
+      const hz = partialHz(f0, n, b);
+      if (hz > Math.min(TOP_HZ, sampleRate * 0.45)) break;
+      targets.push({ n, hz, lo: (hz - 0.08 * f0) / binHz - 1, hi: (hz + 0.08 * f0) / binHz + 1 });
+    }
+  }
+  for (const { n, hz, lo, hi } of targets) {
     const mags = frames.map((frame) => peakIn(frame, lo, hi).mag);
     const peakIndex = mags.reduce((best, mag, i) => (mag > mags[best] ? i : best), 0);
     const ts: number[] = [];
@@ -302,17 +362,20 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     curves.push({ n, hz, ts, db });
   }
 
-  // Pass 1: plain fits, and the beat rate from what they leave over.
+  // Pass 1: plain fits, and the beat rate from what they leave over. A struck bar is one body, so it
+  // has no unison beating to estimate.
   const beats: number[] = [];
-  for (const curve of curves) {
-    if (curve.n > 12 || curve.ts.length < 20) continue;
-    const fit = fitDecay(curve.ts, curve.db);
-    const rate = fit && beatHz(fit.times, fit.residual);
-    // A beat of `rate` Hz between strings `c` cents apart: rate = hz · (2^(c/1200) − 1). With
-    // three strings the strongest beat is between neighbours, half the outer spread.
-    if (rate) beats.push(1200 * Math.log2(1 + rate / curve.hz) * Math.max(1, pianoStrings(midi) - 1));
+  if (mode === 'piano') {
+    for (const curve of curves) {
+      if (curve.n > 12 || curve.ts.length < 20) continue;
+      const fit = fitDecay(curve.ts, curve.db);
+      const rate = fit && beatHz(fit.times, fit.residual);
+      // A beat of `rate` Hz between strings `c` cents apart: rate = hz · (2^(c/1200) − 1). With
+      // three strings the strongest beat is between neighbours, half the outer spread.
+      if (rate) beats.push(1200 * Math.log2(1 + rate / curve.hz) * Math.max(1, pianoStrings(midi) - 1));
+    }
   }
-  const beat = beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN;
+  const beat = mode === 'modal' ? 0 : beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN;
 
   // Pass 2: fit each partial's smoothed curve two ways, as it is and with the beating pattern that
   // `beat` predicts divided out, and keep whichever explains the raw curve better. Real strings do
@@ -323,7 +386,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   for (const curve of curves) {
     const plain = fitDecay(curve.ts, smoothCurve(curve.ts, curve.db));
     let fit = plain;
-    if (plain && strings > 1 && Number.isFinite(beat)) {
+    if (mode === 'piano' && plain && strings > 1 && Number.isFinite(beat)) {
       const depths = curve.ts.map((t) => beatDepth(curve.hz, beat, strings, t));
       const ts: number[] = [];
       const db: number[] = [];
@@ -358,9 +421,21 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     const decay2 = near.length ? median(near.map((q) => q.decay2)) : 1;
     return { amp: 0, decay1, decay2, mix: 0 };
   });
-  while (filled.length > 0 && filled[filled.length - 1].amp < 0.001) filled.pop();
+  // A struck bar keeps its measured modes, quiet tail and all, so ratios and partials stay aligned.
+  if (mode === 'piano') {
+    while (filled.length > 0 && filled[filled.length - 1].amp < 0.001) filled.pop();
+  }
 
-  const anchor: PianoAnchor = { midi, velocity, inharmonicity: stiffnessFound ? b : NaN, cents, partials: filled, beat, hammer: { level: 0, hz: 2000, decay: 0.03 } };
+  const anchor: PianoAnchor = {
+    midi,
+    velocity,
+    inharmonicity: mode === 'modal' ? 0 : stiffnessFound ? b : NaN,
+    ...(mode === 'modal' ? { ratios: targets.map((target) => target.hz / f0) } : {}),
+    cents,
+    partials: filled,
+    beat,
+    hammer: { level: 0, hz: 2000, decay: 0.03 },
+  };
   // The knock is not measured: separating it from the partials at the strike proved unreliable, so
   // it comes from the hand-set model, to tune by ear on the comparison page.
   anchor.hammer = { ...pianoAnchorAt(DEFAULT_PIANO, midi, velocity).hammer };
@@ -372,7 +447,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       midi,
       note: noteName(midi),
       cents: Number(cents.toFixed(1)),
-      inharmonicity: stiffnessFound ? Number(b.toPrecision(3)) : NaN,
+      inharmonicity: mode === 'modal' ? NaN : stiffnessFound ? Number(b.toPrecision(3)) : NaN,
       partials: fitted,
       decay: Number(main.decay1.toFixed(2)),
       warnings,
