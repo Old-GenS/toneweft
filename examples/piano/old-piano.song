@@ -1,0 +1,19 @@
+# A short solo-piano piece on the old grand-piano patch, to compare with the modelled piano.
+# The same notes as modelled-piano.song, on the old grand-piano patch, for comparison.
+title: Piano Check (old patch)
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 72
+time: 4/4
+
+track left role=chords inst=bank:grand-piano
+| v=55 C2/2 [E3 G3 C4]/2 | v=55 A2/2 [E3 A3 C4]/2 | v=55 F2/2 [A3 C4 F4]/2 | v=55 G2/2 [B3 D4 G4]/2 |
+| v=90 C2/4 [E3 G3 C4]/4 [E3 G3 C4]/2 | v=90 A2/4 [E3 A3 C4]/4 [E3 A3 C4]/2 | v=105 F2/4 [A3 C4 F4]/4 G2/4 [B3 D4 G4]/4 | v=70 [C2 G2 C3 E3 G3 C4]/1 |
+
+track right role=lead2 inst=bank:grand-piano
+| v=55 E5/4 D5/4 C5/4 G4/4 | v=55 A4/2 C5/4 E5/4 | v=55 F5/4 E5/4 D5/4 C5/4 | v=55 D5/2. r/4 |
+| v=95 G5/4 E5/4 C6/4 G5/4 | v=95 A5/2 C6/4 E6/4 | v=110 F6/8 E6/8 D6/8 C6/8 B5/8 A5/8 G5/8 F5/8 | v=70 E5/2 [C6 G6 C7]/2 |
