@@ -198,15 +198,12 @@ export const KEYS: Record<string, Patch> = {
   'muted-pluck': synth({ name: 'Muted pluck', oscs: [osc('triangle', 0, 0, 1)],
     env: env(0.003, 0.25, 0, 0.2), filter: { type: 'lowpass', hz: 1600, q: 1, envAmount: 2, envDecay: 0.12 },
     vibrato: { rate: 0.6, cents: 8, delay: 0 }, gain: 0.18, sends: { reverb: 1, delay: 1.2 } }),
-  // Cinematic chords and second lead: a synthesised grand piano.
-  'grand-piano': synth({ name: 'Grand piano', oscs: [osc('triangle', 0, 0, 0.6), osc('sine', 1, 0, 0.25), osc('sawtooth', 0, 3, 0.15)],
-    env: env(0.002, 2.6, 0, 0.45), filter: { type: 'lowpass', hz: 1500, q: 0.6, envAmount: 3.5, envDecay: 0.5 },
-    gain: 0.32, sends: { reverb: 1.1, delay: 0.2 } }),
-  // A modelled grand piano: every note rendered from partials that sit slightly sharp (string
-  // stiffness), fade in two stages, beat across two or three strings and start with a hammer knock.
-  // Velocity changes the tone. The numbers are measured from the University of Iowa piano
-  // recordings (free to use); see docs/piano.md.
-  'modeled-piano': synth({ name: 'Modelled piano', oscs: [],
+  // Cinematic, ambient and studio chords and second lead: a modelled grand piano. Every note is
+  // rendered from partials that sit slightly sharp (string stiffness), fade in two stages, beat
+  // across two or three strings and start with a hammer knock. Velocity changes the tone. The
+  // numbers are measured from the University of Iowa piano recordings (free to use); see
+  // docs/piano.md.
+  'grand-piano': synth({ name: 'Grand piano', oscs: [],
     piano: { level: 1, model: IOWA_PIANO },
     env: env(0.001, 0.1, 1, 0.3),
     gain: 0.4, sends: { reverb: 1, delay: 0.2 } }),

@@ -676,15 +676,17 @@ Full notes in [piano.md](piano.md).
   enough.
 - **Hammer knock is hand-set.** Measuring it by separating noise from the partials at the strike
   was unreliable (it confused small partial-fit errors with the knock); it is tuned by ear instead.
-- **Old `grand-piano` stays.** `modeled-piano` is a new bank id; songs that use `grand-piano` keep
-  their sound.
+- **It replaces `grand-piano`.** After listening (much better than the oscillator piano), the
+  modelled piano took over the `grand-piano` id, so the Cinematic, Ambient and Studio styles and
+  every song that names it get the new sound when they update. A host pinned to an older version
+  keeps the old sound until it moves.
 - **Shallow beating.** Equal in-phase unison strings cancel fully at each beat; rebuilt notes with
   that matched the Iowa recordings at 6–8 dB, against 2–3 dB with no beating at all. The outer
   strings are now 0.15 of the main string.
 - **Background rendering.** A bass note takes up to ~0.1 s to render, which could stall the
   scheduler on a new chord. `Engine.load()` and `setStyle()` render the song's piano notes ahead, in
   8 ms slices; `dispose()` stops it.
-- **`modeled-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
+- **`grand-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
   hand-set model).
 
 ### Open

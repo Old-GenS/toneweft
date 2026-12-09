@@ -3,7 +3,7 @@
 A piano that sounds like a recorded one, still synthesized from numbers. Toneweft ships no samples
 (see AGENTS.md), so recordings of a real piano are measured once and only the measurements ship:
 a table of numbers per note that the engine rebuilds every note from. The recordings can be any
-set of single notes: `modeled-piano` uses free ones (University of Iowa), so recording our own is
+set of single notes: the `grand-piano` patch uses free ones (University of Iowa), so recording our own is
 optional.
 
 ## How the sound is made
@@ -32,14 +32,15 @@ in the background, a few ms at a time, earliest first; a note that plays before 
 when it is scheduled.
 
 Use it in a patch with `piano: { level: 1 }` (the hand-set model) or `piano: { level: 1, model }`.
-The bank instrument is `modeled-piano`. The old oscillator `grand-piano` is unchanged.
+The bank instrument is `grand-piano`, used for chords and second lead by the Cinematic, Ambient
+and Studio styles. It replaced an oscillator patch of the same name.
 
 ## Models
 
 | Model | Source | Status |
 |---|---|---|
 | `DEFAULT_PIANO` (`hand`) | Set by hand from piano acoustics | Default for a `piano:` patch with no model |
-| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `modeled-piano` |
+| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `grand-piano` |
 
 Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
 hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
@@ -64,10 +65,11 @@ node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings a
    flagged. Warnings name notes that sound like a different pitch (a skipped or doubled note) or
    that were too quiet to measure. If a take leaves notes out, list the notes it does hold in
    `<dir>/takes.json` (`{"soft": ["C1", "Eb1", …]}`).
-3. **Compare.** The page plays each recording, its rebuild (A/B), the hand-set model and the old
-   patch, plots recorded vs rebuilt partials, and plays a short chord progression with each.
+3. **Compare.** The page plays each recording, its rebuild (A/B), the hand-set model and the
+   `grand-piano` patch as shipped, plots recorded vs rebuilt partials, and plays a short chord
+   progression with each.
 4. **Tune** what sounds off (in the analysis, or the synthesis), re-run, compare again.
-5. **Ship** by pointing `modeled-piano` at the measured model in `src/audio/instruments.ts`, and
+5. **Ship** by pointing `grand-piano` at the measured model in `src/audio/instruments.ts`, and
    rerun `npm run patch-levels -- --write`.
 
 Only the generated model file is committed. Recordings and `analysis.json` stay out of the repo.

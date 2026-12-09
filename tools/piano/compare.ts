@@ -82,7 +82,8 @@ function rebuild(which: PianoModel, midi: number, velocity: number, match: Float
   return Float32Array.from(notes, (v) => v * scale);
 }
 
-function oldPatch(midi: number, velocity: number, at: number, seconds: number): void {
+/** The note through the bank's grand-piano patch: the shipped sound, with its envelope and level. */
+function patchNote(midi: number, velocity: number, at: number, seconds: number): void {
   const { ctx, master } = audio();
   const patch = INSTRUMENTS['grand-piano'] as SynthPatch;
   const gain = ctx.createGain();
@@ -154,7 +155,7 @@ function render(): void {
         play(rebuild(model, note.midi, layer.velocity, rec), t + rec.length / analysis.sampleRate + Number(($<HTMLSelectElement>('gap')).value));
       });
       button('Hand', () => play(rebuild(DEFAULT_PIANO, note.midi, layer.velocity, original()), audio().ctx.currentTime + 0.05));
-      button('Old', () => oldPatch(note.midi, layer.velocity, audio().ctx.currentTime + 0.05, length()));
+      button('Patch', () => patchNote(note.midi, layer.velocity, audio().ctx.currentTime + 0.05, length()));
       tr.addEventListener('click', () => {
         rows.querySelectorAll('tr.selected').forEach((r) => r.classList.remove('selected'));
         tr.classList.add('selected');
@@ -169,7 +170,7 @@ function render(): void {
 /** A short progression in the middle of the keyboard: C, Am, F, G, C. */
 const CHORDS = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 59, 62, 67], [36, 55, 60, 64, 72]];
 
-function chords(kind: 'rebuilt' | 'hand' | 'old'): void {
+function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
   stop();
   const { ctx } = audio();
   const start = ctx.currentTime + 0.1;
@@ -179,8 +180,8 @@ function chords(kind: 'rebuilt' | 'hand' | 'old'): void {
     const seconds = i === CHORDS.length - 1 ? 4 : 1.4;
     chord.forEach((midi, j) => {
       const velocity = 70 + ((i * 7 + j * 11) % 25);
-      if (kind === 'old') {
-        oldPatch(midi, velocity, at + j * 0.012, seconds);
+      if (kind === 'patch') {
+        patchNote(midi, velocity, at + j * 0.012, seconds);
         return;
       }
       const notes = pianoSamples(rate, midi, velocity, kind === 'hand' ? DEFAULT_PIANO : model, seconds + 0.3);
@@ -209,7 +210,7 @@ async function main(): Promise<void> {
     takes.set(layer.file, buffer.getChannelData(0));
   }
   render();
-  for (const [id, kind] of [['chord-rec', 'rebuilt'], ['chord-hand', 'hand'], ['chord-old', 'old']] as const) {
+  for (const [id, kind] of [['chord-rec', 'rebuilt'], ['chord-hand', 'hand'], ['chord-patch', 'patch']] as const) {
     const b = $<HTMLButtonElement>(id);
     b.disabled = false;
     b.addEventListener('click', () => chords(kind));

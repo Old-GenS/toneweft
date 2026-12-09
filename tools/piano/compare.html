@@ -36,8 +36,8 @@
   <body>
     <header>
       <h1>Piano compare</h1>
-      <p>Each recorded note next to its rebuild from the measured model, the hand-set model and the old
-        <code>grand-piano</code> patch. Match is the average difference in partial levels over the first
+      <p>Each recorded note next to its rebuild from the measured model, the hand-set model and the
+        <code>grand-piano</code> patch as shipped. Match is the average difference in partial levels over the first
         four seconds: under 3 dB is close, over 6 dB worth a listen. Click a row to plot its partials.</p>
     </header>
     <div class="bar">
@@ -45,7 +45,7 @@
       <label>length <select id="length"><option value="2">2 s</option><option value="4" selected>4 s</option><option value="7">7 s</option></select></label>
       <button id="chord-rec" disabled>Chords: rebuilt</button>
       <button id="chord-hand" disabled>Chords: hand model</button>
-      <button id="chord-old" disabled>Chords: old patch</button>
+      <button id="chord-patch" disabled>Chords: grand-piano patch</button>
       <button id="stop">Stop</button>
     </div>
     <div class="status" id="status">Loading…</div>

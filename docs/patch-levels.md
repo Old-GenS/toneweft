@@ -36,10 +36,9 @@ one into the `vol` for a target loudness.
 | pulse-lead | leads | -34 | chiptune, studio |
 | crunch-guitar | keys | -25 | altrock, studio |
 | clean-electric | keys | -27 | altrock, studio |
+| fm-bells | keys | -27 | orchestral, ambient, studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
-| fm-bells | keys | -28 | orchestral, ambient, studio |
-| modeled-piano | keys | -29 | studio |
-| grand-piano | keys | -30 | cinematic, ambient, studio |
+| grand-piano | keys | -29 | cinematic, ambient, studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
 | glockenspiel | keys | -30 | orchestral, studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
@@ -83,7 +82,7 @@ one into the `vol` for a target loudness.
 | warm-bass | basses | -22 | cinematic, studio |
 | string-bass | basses | -24 | lofi, studio |
 | dx-bass | basses | -25 | studio |
-| synth-bass | basses | -28 | synthwave, studio |
+| synth-bass | basses | -27 | synthwave, studio |
 | low-strings | basses | -28 | orchestral, studio |
 | orchestra-kit | kits | -24 | orchestral, studio |
 | rock-kit | kits | -24 | altrock, studio |
@@ -91,5 +90,5 @@ one into the `vol` for a target loudness.
 | studio-kit | kits | -25 | cinematic, studio |
 | 909-kit | kits | -26 | techno, studio |
 | dusty-kit | kits | -27 | lofi, ambient, studio |
-| chip-kit | kits | -28 | chiptune, studio |
 | electro-kit | kits | -28 | studio |
+| chip-kit | kits | -29 | chiptune, studio |
