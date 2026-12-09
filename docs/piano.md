@@ -114,6 +114,42 @@ Only the generated model file is committed. Recordings and `analysis.json` stay 
 
 About 30–45 minutes for all three takes.
 
+## Open tuning questions
+
+First listening (2026-12-09, Clair de Lune and Ivory and Ash in Drumline Radio): much better than the
+old oscillator piano, but some notes seem to carry a high, bell-like ring, and some clicks and
+distortion were heard. Left as is for now; this is what was checked.
+
+**Bell-like ring.** The measured late-stage decays are long: 272 of 1,244 upper partials hit the
+60 s cap in the fit, and treble fundamentals ring 7–20 s in the model. But the rebuilds do not ring
+longer than the recordings. Rebuild minus recording, mean partial level over the Iowa notes:
+
+| Register | 0.3 s | 1 s | 2 s | 3 s | 4 s |
+|---|---|---|---|---|---|
+| Bass (< C3) | −1.2 | +0.2 | −1.3 | −2.4 | −3.7 dB |
+| Middle (C3–B4) | +0.5 | −0.3 | −0.8 | −2.0 | −1.5 dB |
+| Treble (C5 up) | −0.9 | −1.1 | −1.6 | −1.9 | −2.2 dB |
+
+So the long ring is in the Iowa recordings themselves, which were made in a room (not anechoic).
+The likely cause is two rooms: the recorded one, plus the style's reverb on top (Cinematic sends
+`grand-piano` to reverb at 1). Not confirmed by ear.
+
+**Clicks and distortion.** Not reproduced. An offline render of Clair de Lune (299 s, up to 16
+piano notes at once) peaks at 0.93 with no clipping and shows 2 click-like spikes, against 4 for the
+old piano (Toneweft 0.1.1). Played live, the only late sounds were 2 at the very start of the song,
+which 0.1.1 has too (not the piano). Only one note in the song is held past the 5 s render limit.
+
+**To try next, by ear on the audition page:**
+1. As now.
+2. Less reverb: lower `grand-piano`'s reverb send, since the recordings already carry a room.
+3. Shorter ring: cap the late-stage decay by pitch (for example
+   T60 ≤ 40 · (f / 27.5 Hz)^−0.55 s) when measuring, mostly trimming the treble.
+4. A drier, close-miked free set (e.g. Salamander Grand Piano) measured the same way.
+
+If clicks come back, note the song and time: the scratch checks used to look for them were an offline
+render (peak, clipping, spikes in the sample-to-sample difference) and a live play that counts
+sounds booked after their start time.
+
 ## Status and limits
 
 - Synthesis, analysis, splitting, match scores, the comparison page, background rendering and tests
