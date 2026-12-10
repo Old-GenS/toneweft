@@ -224,53 +224,25 @@ export function splitGuided(samples: Float32Array, sampleRate: number, midis: nu
   });
 }
 
-/** Exact digital silence at least this long separates files joined into one take. */
-const GAP_SECONDS = 0.9;
-
 /**
- * Splits a take that was joined from several files, file `i` holding `groups[i]` notes. `starts`
- * gives the sample where each file begins (the fetch scripts record it); without it, the joins are
- * taken to be the longest runs of exact digital silence. Each file is split on its own, so a
- * mistake stays inside one file instead of shifting every later label: at its silences (when they
- * give exactly its note count) or with `splitGuided`, whichever `pick` prefers (default: silences
- * when they fit).
+ * Splits a take that was joined from several files, file `i` holding `groups[i]` notes and starting
+ * at sample `starts[i]` (the fetch scripts record both in takes.json). Each file is split on its
+ * own, so a mistake stays inside one file instead of shifting every later label: at its silences
+ * (when they give exactly its note count) or with `splitGuided`, whichever `pick` prefers (default:
+ * silences when they fit). The joins are not guessed from the audio: edited files can hold
+ * silences of their own longer than the gaps between files.
  */
 export function splitByGroups(
   samples: Float32Array,
   sampleRate: number,
   midis: number[],
   groups: number[],
-  starts?: number[],
+  starts: number[],
   pick: (options: Segment[][], region: Float32Array, notes: number[]) => Segment[] = (options) => options[0],
 ): Segment[] {
   if (groups.reduce((sum, n) => sum + n, 0) !== midis.length) throw new Error('groups do not add up to the note list');
-  let bounds: [number, number][];
-  if (starts && starts.length === groups.length) {
-    bounds = starts.map((start, g) => [start, g + 1 < starts.length ? starts[g + 1] : samples.length]);
-  } else {
-    // Runs of exact zeros long enough to be a join, as [start, end) sample ranges.
-    const gaps: [number, number][] = [];
-    let runStart = -1;
-    for (let i = 0; i <= samples.length; i += 1) {
-      const silent = i < samples.length && samples[i] === 0;
-      if (silent && runStart < 0) runStart = i;
-      if (!silent && runStart >= 0) {
-        if (i - runStart >= GAP_SECONDS * sampleRate) gaps.push([runStart, i]);
-        runStart = -1;
-      }
-    }
-    if (gaps.length < groups.length - 1) {
-      throw new Error(`found ${gaps.length} silent joins, expected ${groups.length - 1}: was the take joined from ${groups.length} files?`);
-    }
-    // With extra silent runs (a file with long silences of its own), keep the longest ones, in order.
-    const joins = gaps
-      .map((gap, i) => ({ gap, i }))
-      .sort((a, b) => b.gap[1] - b.gap[0] - (a.gap[1] - a.gap[0]))
-      .slice(0, groups.length - 1)
-      .sort((a, b) => a.i - b.i)
-      .map(({ gap }) => gap);
-    bounds = groups.map((_, g) => [g === 0 ? 0 : joins[g - 1][1], g === groups.length - 1 ? samples.length : joins[g][0]]);
-  }
+  if (starts.length !== groups.length) throw new Error(`takes.json lists ${groups.length} groups but ${starts.length} starts`);
+  const bounds = starts.map((start, g) => [start, g + 1 < starts.length ? starts[g + 1] : samples.length]);
   const segments: Segment[] = [];
   let first = 0;
   groups.forEach((count, g) => {

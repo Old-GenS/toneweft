@@ -210,7 +210,11 @@ function analyze(args: string[]): void {
     const options: Segment[][] = [];
     const silent = splitBySilence(audio.samples, audio.sampleRate, notes.length);
     if (silent) options.push(silent);
-    if (groups) options.push(splitByGroups(audio.samples, audio.sampleRate, notes, groups, listed.starts?.[layer.name], best));
+    if (groups) {
+      const starts = listed.starts?.[layer.name];
+      if (!starts) throw new Error(`takes.json has groups for ${layer.name} but no starts (re-run the fetch script)`);
+      options.push(splitByGroups(audio.samples, audio.sampleRate, notes, groups, starts, best));
+    }
     options.push(splitGuided(audio.samples, audio.sampleRate, notes));
     const split = options.length === 1 ? options[0] : best(options, audio.samples, notes);
     const reports: AnalysisFile['layers'][number]['notes'] = [];
