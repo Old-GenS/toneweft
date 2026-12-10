@@ -51,7 +51,6 @@ export * from './audio/curves';
 export { STRING_SECONDS, pluckSamples } from './audio/strings';
 export { DEFAULT_PIANO, OUTER_STRING_LEVEL, PIANO_MAX_SECONDS, packPianoModel, partialHz, partialRatio, pianoAnchorAt, pianoSamples, pianoStrings, pianoVelocityStep, stringShare, unpackPianoModel } from './audio/piano';
 export type { PackedPianoAnchor, PackedPianoModel, PianoAnchor, PianoModel, PianoPartial } from './audio/piano';
-export { IOWA_PIANO } from './audio/piano-models/iowa';
 export { GLOCKENSPIEL_PIANO } from './audio/piano-models/glockenspiel';
 export { MARIMBA_PIANO } from './audio/piano-models/marimba';
 export { VIBRAPHONE_PIANO } from './audio/piano-models/vibraphone';

@@ -686,8 +686,8 @@ Full notes in [piano.md](piano.md).
 - **Background rendering.** A bass note takes up to ~0.1 s to render, which could stall the
   scheduler on a new chord. `Engine.load()` and `setStyle()` render the song's piano notes ahead, in
   8 ms slices; `dispose()` stops it.
-- **`grand-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
-  hand-set model).
+- **`grand-piano` first used the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
+  hand-set model); replaced by Salamander below.
 - **Mallets measured from Iowa with the modal analysis.** `marimba`, `vibraphone` and `xylophone`
   are new bank ids from the Iowa recordings, and `glockenspiel` was replaced in place (id kept,
   still an octave up); `xylophone` also sounds an octave above the written note. The models use
@@ -699,17 +699,18 @@ Full notes in [piano.md](piano.md).
   pitch loses to the real strike rather than shifting every later label. The pitch window uses 64
   cycles at the note's fundamental so adjacent semitones stay distinct in the low register; the
   first 8-cycle version produced 60 wrong-pitch warnings on the guitar takes.
-- **Classical guitar measured from Iowa.** `classical-guitar` is the measured single-string model,
-  built with `--mode string` and sounding an octave below the written note. The original
-  Karplus-Strong plucked string keeps the `nylon-guitar` id and its warm, soft sound; steel and
-  electric guitars are unchanged.
+- **Classical guitar measured from Iowa.** The measured single-string model (built with
+  `--mode string`, sounding an octave below the written note) was compared by ear with the
+  Karplus-Strong `nylon-guitar` as `classical-guitar`, won, and took over the `nylon-guitar` id
+  (2026-12-09). Its loudness is within 1 LU of the patch it replaced. Steel and electric guitars
+  are unchanged.
 - **Thinned chromatic models.** The mallet and guitar models measured every semitone, three times
   the needed anchors. `npm run piano -- thin` (and `analyze --step`) now keeps every third note plus
   each velocity's range ends, so the ends stay measured and the library bundle is smaller.
-- **A second measured piano for comparison.** `salamander-piano` uses the Salamander Grand Piano V3
-  (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) and sits beside `grand-piano` on the
-  listening page. It is a comparison, not a replacement; whichever wins by ear keeps the
-  `grand-piano` id.
+- **Salamander replaces the Iowa piano.** The Salamander Grand Piano V3 (Yamaha C5, close-miked, by
+  Alexander Holm, CC BY 3.0), measured the same way, was compared by ear with the Iowa piano,
+  sounded better and lost the bell-like ring (the Iowa recordings carry their room). `grand-piano`
+  uses it, and the Iowa model was removed from the library (2026-12-09).
 
 ### Open
 

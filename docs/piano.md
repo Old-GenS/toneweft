@@ -53,11 +53,11 @@ with a median match of 2.1 dB (marimba), 1.5 dB (vibraphone), 2.2 dB (xylophone)
 (glockenspiel).
 
 `--mode string` fits a stiff string exactly like the piano, but on one string per note: no unison
-strings and no beating. The measured classical guitar uses it, as bank id `classical-guitar`,
-sounding an octave below the written note like the other guitars. Fetch its takes with
+strings and no beating. The measured classical guitar uses it, as bank id `nylon-guitar`, sounding
+an octave below the written note like the other guitars. Fetch its takes with
 `node tools/piano/fetch-iowa-guitar.mjs <dir>`; against the Iowa recordings it rebuilds with a
-median match of 2.8 dB. The original plucked-string patch keeps the `nylon-guitar` id and its
-Karplus-Strong sound.
+median match of 2.8 dB. It replaced a plucked-string (Karplus-Strong) patch of the same id after
+listening.
 
 The mallet and guitar models are thinned to every third note with `npm run piano -- thin` (or
 `analyze --step`), keeping the lowest and highest measured anchor of each velocity; the notes in
@@ -68,18 +68,18 @@ between are interpolated exactly as on the piano.
 | Model | Source | Status |
 |---|---|---|
 | `DEFAULT_PIANO` (`hand`) | Set by hand from piano acoustics | Default for a `piano:` patch with no model |
-| `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `grand-piano` |
 | `MARIMBA_PIANO` (`marimba`) | Measured from the University of Iowa marimba recordings (yarn mallets, free to use) | Used by `marimba` |
 | `VIBRAPHONE_PIANO` (`vibraphone`) | Measured from the University of Iowa vibraphone recordings (sustain, free to use) | Used by `vibraphone` |
 | `XYLOPHONE_PIANO` (`xylophone`) | Measured from the University of Iowa xylophone recordings (hard rubber mallets, free to use) | Used by `xylophone` |
 | `GLOCKENSPIEL_PIANO` (`glockenspiel`) | Measured from the University of Iowa glockenspiel recordings (plastic mallets, free to use) | Used by `glockenspiel` |
-| `CLASSICAL_GUITAR_PIANO` (`classical-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `classical-guitar` |
-| `SALAMANDER_PIANO` (`salamander-piano`) | Measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) | Used by `salamander-piano` |
+| `CLASSICAL_GUITAR_PIANO` (`classical-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `nylon-guitar` |
+| `SALAMANDER_PIANO` (`salamander`) | Measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) | Used by `grand-piano` |
 
-Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
-hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
-two or three partials) are left out and interpolated. The model adds about 50 KB (16 KB gzipped) to
-the library bundle.
+Against its recordings, `SALAMANDER_PIANO` rebuilds notes with a median match of 3.5 dB. The first
+measured piano came from the University of Iowa piano recordings (Steinway B, 4.0 dB); it rang with
+a bell-like tail (see "Open tuning questions") and was dropped from the library after listening.
+`node tools/piano/fetch-standin.mjs` and `analyze` can rebuild it. The library bundle is about
+256 KB (68 KB gzipped) with all the measured models.
 
 ## Workflow
 
@@ -119,9 +119,8 @@ Only the generated model file is committed. Recordings and `analysis.json` stay 
 
 ## Next steps
 
-1. Listen to `IOWA_PIANO` on the comparison page. If it sounds right, nothing more is needed.
-2. If it sounds close but not right, measure another free set with more velocity layers, such as
-   Salamander Grand Piano (free to use with credit), and compare.
+1. `grand-piano` uses the Salamander measurement, chosen by ear over the Iowa one (2026-12-09).
+2. Tune by ear if something stands out (hammer knock, top octave).
 3. Record our own piano only to get that piano's character, or if no free set is good enough.
 
 ## Recording checklist (optional)
@@ -175,8 +174,11 @@ which 0.1.1 has too (not the piano). Only one note in the song is held past the 
 2. Less reverb: lower `grand-piano`'s reverb send, since the recordings already carry a room.
 3. Shorter ring: cap the late-stage decay by pitch (for example
    T60 ≤ 40 · (f / 27.5 Hz)^−0.55 s) when measuring, mostly trimming the treble.
-4. `salamander-piano`, a drier, close-miked free set measured the same way; compare it with
-   `grand-piano` on the listening page.
+4. A drier, close-miked free set measured the same way (Salamander Grand Piano).
+
+**Resolved (2026-12-09).** On the listening page, the Salamander piano (option 4) sounded better
+and did not have the ring, which supports the two-rooms explanation. `grand-piano` now uses it.
+Options 2 and 3 were not needed.
 
 If clicks come back, note the song and time: the scratch checks used to look for them were an offline
 render (peak, clipping, spikes in the sample-to-sample difference) and a live play that counts
@@ -185,7 +187,7 @@ sounds booked after their start time.
 ## Credits
 
 The piano, mallet and guitar models are measured from University of Iowa Electronic Music Studios
-recordings, which are free to use for any project, without restrictions. `salamander-piano` is
+recordings, which are free to use for any project, without restrictions. `grand-piano` is
 measured from the Salamander Grand Piano V3 (Yamaha C5) by Alexander Holm, licensed
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); the recordings are downloaded for
 analysis and never ship.
@@ -193,8 +195,8 @@ analysis and never ship.
 ## Status and limits
 
 - Synthesis, analysis, splitting, match scores, the comparison page, background rendering and tests
-  are built. The analysis rebuilds rendered test notes within about 1 dB across the keyboard, and the
-  Iowa recordings at a median of 4 dB.
+  are built. The analysis rebuilds rendered test notes within about 1 dB across the keyboard, and
+  real recordings at a median of 1.5–3.5 dB.
 - The match score compares partial levels averaged over beating; it says nothing about the attack
   or the hammer. Listen on the comparison page before trusting a number.
 - Unison-string beating is measured roughly (from what the decay fits leave over) and capped at

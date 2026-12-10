@@ -3,7 +3,6 @@
 
 import { drums, env, osc, synth, VOWELS } from './patches';
 import type { Patch } from './patches';
-import { IOWA_PIANO } from './piano-models/iowa';
 import { MARIMBA_PIANO } from './piano-models/marimba';
 import { VIBRAPHONE_PIANO } from './piano-models/vibraphone';
 import { XYLOPHONE_PIANO } from './piano-models/xylophone';
@@ -207,15 +206,9 @@ export const KEYS: Record<string, Patch> = {
   // Cinematic, ambient and studio chords and second lead: a modelled grand piano. Every note is
   // rendered from partials that sit slightly sharp (string stiffness), fade in two stages, beat
   // across two or three strings and start with a hammer knock. Velocity changes the tone. The
-  // numbers are measured from the University of Iowa piano recordings (free to use); see
-  // docs/piano.md.
+  // numbers are measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander
+  // Holm, CC BY 3.0); see docs/piano.md.
   'grand-piano': synth({ name: 'Grand piano', oscs: [],
-    piano: { level: 1, model: IOWA_PIANO },
-    env: env(0.001, 0.1, 1, 0.3),
-    gain: 0.4, sends: { reverb: 1, delay: 0.2 } }),
-  // A second measured grand piano, from the Salamander Grand Piano V3 (Yamaha C5, close-miked) by
-  // Alexander Holm, CC BY 3.0, to compare with `grand-piano`.
-  'salamander-piano': synth({ name: 'Grand piano (Salamander)', oscs: [],
     piano: { level: 1, model: SALAMANDER_PIANO },
     env: env(0.001, 0.1, 1, 0.3),
     gain: 0.4, sends: { reverb: 1, delay: 0.2 } }),
@@ -248,11 +241,6 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: -1, level: 1, decay: 1.6, brightness: 0.42, pick: 0.28 },
     env: env(0.012, 1.2, 0.2, 0.3), filter: { type: 'lowpass', hz: 4000, q: 0.6, envAmount: 1.05, envDecay: 0.2 },
     gain: 1, sends: { reverb: 0.9, delay: 0.3 } }),
-  // A classical guitar: measured from the Iowa recordings (anechoic, one string per note). It
-  // sounds an octave below the written note, like the other guitars.
-  'classical-guitar': synth({ name: 'Classical guitar', oscs: [],
-    piano: { level: 1, model: CLASSICAL_GUITAR_PIANO, octave: -1 },
-    env: env(0.001, 0.1, 1, 0.5), gain: 0.26, sends: { reverb: 0.9, delay: 0.3 } }),
   // Alt rock: an acoustic guitar through its pickup and an amp: a wide band-pass keeps the direct,
   // mid-forward piezo tone and drops the body boom, light drive squashes it like a compressor. It is
   // played like soft fingerpicking: a fingertip near the middle of the string, a 50 ms fade-in and
@@ -311,11 +299,12 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },
     env: env(0.003, 0.4, 0, 0.15), filter: { type: 'lowpass', hz: 2500, q: 0.6, envAmount: 1.2, envDecay: 0.1 },
     gain: 0.5 }),
-  // A nylon-string guitar: a plucked string an octave below the written note, warm and soft.
+  // A nylon-string guitar: measured from the University of Iowa classical guitar recordings
+  // (anechoic, one string per note). It sounds an octave below the written note, like the other
+  // guitars.
   'nylon-guitar': synth({ name: 'Nylon guitar', oscs: [],
-    string: { octave: -1, level: 1, decay: 2.2, brightness: 0.2, pick: 0.3 },
-    env: env(0.006, 1.5, 0.3, 0.4), filter: { type: 'lowpass', hz: 2200, q: 0.6, envAmount: 1.2, envDecay: 0.2 },
-    gain: 0.6, sends: { reverb: 0.9, delay: 0.3 } }),
+    piano: { level: 1, model: CLASSICAL_GUITAR_PIANO, octave: -1 },
+    env: env(0.001, 0.1, 1, 0.5), gain: 0.26, sends: { reverb: 0.9, delay: 0.3 } }),
 };
 
 export const PADS: Record<string, Patch> = {

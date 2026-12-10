@@ -11,7 +11,6 @@ import {
   unpackPianoModel,
 } from '../src/audio/piano';
 import type { PianoModel } from '../src/audio/piano';
-import { IOWA_PIANO } from '../src/audio/piano-models/iowa';
 import { GLOCKENSPIEL_PIANO } from '../src/audio/piano-models/glockenspiel';
 import { MARIMBA_PIANO } from '../src/audio/piano-models/marimba';
 import { VIBRAPHONE_PIANO } from '../src/audio/piano-models/vibraphone';
@@ -88,9 +87,9 @@ describe('piano measured ratios and single-body models', () => {
       { model: DEFAULT_PIANO, midi: 30, sum: 8973.460608, s1000: 0.21935667, s30000: -0.00568887 },
       { model: DEFAULT_PIANO, midi: 60, sum: 8702.590347, s1000: 0.68514013, s30000: 0.10862201 },
       { model: DEFAULT_PIANO, midi: 90, sum: 3155.339789, s1000: 0.22422853, s30000: 0.00077887 },
-      { model: IOWA_PIANO, midi: 30, sum: 7134.803433, s1000: -0.01637166, s30000: 0.10830095 },
-      { model: IOWA_PIANO, midi: 60, sum: 6123.610328, s1000: 0.80655956, s30000: 0.00513356 },
-      { model: IOWA_PIANO, midi: 90, sum: 10732.403288, s1000: -0.11348626, s30000: 0.19293553 },
+      { model: SALAMANDER_PIANO, midi: 30, sum: 11409.760524, s1000: -0.05314182, s30000: 0.12096024 },
+      { model: SALAMANDER_PIANO, midi: 60, sum: 6685.864769, s1000: 0.86247915, s30000: 0.10056053 },
+      { model: SALAMANDER_PIANO, midi: 90, sum: 4320.066853, s1000: 0.31945512, s30000: -0.02609030 },
     ];
     for (const { model, midi, sum, s1000, s30000 } of cases) {
       const samples = pianoSamples(44100, midi, 80, model, 1);
