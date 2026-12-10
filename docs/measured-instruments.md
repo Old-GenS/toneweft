@@ -34,7 +34,7 @@ Waiting for a listening test (2026-12-09), next to the patches they may replace:
 Their loudness matches the patches they are compared with. Listening songs:
 `examples/listen/pizzicato.song` and `pizzicato-old.song`, `bass.song` and `bass-old.song`.
 
-With all the models, the library bundle is about 256 KB (68 KB gzipped).
+With all the models, the library bundle is about 338 KB (90 KB gzipped); the two comparison models above account for about 50 KB of it until the listening test decides.
 
 ## How a note is made
 
