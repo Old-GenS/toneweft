@@ -21,6 +21,10 @@ let master: GainNode | null = null;
 let playing: AudioScheduledSourceNode[] = [];
 let analysis: AnalysisFile;
 let model: PianoModel = DEFAULT_PIANO;
+/** The bank patch that plays `model` (grand-piano when none does), and its octave shift. */
+let patchId = 'grand-piano';
+/** Semitones the demo chords move by to sit in the model's measured range. */
+let chordShift = 0;
 const takes = new Map<string, Float32Array>();
 
 function say(text: string, error = false): void {
@@ -82,10 +86,15 @@ function rebuild(which: PianoModel, midi: number, velocity: number, match: Float
   return Float32Array.from(notes, (v) => v * scale);
 }
 
-/** The note through the bank's grand-piano patch: the shipped sound, with its envelope and level. */
+/**
+ * The note through the bank patch that plays this model: the shipped sound, with its envelope and
+ * level. `midi` is the model's (recorded) pitch; the patch's octave shift is undone, so it sounds
+ * the same note as the recording.
+ */
 function patchNote(midi: number, velocity: number, at: number, seconds: number): void {
   const { ctx, master } = audio();
-  const patch = INSTRUMENTS['grand-piano'] as SynthPatch;
+  const patch = INSTRUMENTS[patchId] as SynthPatch;
+  midi -= 12 * (patch.piano?.octave ?? 0);
   const gain = ctx.createGain();
   gain.gain.value = 0.5;
   gain.connect(master);
@@ -167,7 +176,7 @@ function render(): void {
   }
 }
 
-/** A short progression in the middle of the keyboard: C, Am, F, G, C. */
+/** A short progression in the middle of the keyboard: C, Am, F, G, C (moved by `chordShift`). */
 const CHORDS = [[48, 60, 64, 67], [45, 57, 60, 64], [41, 57, 60, 65], [43, 59, 62, 67], [36, 55, 60, 64, 72]];
 
 function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
@@ -178,7 +187,8 @@ function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
   CHORDS.forEach((chord, i) => {
     const at = start + i * 1.4;
     const seconds = i === CHORDS.length - 1 ? 4 : 1.4;
-    chord.forEach((midi, j) => {
+    chord.forEach((written, j) => {
+      const midi = written + chordShift;
       const velocity = 70 + ((i * 7 + j * 11) % 25);
       if (kind === 'patch') {
         patchNote(midi, velocity, at + j * 0.012, seconds);
@@ -191,6 +201,17 @@ function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
       play(faded, at + j * 0.012, 0.12 * (velocity / 100));
     });
   });
+}
+
+/**
+ * Whole octaves that move the demo chords' middle to the middle of the model's measured notes, so
+ * a bass or glockenspiel model plays them where it has anchors.
+ */
+function shiftIntoRange(which: PianoModel): number {
+  const midis = which.anchors.map((a) => a.midi);
+  const all = CHORDS.flat();
+  const middle = (Math.min(...midis) + Math.max(...midis)) / 2 - (Math.min(...all) + Math.max(...all)) / 2;
+  return 12 * Math.round(middle / 12);
 }
 
 async function main(): Promise<void> {
@@ -210,6 +231,9 @@ async function main(): Promise<void> {
     takes.set(layer.file, buffer.getChannelData(0));
   }
   render();
+  patchId = Object.keys(INSTRUMENTS).find((id) => (INSTRUMENTS[id] as SynthPatch).piano?.model === model) ?? 'grand-piano';
+  chordShift = shiftIntoRange(model);
+  $('chord-patch').textContent = `Chords: ${patchId} patch`;
   for (const [id, kind] of [['chord-rec', 'rebuilt'], ['chord-hand', 'hand'], ['chord-patch', 'patch']] as const) {
     const b = $<HTMLButtonElement>(id);
     b.disabled = false;
