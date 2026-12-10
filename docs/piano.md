@@ -52,6 +52,13 @@ written pitch, and `xylophone` and `glockenspiel` an octave above it. Fetch thei
 with a median match of 2.1 dB (marimba), 1.5 dB (vibraphone), 2.2 dB (xylophone) and 1.7 dB
 (glockenspiel).
 
+`--mode string` fits a stiff string exactly like the piano, but on one string per note: no unison
+strings and no beating. The nylon-string guitar uses it, as bank id `nylon-guitar`, sounding an
+octave below the written note like the other guitars. Fetch its takes with
+`node tools/piano/fetch-iowa-guitar.mjs <dir>`; against the Iowa recordings it rebuilds with a
+median match of 2.8 dB. The old Karplus-Strong nylon string stays available as
+`nylon-guitar-picked`.
+
 ## Models
 
 | Model | Source | Status |
@@ -62,6 +69,7 @@ with a median match of 2.1 dB (marimba), 1.5 dB (vibraphone), 2.2 dB (xylophone)
 | `VIBRAPHONE_PIANO` (`vibraphone`) | Measured from the University of Iowa vibraphone recordings (sustain, free to use) | Used by `vibraphone` |
 | `XYLOPHONE_PIANO` (`xylophone`) | Measured from the University of Iowa xylophone recordings (hard rubber mallets, free to use) | Used by `xylophone` |
 | `GLOCKENSPIEL_PIANO` (`glockenspiel`) | Measured from the University of Iowa glockenspiel recordings (plastic mallets, free to use) | Used by `glockenspiel` |
+| `NYLON_GUITAR_PIANO` (`nylon-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `nylon-guitar` |
 
 Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
 hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
@@ -74,15 +82,18 @@ the library bundle.
 npm run piano -- notes                          # the note list to play
 npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
 npm run piano -- analyze <dir> --name <id> --mode modal  # struck bars: peak-pick partial ratios
+npm run piano -- analyze <dir> --name <id> --mode string # single strings: stiff string, no beating
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
 node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings as three takes (needs ffmpeg)
 node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # download one Iowa mallet set as three takes
+node tools/piano/fetch-iowa-guitar.mjs <dir>    # download the Iowa nylon-string guitar as three takes
 ```
 
 1. **Get three takes**, `soft.wav`, `medium.wav` and `hard.wav`, in one folder: from a free set (the
    Iowa script does this) or recorded yourself (checklist below).
-2. **Analyse.** `analyze` splits each take at the strikes, labels them from the note list, measures
-   each note and writes the model and `<dir>/analysis.json`. It prints a table: tuning, stiffness,
+2. **Analyse.** `analyze` splits each take at the strikes by pitch (`splitGuided`), so a stray noise
+   or extra note with the wrong pitch is skipped; it then labels the strikes from the note list,
+   measures each note and writes the model and `<dir>/analysis.json`. It prints a table: tuning, stiffness,
    partials measured, decay, and a **match** score per note: how far the rebuilt note's partial
    levels are from the recording over its first four seconds. Under 3 dB is close; over 6 dB is
    flagged. Warnings name notes that sound like a different pitch (a skipped or doubled note) or

@@ -1,12 +1,13 @@
 // Piano model tools. Dev-only; nothing here ships in the package.
 //
-//   npm run piano -- analyze <dir> --name <id> [--source <text>] [--out <file>] [--mode piano|modal]
+//   npm run piano -- analyze <dir> --name <id> [--source <text>] [--out <file>] [--mode piano|modal|string]
 //       Splits <dir>/soft.wav, medium.wav and hard.wav (whichever exist) into notes, measures each
 //       one, and writes the model to src/audio/piano-models/<id>.ts (or --out) and the split points,
 //       per-note measurements and match scores to <dir>/analysis.json for the comparison page.
 //       <dir>/takes.json may list the notes each take holds, if it is not the full list.
 //       --mode modal peak-picks measured partials for struck bars instead of fitting string
-//       stiffness, and stores them as ratios on a single-body model.
+//       stiffness, and stores them as ratios on a single-body model. --mode string fits a stiff
+//       string like the piano but on one string per note, with no unison beating.
 //   npm run piano -- compare <dir> [--port <n>] [--host]
 //       Starts the comparison page for an analysed folder.
 //   npm run piano -- notes
@@ -20,7 +21,7 @@ import { analyzeNote, type NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 import { matchError } from './match.ts';
 import { LAYERS, NOTES, noteHz, noteName } from './notes.ts';
-import { splitTake } from './split.ts';
+import { splitGuided } from './split.ts';
 import { readWav } from './wav.ts';
 
 const REPO = resolve(import.meta.dirname, '../..');
@@ -82,7 +83,7 @@ function analyze(args: string[]): void {
   }
   const source = option(args, '--source') ?? `measured from ${basename(dir)}`;
   const mode = option(args, '--mode') ?? 'piano';
-  if (mode !== 'piano' && mode !== 'modal') throw new Error(`unknown mode: ${mode} (piano or modal)`);
+  if (mode !== 'piano' && mode !== 'modal' && mode !== 'string') throw new Error(`unknown mode: ${mode} (piano, modal or string)`);
   const out = resolve(option(args, '--out') ?? join(REPO, 'src/audio/piano-models', `${name}.ts`));
   const takesFile = join(dir, 'takes.json');
   const listed: Record<string, string[]> = existsSync(takesFile) ? JSON.parse(readFileSync(takesFile, 'utf8')) : {};
@@ -98,7 +99,7 @@ function analyze(args: string[]): void {
     sampleRate ||= audio.sampleRate;
     if (audio.sampleRate !== sampleRate) throw new Error(`${layer.name}.wav is ${audio.sampleRate} Hz; the takes must share a sample rate`);
     const notes = listed[layer.name]?.map(parseNote) ?? NOTES;
-    const split = splitTake(audio.samples, audio.sampleRate, notes.length);
+    const split = splitGuided(audio.samples, audio.sampleRate, notes);
     const reports: AnalysisFile['layers'][number]['notes'] = [];
     split.forEach((segment, i) => {
       const midi = notes[i];
@@ -115,10 +116,10 @@ function analyze(args: string[]): void {
 
   // String stiffness, tuning and beating belong to the strings, not the strike: one value per note
   // (the median over the takes), smoothed along the keyboard. The piano's overall tuning offset is
-  // removed, so a piano tuned a little flat still plays at A440. A modal (struck bar) model has no
-  // string stiffness or unison beating, but the tuning offset and cents smoothing still apply.
+  // removed, so a piano tuned a little flat still plays at A440. A modal (struck bar) or single
+  // string model has no unison beating, but the tuning offset and cents smoothing still apply.
   const notes = [...new Set(anchors.map((a) => a.midi))].sort((x, y) => x - y);
-  const stiffness = mode === 'piano' ? smoothAcross(notes, perNote(anchors, (a) => Math.log(a.inharmonicity)), Math.log(3e-4)) : null;
+  const stiffness = mode === 'modal' ? null : smoothAcross(notes, perNote(anchors, (a) => Math.log(a.inharmonicity)), Math.log(3e-4));
   const tuning = perNote(anchors, (a) => a.cents);
   const offset = median([...tuning.values()]);
   const stretch = smoothAcross(notes, new Map([...tuning].map(([m, c]) => [m, c - offset])), 0);
@@ -135,7 +136,7 @@ function analyze(args: string[]): void {
       const original = segments.get(`${layer.name}:${note.midi}`)!;
       const a = anchors.find((x) => x.midi === note.midi && x.velocity === layer.velocity)!;
       const tuned: PianoAnchor = { ...a, cents: a.cents + offset };
-      const model: PianoModel = { name, source, ...(mode === 'modal' ? { unison: false } : {}), anchors: [tuned] };
+      const model: PianoModel = { name, source, ...(mode !== 'piano' ? { unison: false } : {}), anchors: [tuned] };
       const rebuilt = pianoSamples(sampleRate, note.midi, layer.velocity, model, original.length / sampleRate);
       const f0 = noteHz(note.midi) * 2 ** (tuned.cents / 1200);
       note.match = Number(matchError(original, rebuilt, sampleRate, f0, a.inharmonicity, a.ratios).mean.toFixed(1));
@@ -155,7 +156,7 @@ function analyze(args: string[]): void {
     }
     return !bad;
   });
-  const model: PianoModel = { name, source, ...(mode === 'modal' ? { unison: false } : {}), anchors: kept };
+  const model: PianoModel = { name, source, ...(mode !== 'piano' ? { unison: false } : {}), anchors: kept };
   const packed = packPianoModel(model);
 
   const constant = `${name.replace(/-/g, '_').toUpperCase()}_PIANO`;

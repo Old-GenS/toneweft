@@ -16,12 +16,13 @@ import { GLOCKENSPIEL_PIANO } from '../src/audio/piano-models/glockenspiel';
 import { MARIMBA_PIANO } from '../src/audio/piano-models/marimba';
 import { VIBRAPHONE_PIANO } from '../src/audio/piano-models/vibraphone';
 import { XYLOPHONE_PIANO } from '../src/audio/piano-models/xylophone';
+import { NYLON_GUITAR_PIANO } from '../src/audio/piano-models/nylon-guitar';
 import { encodeWav } from '../src/audio/wav';
 import { analyzeNote, beatDepth, fitDecay } from '../tools/piano/analyze';
 import { peakIn, spectrum } from '../tools/piano/dsp';
 import { matchError } from '../tools/piano/match';
 import { NOTES, noteName } from '../tools/piano/notes';
-import { splitTake } from '../tools/piano/split';
+import { splitGuided, splitTake } from '../tools/piano/split';
 import { readWav } from '../tools/piano/wav';
 
 const RATE = 48000;
@@ -129,6 +130,15 @@ describe('piano measured ratios and single-body models', () => {
     }
   });
 
+  it('plays the nylon guitar model on one string', () => {
+    expect(NYLON_GUITAR_PIANO.unison).toBe(false);
+    for (const anchor of NYLON_GUITAR_PIANO.anchors) expect(anchor.ratios).toBeUndefined();
+    const samples = pianoSamples(44100, 52, 80, NYLON_GUITAR_PIANO, 1);
+    expect(samples.length).toBe(44100);
+    const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    expect(Math.abs(peak - 1)).toBeLessThan(1e-6);
+  });
+
   it('recovers a modal note', () => {
     const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
     const anchor = { ...base, ratios: [1, 3.93, 9.2, 15.4], partials: base.partials.slice(0, 4), beat: 1.5 };
@@ -183,6 +193,17 @@ describe('piano analysis', () => {
     expect(fit.mix).toBeLessThan(0.14);
   });
 
+  it('analyses a single string without beating', () => {
+    const anchor = pianoAnchorAt(DEFAULT_PIANO, 52, 80);
+    const model: PianoModel = { name: 's', source: 'test', unison: false, anchors: [anchor] };
+    const samples = pianoSamples(RATE, 52, 80, model, 3);
+    const { anchor: measured, report } = analyzeNote(samples, RATE, 52, 80, 'string');
+    expect(measured.beat).toBe(0);
+    expect(report.warnings).toEqual([]);
+    expect(measured.inharmonicity / anchor.inharmonicity).toBeGreaterThan(0.97);
+    expect(measured.inharmonicity / anchor.inharmonicity).toBeLessThan(1.03);
+  });
+
   it('models in-phase unison strings drifting apart, shallowly', () => {
     expect(beatDepth(440, 1, 3, 0)).toBeCloseTo(1, 6);
     // Two strings 1 cent apart at 440 Hz are furthest apart after half a beat period; the quiet
@@ -220,6 +241,15 @@ describe('piano takes', () => {
     const notes = [48, 51, 54, 57, 60];
     const segments = splitTake(take(notes), RATE, notes.length);
     expect(segments.map((s) => Math.round((s.start / RATE) * 10) / 10)).toEqual([0.5, 2.5, 4.5, 6.5, 8.5]);
+  });
+
+  it('splits a take by pitch past a stray bump', () => {
+    const notes = [60, 63, 66, 69, 72, 75];
+    const samples = take(notes);
+    const bump = Math.round(3.4 * RATE);
+    for (let i = 0; i < Math.round(0.02 * RATE); i += 1) samples[bump + i] += i % 2 ? 0.3 : -0.3;
+    const segments = splitGuided(samples, RATE, notes);
+    expect(segments.map((s) => Math.round((s.start / RATE) * 10) / 10)).toEqual([0.5, 2.5, 4.5, 6.5, 8.5, 10.5]);
   });
 
   it('splits soft takes too', () => {

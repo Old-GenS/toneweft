@@ -8,6 +8,7 @@ import { MARIMBA_PIANO } from './piano-models/marimba';
 import { VIBRAPHONE_PIANO } from './piano-models/vibraphone';
 import { XYLOPHONE_PIANO } from './piano-models/xylophone';
 import { GLOCKENSPIEL_PIANO } from './piano-models/glockenspiel';
+import { NYLON_GUITAR_PIANO } from './piano-models/nylon-guitar';
 
 export const LEADS: Record<string, Patch> = {
   // Synthwave lead: two detuned saws through a swept low-pass, with vibrato.
@@ -240,6 +241,11 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: -1, level: 1, decay: 1.6, brightness: 0.42, pick: 0.28 },
     env: env(0.012, 1.2, 0.2, 0.3), filter: { type: 'lowpass', hz: 4000, q: 0.6, envAmount: 1.05, envDecay: 0.2 },
     gain: 1, sends: { reverb: 0.9, delay: 0.3 } }),
+  // A nylon-string guitar: measured from the Iowa recordings (anechoic, one string per note). It
+  // sounds an octave below the written note, like the other guitars.
+  'nylon-guitar': synth({ name: 'Nylon guitar', oscs: [],
+    piano: { level: 1, model: NYLON_GUITAR_PIANO, octave: -1 },
+    env: env(0.001, 0.1, 1, 0.5), gain: 0.26, sends: { reverb: 0.9, delay: 0.3 } }),
   // Alt rock: an acoustic guitar through its pickup and an amp: a wide band-pass keeps the direct,
   // mid-forward piezo tone and drops the body boom, light drive squashes it like a compressor. It is
   // played like soft fingerpicking: a fingertip near the middle of the string, a 50 ms fade-in and
@@ -298,8 +304,9 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },
     env: env(0.003, 0.4, 0, 0.15), filter: { type: 'lowpass', hz: 2500, q: 0.6, envAmount: 1.2, envDecay: 0.1 },
     gain: 0.5 }),
-  // A nylon-string guitar: a plucked string an octave below the written note, warm and soft.
-  'nylon-guitar': synth({ name: 'Nylon guitar', oscs: [],
+  // The old Karplus-Strong nylon string, warm and soft; kept under its own id so its sound stays
+  // available now that `nylon-guitar` is the measured model.
+  'nylon-guitar-picked': synth({ name: 'Nylon guitar (picked)', oscs: [],
     string: { octave: -1, level: 1, decay: 2.2, brightness: 0.2, pick: 0.3 },
     env: env(0.006, 1.5, 0.3, 0.4), filter: { type: 'lowpass', hz: 2200, q: 0.6, envAmount: 1.2, envDecay: 0.2 },
     gain: 0.6, sends: { reverb: 0.9, delay: 0.3 } }),

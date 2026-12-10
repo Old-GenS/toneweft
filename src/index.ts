@@ -56,4 +56,5 @@ export { GLOCKENSPIEL_PIANO } from './audio/piano-models/glockenspiel';
 export { MARIMBA_PIANO } from './audio/piano-models/marimba';
 export { VIBRAPHONE_PIANO } from './audio/piano-models/vibraphone';
 export { XYLOPHONE_PIANO } from './audio/piano-models/xylophone';
+export { NYLON_GUITAR_PIANO } from './audio/piano-models/nylon-guitar';
 export { encodeWav } from './audio/wav';

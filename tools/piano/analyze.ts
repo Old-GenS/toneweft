@@ -263,10 +263,11 @@ export function smoothCurve(ts: number[], db: number[]): number[] {
 
 /**
  * Measures one note. `samples` starts a few ms before the strike and ends before the next one.
- * `velocity` is the take's velocity, stored on the anchor. `piano` fits a stiff string; `modal`
- * peak-picks the modes of a struck bar and stores their measured ratios.
+ * `velocity` is the take's velocity, stored on the anchor. `piano` fits a stiff string; `string`
+ * does the same for one string per note (no unison beating); `modal` peak-picks the modes of a
+ * struck bar and stores their measured ratios.
  */
-export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' = 'piano'): NoteAnalysis {
+export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' | 'string' = 'piano'): NoteAnalysis {
   const warnings: string[] = [];
   const nominal = noteHz(midi);
   const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / nominal)));
@@ -362,8 +363,8 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     curves.push({ n, hz, ts, db });
   }
 
-  // Pass 1: plain fits, and the beat rate from what they leave over. A struck bar is one body, so it
-  // has no unison beating to estimate.
+  // Pass 1: plain fits, and the beat rate from what they leave over. A struck bar or a single
+  // string is one body, so it has no unison beating to estimate.
   const beats: number[] = [];
   if (mode === 'piano') {
     for (const curve of curves) {
@@ -375,7 +376,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       if (rate) beats.push(1200 * Math.log2(1 + rate / curve.hz) * Math.max(1, pianoStrings(midi) - 1));
     }
   }
-  const beat = mode === 'modal' ? 0 : beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN;
+  const beat = mode === 'piano' ? (beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN) : 0;
 
   // Pass 2: fit each partial's smoothed curve two ways, as it is and with the beating pattern that
   // `beat` predicts divided out, and keep whichever explains the raw curve better. Real strings do
@@ -422,7 +423,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     return { amp: 0, decay1, decay2, mix: 0 };
   });
   // A struck bar keeps its measured modes, quiet tail and all, so ratios and partials stay aligned.
-  if (mode === 'piano') {
+  if (mode !== 'modal') {
     while (filled.length > 0 && filled[filled.length - 1].amp < 0.001) filled.pop();
   }
 

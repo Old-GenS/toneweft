@@ -693,6 +693,15 @@ Full notes in [piano.md](piano.md).
   still an octave up); `xylophone` also sounds an octave above the written note. The models use
   measured struck-bar partial ratios on a single body, and the fetch script is
   `tools/piano/fetch-iowa-mallets.mjs`.
+- **Pitch-guided take splitting.** The note list is known before the take is split, so `analyze`
+  now picks the strike sequence whose pitches fit the notes with a dynamic program over strike
+  candidates, instead of taking the N loudest rises. A stray bump or extra pluck with the wrong
+  pitch loses to the real strike rather than shifting every later label. The pitch window uses 64
+  cycles at the note's fundamental so adjacent semitones stay distinct in the low register; the
+  first 8-cycle version produced 60 wrong-pitch warnings on the guitar takes.
+- **Nylon guitar measured from Iowa.** `nylon-guitar` is the measured single-string model, built
+  with `--mode string` and sounding an octave below the written note. The old Karplus-Strong nylon
+  string stays as `nylon-guitar-picked`; steel and electric guitars are unchanged.
 
 ### Open
 
