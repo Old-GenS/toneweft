@@ -204,8 +204,10 @@ function analyze(args: string[]): void {
         const cents = pitchCents(region.subarray(segment.start, segment.end), audio.sampleRate, list[i], mode);
         return sum + Math.min(300, Math.abs(Number.isFinite(cents) ? cents : 300));
       }, 0);
-    const best = (options: Segment[][], region: Float32Array, list: number[]): Segment[] =>
-      options.reduce((a, b) => (misfit(b, region, list) < misfit(a, region, list) ? b : a));
+    const best = (options: Segment[][], region: Float32Array, list: number[]): Segment[] => {
+      const scores = options.map((split) => misfit(split, region, list));
+      return options[scores.indexOf(Math.min(...scores))];
+    };
     const groups = listed.groups?.[layer.name];
     const options: Segment[][] = [];
     const silent = splitBySilence(audio.samples, audio.sampleRate, notes.length);

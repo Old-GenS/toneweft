@@ -39,15 +39,15 @@ export function loudnessFrames(samples: Float32Array, sampleRate: number): { db:
 }
 
 /**
- * Finds `count` strikes in the take and returns them as segments, in time order. Throws when it
- * finds fewer clear strikes than notes, naming how many it did find.
+ * Strike candidates in the take, strongest rise first, at most one per MIN_GAP_SECONDS. A strike
+ * is a rise of 6 dB or more over the previous 80 ms that reaches within 35 dB of the take's loud
+ * level (its 99th percentile): soft treble notes are quiet, but a take is played at one strength,
+ * so nothing real is far below the loudest.
  */
-export function splitTake(samples: Float32Array, sampleRate: number, count: number): Segment[] {
+function findStrikes(samples: Float32Array, sampleRate: number): { strikes: { frame: number; rise: number }[]; hop: number } {
   const { db, hop } = loudnessFrames(samples, sampleRate);
   const sorted = [...db].sort((a, b) => a - b);
   const floor = sorted[Math.floor(sorted.length * 0.05)] ?? -120;
-  // A strike reaches within 35 dB of the take's loud level (its 99th percentile): soft treble notes
-  // are quiet, but a take is played at one strength, so nothing real is far below the loudest.
   const loud = sorted[Math.floor(sorted.length * 0.99)] ?? 0;
   const lookback = Math.round(0.08 / FRAME_SECONDS);
   const candidates: { frame: number; rise: number }[] = [];
@@ -62,13 +62,22 @@ export function splitTake(samples: Float32Array, sampleRate: number, count: numb
     const rise = high - low;
     if (rise >= 6 && high > loud - 35 && db[f] - at(f - 1) > 1.5) candidates.push({ frame: f, rise });
   }
-  // Keep the steepest rise in each cluster, then the strongest `count` clusters.
+  // Keep the steepest rise in each cluster.
   const gap = Math.round(MIN_GAP_SECONDS / FRAME_SECONDS);
   candidates.sort((a, b) => b.rise - a.rise);
-  const chosen: { frame: number; rise: number }[] = [];
+  const strikes: { frame: number; rise: number }[] = [];
   for (const candidate of candidates) {
-    if (chosen.every((c) => Math.abs(c.frame - candidate.frame) >= gap)) chosen.push(candidate);
+    if (strikes.every((c) => Math.abs(c.frame - candidate.frame) >= gap)) strikes.push(candidate);
   }
+  return { strikes, hop };
+}
+
+/**
+ * Finds `count` strikes in the take and returns them as segments, in time order. Throws when it
+ * finds fewer clear strikes than notes, naming how many it did find.
+ */
+export function splitTake(samples: Float32Array, sampleRate: number, count: number): Segment[] {
+  const { strikes: chosen, hop } = findStrikes(samples, sampleRate);
   if (chosen.length < count) {
     throw new Error(`found ${chosen.length} strikes, expected ${count}: is a note missing from the take?`);
   }
@@ -149,27 +158,7 @@ function alignStrikes(scores: number[][], notes: number, strong: boolean[]): { i
  * wrong pitch loses to the real strike instead of shifting every later label.
  */
 export function splitGuided(samples: Float32Array, sampleRate: number, midis: number[]): Segment[] {
-  const { db, hop } = loudnessFrames(samples, sampleRate);
-  const sorted = [...db].sort((a, b) => a - b);
-  const floor = sorted[Math.floor(sorted.length * 0.05)] ?? -120;
-  const loud = sorted[Math.floor(sorted.length * 0.99)] ?? 0;
-  const lookback = Math.round(0.08 / FRAME_SECONDS);
-  const candidates: { frame: number; rise: number }[] = [];
-  const at = (f: number): number => (f < 0 ? floor : db[f]);
-  for (let f = 0; f < db.length; f += 1) {
-    let low = Infinity;
-    for (let g = f - lookback; g < f; g += 1) low = Math.min(low, at(g));
-    let high = db[f];
-    for (let g = f; g < Math.min(db.length, f + 4); g += 1) high = Math.max(high, db[g]);
-    const rise = high - low;
-    if (rise >= 6 && high > loud - 35 && db[f] - at(f - 1) > 1.5) candidates.push({ frame: f, rise });
-  }
-  const gap = Math.round(MIN_GAP_SECONDS / FRAME_SECONDS);
-  candidates.sort((a, b) => b.rise - a.rise);
-  const clustered: { frame: number; rise: number }[] = [];
-  for (const candidate of candidates) {
-    if (clustered.every((c) => Math.abs(c.frame - candidate.frame) >= gap)) clustered.push(candidate);
-  }
+  const { strikes: clustered, hop } = findStrikes(samples, sampleRate);
   const count = Math.max(3 * midis.length, midis.length + 10);
   const strikes = clustered.slice(0, count).sort((a, b) => a.frame - b.frame);
   if (strikes.length < midis.length) {
@@ -182,14 +171,16 @@ export function splitGuided(samples: Float32Array, sampleRate: number, midis: nu
   // and the pitch score only looks ±35 cents around each harmonic. So score the take at several
   // overall tuning offsets and keep the one whose best alignment scores highest. Each candidate's
   // spectrum per note is computed once and reused for every offset.
+  // 64 cycles at f leaves several bins inside the ±35 cent window even in the low register: with
+  // 8 cycles, adjacent semitones overlap in one bin and their pitch scores tie. Notes share FFT
+  // sizes, so each candidate's spectrum is computed once per size.
+  const sizes = midis.map((midi) => nextPow2(Math.max(4096, (64 * sampleRate) / (440 * 2 ** ((midi - 69) / 12)))));
   const spectra = strikes.map((strike) => {
     const start = strike.frame * hop + Math.round(0.03 * sampleRate);
-    return midis.map((midi) => {
-      const f = 440 * 2 ** ((midi - 69) / 12);
-      // 64 cycles at f leaves several bins inside the ±35 cent window even in the low register:
-      // with 8 cycles, adjacent semitones overlap in one bin and their pitch scores tie.
-      const size = nextPow2(Math.max(4096, (64 * sampleRate) / f));
-      return { mags: spectrum(samples, start, size), binHz: sampleRate / size };
+    const bySize = new Map<number, { mags: Float64Array; binHz: number }>();
+    return sizes.map((size) => {
+      if (!bySize.has(size)) bySize.set(size, { mags: spectrum(samples, start, size), binHz: sampleRate / size });
+      return bySize.get(size)!;
     });
   });
   // Strong strikes: within 15 dB of the typical note's rise (the median of the strongest N).
