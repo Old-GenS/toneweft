@@ -712,9 +712,15 @@ Full notes in [piano.md](piano.md).
   sounded better and lost the bell-like ring (the Iowa recordings carry their room). `grand-piano`
   uses it, and the Iowa model was removed from the library (2026-12-09).
 
+- **Harp and tubular bells from VCSL (CC0)**, added as `concert-harp-measured` and
+  `tubular-bells-measured` beside `concert-harp` and `fm-bells` for comparison; whichever wins by ear
+  keeps the old id. Modal mode measures a note with no energy at its written frequency (tubular bells)
+  against the written note.
+
 ### Open
 
-- Listen to the Iowa model. If it falls short, measure another free set (e.g. Salamander Grand Piano,
-  more velocity layers) before recording our own.
 - Measure the hammer knock, or tune it by ear.
-- The same measure-and-rebuild approach for acoustic guitar.
+- Short plucks (pizzicato strings, double bass): the analysis needs shorter windows and a match score
+  over the note's own length before they measure (see piano.md).
+- Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
+  `fm-rhodes` stays until a recording is available.

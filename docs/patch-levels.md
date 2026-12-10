@@ -38,6 +38,7 @@ one into the `vol` for a target loudness.
 | xylophone | keys | -26 | studio |
 | clean-electric | keys | -27 | altrock, studio |
 | fm-bells | keys | -27 | orchestral, ambient, studio |
+| tubular-bells-measured | keys | -27 | studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
 | grand-piano | keys | -29 | cinematic, ambient, studio |
 | marimba | keys | -29 | studio |
@@ -55,6 +56,7 @@ one into the `vol` for a target loudness.
 | concert-harp | keys | -35 | orchestral, studio |
 | poly-stab | keys | -38 | synthwave, studio |
 | square-stab | keys | -38 | techno, studio |
+| concert-harp-measured | keys | -38 | studio |
 | muted-pluck | keys | -39 | lofi, studio |
 | pluck | keys | -41 | synthwave, studio |
 | pizzicato | keys | -41 | orchestral, studio |

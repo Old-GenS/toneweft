@@ -56,5 +56,7 @@ export { MARIMBA_PIANO } from './audio/piano-models/marimba';
 export { VIBRAPHONE_PIANO } from './audio/piano-models/vibraphone';
 export { XYLOPHONE_PIANO } from './audio/piano-models/xylophone';
 export { CLASSICAL_GUITAR_PIANO } from './audio/piano-models/classical-guitar';
+export { CONCERT_HARP_PIANO } from './audio/piano-models/concert-harp';
+export { TUBULAR_BELLS_PIANO } from './audio/piano-models/tubular-bells';
 export { SALAMANDER_PIANO } from './audio/piano-models/salamander';
 export { encodeWav } from './audio/wav';

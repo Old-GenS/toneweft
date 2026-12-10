@@ -59,6 +59,23 @@ an octave below the written note like the other guitars. Fetch its takes with
 median match of 2.8 dB. It replaced a plucked-string (Karplus-Strong) patch of the same id after
 listening.
 
+The concert harp (`--mode string`) and tubular bells (`--mode modal`) come from the Versilian
+Community Sample Library (VCSL, CC0), fetched with
+`node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>`. They sit beside the patches
+they may replace as `concert-harp-measured` and `tubular-bells-measured`, for comparison by ear.
+Median match: 5.0 dB for the harp (16 of 45 anchors left out, mostly the top octave) and 3.3 dB for
+the bells. Tubular bells have almost no energy at the written note (their partials sit near 2×, 3×,
+4× and 5.4× it, and the ear hears a virtual pitch), so in modal mode a note whose peak at the
+written frequency is more than 30 dB under its loudest partial is measured against the written
+note instead (`cents` 0), without a fundamental of its own.
+
+**Short plucks do not measure yet.** Iowa cello, violin and double bass pizzicato were tried
+(2026-12-09) and failed: the plucked strings gave 125 wrong-pitch warnings, and the double bass
+labels were right but every note rebuilt about 20 dB off. The analysis is built for notes that ring
+for seconds: its windows (up to 0.34 s in the bass) blur a note that is gone in half a second, and
+the match score compares at 1–4 s, after the note has died, mostly measuring room noise. Short-decay
+instruments need shorter windows and a score over the note's own length first.
+
 The mallet and guitar models are thinned to every third note with `npm run piano -- thin` (or
 `analyze --step`), keeping the lowest and highest measured anchor of each velocity; the notes in
 between are interpolated exactly as on the piano.
@@ -73,6 +90,8 @@ between are interpolated exactly as on the piano.
 | `XYLOPHONE_PIANO` (`xylophone`) | Measured from the University of Iowa xylophone recordings (hard rubber mallets, free to use) | Used by `xylophone` |
 | `GLOCKENSPIEL_PIANO` (`glockenspiel`) | Measured from the University of Iowa glockenspiel recordings (plastic mallets, free to use) | Used by `glockenspiel` |
 | `CLASSICAL_GUITAR_PIANO` (`classical-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `nylon-guitar` |
+| `CONCERT_HARP_PIANO` (`concert-harp`) | Measured from the VCSL Concert Harp (CC0) | Used by `concert-harp-measured`, for comparison |
+| `TUBULAR_BELLS_PIANO` (`tubular-bells`) | Measured from the VCSL Tubular Bells 2 (CC0) | Used by `tubular-bells-measured`, for comparison |
 | `SALAMANDER_PIANO` (`salamander`) | Measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) | Used by `grand-piano` |
 
 Against its recordings, `SALAMANDER_PIANO` rebuilds notes with a median match of 3.5 dB. The first
@@ -96,6 +115,7 @@ node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings a
 node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # download one Iowa mallet set as three takes
 node tools/piano/fetch-iowa-guitar.mjs <dir>    # download the Iowa nylon-string guitar as three takes
 node tools/piano/fetch-salamander.mjs <dir>     # download the Salamander Grand Piano V3 as three takes
+node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>  # download a VCSL set (CC0) as takes
 ```
 
 1. **Get three takes**, `soft.wav`, `medium.wav` and `hard.wav`, in one folder: from a free set (the
@@ -189,8 +209,10 @@ sounds booked after their start time.
 The piano, mallet and guitar models are measured from University of Iowa Electronic Music Studios
 recordings, which are free to use for any project, without restrictions. `grand-piano` is
 measured from the Salamander Grand Piano V3 (Yamaha C5) by Alexander Holm, licensed
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); the recordings are downloaded for
-analysis and never ship.
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The harp and tubular bells are
+measured from the Versilian Community Sample Library by Versilian Studios, released as CC0 (public
+domain; credit not required, given here). The recordings are downloaded for analysis and never
+ship.
 
 ## Status and limits
 

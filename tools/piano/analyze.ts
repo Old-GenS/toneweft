@@ -58,12 +58,14 @@ export const MODAL_PARTIALS = 12;
 /**
  * Struck bars put their modes wherever the shape says, not near whole multiples, so find them by
  * peak-picking instead of following the string formula. Returns up to MODAL_PARTIALS frequencies,
- * ascending and always starting with f0.
+ * ascending and always starting with f0 when `includeF0` is true. With `includeF0` false the
+ * candidates start just below f0 and f0 is not added, for tubes and bells whose written note has
+ * almost no energy of its own.
  */
-export function findModes(mags: Float64Array, binHz: number, f0: number, maxHz: number): number[] {
+export function findModes(mags: Float64Array, binHz: number, f0: number, maxHz: number, includeF0 = true): number[] {
   const loudest = Math.max(...mags);
   const floor = loudest * 10 ** (-50 / 20);
-  const from = Math.max(2, Math.ceil((1.15 * f0) / binHz));
+  const from = Math.max(2, Math.ceil(((includeF0 ? 1.15 : 0.9) * f0) / binHz));
   const to = Math.min(mags.length - 2, Math.floor(maxHz / binHz));
   const candidates: { hz: number; mag: number }[] = [];
   for (let k = from; k <= to; k += 1) {
@@ -84,6 +86,7 @@ export function findModes(mags: Float64Array, binHz: number, f0: number, maxHz: 
     if (kept.some((k) => Math.abs(k.hz - candidate.hz) < 0.2 * f0)) continue;
     kept.push(candidate);
   }
+  if (!includeF0) return kept.slice(0, MODAL_PARTIALS).map((c) => c.hz).sort((a, b) => a - b);
   const strongest = kept.slice(0, MODAL_PARTIALS - 1);
   return [f0, ...strongest.map((c) => c.hz)].sort((a, b) => a - b);
 }
@@ -280,10 +283,19 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   let b = 3e-4;
   let stiffnessFound = false;
   let modalPeak: { bin: number; mag: number } | null = null;
+  let noFundamental = false;
   if (mode === 'modal') {
     modalPeak = peakIn(steady, (nominal * 2 ** (-60 / 1200)) / binHz, (nominal * 2 ** (60 / 1200)) / binHz);
     f0 = modalPeak.bin * binHz;
     b = 0;
+    // Struck tubes and bells sound a virtual pitch made by their upper partials, not by a
+    // fundamental at the written note. When the peak near the written note is that weak, measure
+    // the modes against the written note instead of pretending the peak is f0.
+    const loudest = Math.max(...steady);
+    if (modalPeak.mag < loudest * 10 ** (-30 / 20)) {
+      noFundamental = true;
+      f0 = nominal;
+    }
   } else {
     for (const [count, width] of [[6, 0.3], [12, 0.15], [MAX_PARTIALS, 0.1]] as const) {
       const fit = fitStiffness(findPartials(steady, binHz, f0, b, count, width));
@@ -306,7 +318,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     const from = Math.max(1, Math.floor((0.75 * f0) / binHz));
     const to = Math.min(steady.length - 1, Math.ceil((1.25 * f0) / binHz));
     for (let k = from; k <= to; k += 1) around.push(steady[k]);
-    if (modalPeak!.mag < 4 * median(around)) warnings.push(`no clear fundamental near ${noteName(midi)}`);
+    if (!noFundamental && modalPeak!.mag < 4 * median(around)) warnings.push(`no clear fundamental near ${noteName(midi)}`);
   } else if (Math.abs(cents) > 60) {
     const heard = Math.round(69 + 12 * Math.log2(f0 / 440));
     warnings.push(`sounds like ${noteName(heard)}, not ${noteName(midi)} (${cents.toFixed(0)} cents): a skipped or extra note in the take?`);
@@ -334,7 +346,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   const quietLimit = Math.max(2, Math.round((0.5 * sampleRate) / hop));
   const targets: { n: number; hz: number; lo: number; hi: number }[] = [];
   if (mode === 'modal') {
-    for (const hz of findModes(steady, binHz, f0, Math.min(TOP_HZ, sampleRate * 0.45))) {
+    for (const hz of findModes(steady, binHz, f0, Math.min(TOP_HZ, sampleRate * 0.45), !noFundamental)) {
       const half = Math.max(2 * binHz, 0.03 * hz);
       targets.push({ n: targets.length + 1, hz, lo: (hz - half) / binHz, hi: (hz + half) / binHz });
     }

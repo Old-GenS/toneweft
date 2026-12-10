@@ -1,0 +1,14 @@
+# A short check for the measured concert harp: rolling arpeggios, soft then loud, ending on a chord (up to Bb5: chord tracks stop at C6).
+title: Harp Check (measured)
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: Eb major
+tempo: 76
+time: 4/4
+
+track harp role=chords inst=bank:concert-harp-measured
+| v=55 Eb2/8 Bb2/8 Eb3/8 G3/8 Bb3/8 Eb4/8 G4/8 Bb4/8 | v=55 C3/8 G3/8 C4/8 Eb4/8 G4/8 C5/8 Eb5/8 G5/8 | v=55 Ab2/8 Eb3/8 Ab3/8 C4/8 Eb4/8 Ab4/8 C5/8 Eb5/8 | v=55 Bb2/8 F3/8 Bb3/8 D4/8 F4/8 Bb4/8 D5/8 F5/8 |
+| v=100 Eb2/8 Bb2/8 Eb3/8 G3/8 Bb3/8 Eb4/8 G4/8 Bb4/8 | v=100 F2/8 C3/8 F3/8 Ab3/8 C4/8 F4/8 Ab4/8 C5/8 | v=100 Bb2/8 F3/8 Bb3/8 D4/8 F4/8 Bb4/8 D5/8 F5/8 | v=100 [Eb2 Bb2 Eb3 G3 Bb3 Eb4 G4 Bb4 Eb5 G5 Bb5]/1 |

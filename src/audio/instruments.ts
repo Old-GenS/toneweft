@@ -8,6 +8,8 @@ import { VIBRAPHONE_PIANO } from './piano-models/vibraphone';
 import { XYLOPHONE_PIANO } from './piano-models/xylophone';
 import { GLOCKENSPIEL_PIANO } from './piano-models/glockenspiel';
 import { CLASSICAL_GUITAR_PIANO } from './piano-models/classical-guitar';
+import { CONCERT_HARP_PIANO } from './piano-models/concert-harp';
+import { TUBULAR_BELLS_PIANO } from './piano-models/tubular-bells';
 import { SALAMANDER_PIANO } from './piano-models/salamander';
 
 export const LEADS: Record<string, Patch> = {
@@ -269,6 +271,11 @@ export const KEYS: Record<string, Patch> = {
   'fm-bells': synth({ name: 'FM bells', oscs: [osc('sine', 0, 0, 1)],
     fm: { ratio: 1.4, index: 4, decay: 2.5, sustain: 0.1, velocity: 0.5 },
     env: env(0.001, 3, 0, 2), gain: 0.22 }),
+  // Tubular bells: measured from the VCSL tubular bells (CC0), partials measured against the
+  // written note, to compare with `fm-bells`.
+  'tubular-bells-measured': synth({ name: 'Tubular bells (measured)', oscs: [],
+    piano: { level: 1, model: TUBULAR_BELLS_PIANO },
+    env: env(0.001, 0.1, 1, 2), gain: 0.46 }),
   // Ambient: a music box. A sine with a soft fourth-harmonic tine that rings out and fades, no sustain.
   'music-box': synth({ name: 'Music box', oscs: [osc('sine', 0, 0, 0.8), osc('sine', 2, 0, 0.18)],
     env: env(0.002, 2.2, 0, 1.6), gain: 0.2, sends: { reverb: 1.4, delay: 0.5 } }),
@@ -294,6 +301,11 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: 0, level: 1, decay: 3.5, brightness: 0.25, pick: 0.35 },
     env: env(0.002, 4, 0.5, 0.8), filter: { type: 'lowpass', hz: 3500, q: 0.5, envAmount: 1.2, envDecay: 0.3 },
     gain: 0.54, sends: { reverb: 1, delay: 0.3 } }),
+  // Concert harp: measured from the VCSL concert harp (CC0), at the written pitch, to compare
+  // with `concert-harp`.
+  'concert-harp-measured': synth({ name: 'Concert harp (measured)', oscs: [],
+    piano: { level: 1, model: CONCERT_HARP_PIANO },
+    env: env(0.001, 0.1, 1, 0.8), gain: 0.15, sends: { reverb: 1, delay: 0.3 } }),
   // Pizzicato strings: a short plucked string with a quick, muted ring.
   'pizzicato': synth({ name: 'Pizzicato strings', oscs: [],
     string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },
