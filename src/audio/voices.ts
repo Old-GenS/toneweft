@@ -406,7 +406,7 @@ export function playSynth(
   // The modelled piano is voiced like the string: one rendered buffer per pitch and velocity step.
   const piano = patch.piano;
   if (piano) {
-    const buffer = pianoBuffer(kit, piano, midi, velocity);
+    const buffer = pianoBuffer(kit, piano, midi + 12 * (piano.octave ?? 0), velocity);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const level = ctx.createGain();
@@ -507,7 +507,7 @@ function pianoBuffer(kit: VoiceKit, piano: NonNullable<SynthPatch['piano']>, mid
  */
 export function warmPiano(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): boolean {
   if (!patch.piano) return false;
-  pianoBuffer(kit, patch.piano, midi, velocity);
+  pianoBuffer(kit, patch.piano, midi + 12 * (patch.piano.octave ?? 0), velocity);
   return true;
 }
 

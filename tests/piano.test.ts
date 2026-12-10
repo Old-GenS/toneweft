@@ -12,6 +12,10 @@ import {
 } from '../src/audio/piano';
 import type { PianoModel } from '../src/audio/piano';
 import { IOWA_PIANO } from '../src/audio/piano-models/iowa';
+import { GLOCKENSPIEL_PIANO } from '../src/audio/piano-models/glockenspiel';
+import { MARIMBA_PIANO } from '../src/audio/piano-models/marimba';
+import { VIBRAPHONE_PIANO } from '../src/audio/piano-models/vibraphone';
+import { XYLOPHONE_PIANO } from '../src/audio/piano-models/xylophone';
 import { encodeWav } from '../src/audio/wav';
 import { analyzeNote, beatDepth, fitDecay } from '../tools/piano/analyze';
 import { peakIn, spectrum } from '../tools/piano/dsp';
@@ -107,6 +111,21 @@ describe('piano measured ratios and single-body models', () => {
       const hz = f0 * ratio;
       const peak = peakIn(mags, (hz * 0.995) / binHz, (hz * 1.005) / binHz);
       expect(Math.abs(peak.bin * binHz - hz) / hz).toBeLessThan(0.005);
+    }
+  });
+
+  it('plays each mallet model at its measured ratios', () => {
+    for (const model of [MARIMBA_PIANO, VIBRAPHONE_PIANO, XYLOPHONE_PIANO, GLOCKENSPIEL_PIANO]) {
+      expect(model.unison).toBe(false);
+      for (const anchor of model.anchors) {
+        expect(anchor.ratios, `${model.name} ${anchor.midi}`).toBeDefined();
+        expect(anchor.ratios!.length, `${model.name} ${anchor.midi}`).toBe(anchor.partials.length);
+      }
+      const midi = model.anchors[Math.floor(model.anchors.length / 2)].midi;
+      const samples = pianoSamples(44100, midi, 80, model, 1);
+      expect(samples.length, model.name).toBe(44100);
+      const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+      expect(Math.abs(peak - 1), model.name).toBeLessThan(1e-6);
     }
   });
 

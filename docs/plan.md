@@ -688,6 +688,11 @@ Full notes in [piano.md](piano.md).
   8 ms slices; `dispose()` stops it.
 - **`grand-piano` uses the Iowa model** (median 4.0 dB against the recordings, vs 12.6 dB for the
   hand-set model).
+- **Mallets measured from Iowa with the modal analysis.** `marimba`, `vibraphone` and `xylophone`
+  are new bank ids from the Iowa recordings, and `glockenspiel` was replaced in place (id kept,
+  still an octave up); `xylophone` also sounds an octave above the written note. The models use
+  measured struck-bar partial ratios on a single body, and the fetch script is
+  `tools/piano/fetch-iowa-mallets.mjs`.
 
 ### Open
 

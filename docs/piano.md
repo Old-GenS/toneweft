@@ -46,12 +46,22 @@ For instruments whose modes are not a stretched string series, `analyze --mode m
 by peak-picking the measured spectrum, tracks and fits each one, and writes the ratios and a
 single-body model. `--mode piano` remains the default.
 
+The mallet models use this mode and are used by the bank ids `marimba` and `vibraphone` at the
+written pitch, and `xylophone` and `glockenspiel` an octave above it. Fetch their recordings with
+`node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>`. Against the Iowa takes they rebuild
+with a median match of 2.1 dB (marimba), 1.5 dB (vibraphone), 2.2 dB (xylophone) and 1.7 dB
+(glockenspiel).
+
 ## Models
 
 | Model | Source | Status |
 |---|---|---|
 | `DEFAULT_PIANO` (`hand`) | Set by hand from piano acoustics | Default for a `piano:` patch with no model |
 | `IOWA_PIANO` (`iowa`) | Measured from the University of Iowa piano recordings (Steinway B, free to use) | Used by `grand-piano` |
+| `MARIMBA_PIANO` (`marimba`) | Measured from the University of Iowa marimba recordings (yarn mallets, free to use) | Used by `marimba` |
+| `VIBRAPHONE_PIANO` (`vibraphone`) | Measured from the University of Iowa vibraphone recordings (sustain, free to use) | Used by `vibraphone` |
+| `XYLOPHONE_PIANO` (`xylophone`) | Measured from the University of Iowa xylophone recordings (hard rubber mallets, free to use) | Used by `xylophone` |
+| `GLOCKENSPIEL_PIANO` (`glockenspiel`) | Measured from the University of Iowa glockenspiel recordings (plastic mallets, free to use) | Used by `glockenspiel` |
 
 Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
 hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
@@ -66,6 +76,7 @@ npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio
 npm run piano -- analyze <dir> --name <id> --mode modal  # struck bars: peak-pick partial ratios
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
 node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings as three takes (needs ffmpeg)
+node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # download one Iowa mallet set as three takes
 ```
 
 1. **Get three takes**, `soft.wav`, `medium.wav` and `hard.wav`, in one folder: from a free set (the

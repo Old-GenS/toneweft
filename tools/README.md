@@ -128,6 +128,7 @@ npm run piano -- notes
 npm run piano -- analyze <dir> --name <id>
 npm run piano -- compare <dir>
 node tools/piano/fetch-standin.mjs <dir>
+node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>
 ```
 
 `analyze` splits `soft.wav`, `medium.wav` and `hard.wav` in `<dir>` into notes at the strikes,
@@ -135,8 +136,9 @@ measures each note (tuning, string stiffness, per-partial two-stage decay, uniso
 and writes the model to `src/audio/piano-models/<id>.ts` and split points, measurements and match
 scores to `<dir>/analysis.json`. `compare` serves a page that plays each recording against its
 rebuild. `fetch-standin.mjs` downloads the University of Iowa piano notes and joins them into the
-same three takes. These run in Node (24+, which runs the TypeScript directly) and do not ship in
-the package. The recording checklist is in [docs/piano.md](../docs/piano.md).
+same three takes. `fetch-iowa-mallets.mjs` does the same for one mallet instrument: marimba,
+vibraphone, xylophone or glockenspiel. These run in Node (24+, which runs the TypeScript directly)
+and do not ship in the package. The recording checklist is in [docs/piano.md](../docs/piano.md).
 
 ## Browser checks
 

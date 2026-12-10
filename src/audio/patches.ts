@@ -103,13 +103,14 @@ export interface SynthPatch {
     brightness: number;  // 0 (mellow, plain averaging) to 1 (bright, metallic)
     pick: number;        // pick position, 0.05 (near the bridge, thin) to 0.5 (middle, round)
   };
-  /** A modelled piano: each note is rendered from a PianoModel (partials, decays, unison strings,
-   *  hammer knock) and voiced with the oscillators, through the same filter and envelope. Velocity
-   *  changes its tone as well as its level. Leave `env.sustain` at 1 so the note's own decay shapes
-   *  it and the release acts as the damper. */
+  /** A modelled piano or struck bar: each note is rendered from a PianoModel (partials, decays,
+   *  unison strings or measured struck-bar ratios, hammer knock) and voiced with the oscillators,
+   *  through the same filter and envelope. Velocity changes its tone as well as its level. Leave
+   *  `env.sustain` at 1 so the note's own decay shapes it and the release acts as the damper. */
   piano?: {
     level: number;       // like Osc.level
     model?: PianoModel;  // default DEFAULT_PIANO, the hand-set model
+    octave?: number;     // octaves above the written note it sounds; default 0
   };
   /** Formant bands: the oscillators and string pass through these band-pass filters in parallel,
    *  summed, before drive, filter, and envelope. Fixed frequencies make a vowel or a reed body. */

@@ -4,6 +4,10 @@
 import { drums, env, osc, synth, VOWELS } from './patches';
 import type { Patch } from './patches';
 import { IOWA_PIANO } from './piano-models/iowa';
+import { MARIMBA_PIANO } from './piano-models/marimba';
+import { VIBRAPHONE_PIANO } from './piano-models/vibraphone';
+import { XYLOPHONE_PIANO } from './piano-models/xylophone';
+import { GLOCKENSPIEL_PIANO } from './piano-models/glockenspiel';
 
 export const LEADS: Record<string, Patch> = {
   // Synthwave lead: two detuned saws through a swept low-pass, with vibrato.
@@ -264,13 +268,26 @@ export const KEYS: Record<string, Patch> = {
   'fm-bells': synth({ name: 'FM bells', oscs: [osc('sine', 0, 0, 1)],
     fm: { ratio: 1.4, index: 4, decay: 2.5, sustain: 0.1, velocity: 0.5 },
     env: env(0.001, 3, 0, 2), gain: 0.22 }),
-  // A glockenspiel: bright, high-ratio FM with a short metallic ring.
   // Ambient: a music box. A sine with a soft fourth-harmonic tine that rings out and fades, no sustain.
   'music-box': synth({ name: 'Music box', oscs: [osc('sine', 0, 0, 0.8), osc('sine', 2, 0, 0.18)],
     env: env(0.002, 2.2, 0, 1.6), gain: 0.2, sends: { reverb: 1.4, delay: 0.5 } }),
-  'glockenspiel': synth({ name: 'Glockenspiel', oscs: [osc('sine', 1, 0, 1)],
-    fm: { ratio: 3.5, index: 1.5, decay: 0.3, sustain: 0.02, velocity: 0.6 },
-    env: env(0.001, 1.4, 0, 1), gain: 0.22 }),
+  // A glockenspiel: measured from the Iowa recordings with plastic mallets. It sounds an octave
+  // above the written note, like the FM patch it replaces.
+  'glockenspiel': synth({ name: 'Glockenspiel', oscs: [],
+    piano: { level: 1, model: GLOCKENSPIEL_PIANO, octave: 1 },
+    env: env(0.001, 0.1, 1, 1.2), gain: 0.21 }),
+  // A marimba: measured from the Iowa recordings with yarn mallets, at the written pitch.
+  'marimba': synth({ name: 'Marimba', oscs: [],
+    piano: { level: 1, model: MARIMBA_PIANO },
+    env: env(0.001, 0.1, 1, 0.4), gain: 0.36 }),
+  // A vibraphone: measured from the Iowa recordings with sustain, at the written pitch.
+  'vibraphone': synth({ name: 'Vibraphone', oscs: [],
+    piano: { level: 1, model: VIBRAPHONE_PIANO },
+    env: env(0.001, 0.1, 1, 1.2), gain: 0.19 }),
+  // A xylophone: measured from the Iowa recordings with hard rubber mallets, an octave above written.
+  'xylophone': synth({ name: 'Xylophone', oscs: [],
+    piano: { level: 1, model: XYLOPHONE_PIANO, octave: 1 },
+    env: env(0.001, 0.1, 1, 0.3), gain: 0.87 }),
   // A concert harp: a plucked string with a long ring and a mellow, resonant filter.
   'concert-harp': synth({ name: 'Concert harp', oscs: [],
     string: { octave: 0, level: 1, decay: 3.5, brightness: 0.25, pick: 0.35 },
