@@ -717,6 +717,11 @@ Full notes in [piano.md](piano.md).
   keeps the old id. Modal mode measures a note with no energy at its written frequency (tubular bells)
   against the written note.
 
+- **Smoothed guitar decays.** Listening found the measured guitar ringing on certain notes. The
+  recordings themselves ring unevenly (high frets damp fast), and thinning let a few kept notes set
+  the ring for their neighbours. `analyze --smooth-decays <semitones>` takes each partial's decay
+  times as the median over nearby notes before thinning; the guitar uses 6.
+
 ### Open
 
 - Measure the hammer knock, or tune it by ear.

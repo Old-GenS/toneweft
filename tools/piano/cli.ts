@@ -9,6 +9,8 @@
 //       stiffness, and stores them as ratios on a single-body model. --mode string fits a stiff
 //       string like the piano but on one string per note, with no unison beating.
 //       --step <n> thins the kept anchors to every nth note (keeping each take's range ends).
+//       --smooth-decays <semitones> replaces each anchor's decay times with the median over the
+//       anchors of its take within that many semitones, before thinning (for uneven recordings).
 //   npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
 //       Thins a generated model to every step-th measured note (default 3), keeping the lowest
 //       and highest anchor of each velocity so the range ends stay measured. --name renames the
@@ -62,6 +64,31 @@ function thinAnchors<T extends { midi: number; velocity: number }>(anchors: T[],
     keep.add(high);
   }
   return anchors.filter((a) => keep.has(a));
+}
+
+/**
+ * Each partial's decay times (and late-stage share) become the median over the anchors of the same
+ * take within `semitones`. Recorded notes can ring very unevenly (a guitar's high frets damp fast,
+ * a note played on another string rings on), and once the model is thinned the notes that happen to
+ * be kept would set the ring for their whole neighbourhood. Partial levels stay as measured.
+ */
+function smoothDecays(anchors: PianoAnchor[], semitones: number): PianoAnchor[] {
+  return anchors.map((anchor) => {
+    const near = anchors.filter((other) => other.velocity === anchor.velocity && Math.abs(other.midi - anchor.midi) <= semitones);
+    return {
+      ...anchor,
+      partials: anchor.partials.map((partial, i) => {
+        const measured = near.map((other) => other.partials[i]).filter((q) => q !== undefined && q.amp > 0);
+        if (measured.length === 0) return partial;
+        return {
+          ...partial,
+          decay1: median(measured.map((q) => q.decay1)),
+          decay2: median(measured.map((q) => q.decay2)),
+          mix: median(measured.map((q) => q.mix)),
+        };
+      }),
+    };
+  });
 }
 
 function parseStep(value: string | undefined): number | undefined {
@@ -144,6 +171,7 @@ function analyze(args: string[]): void {
   const mode = option(args, '--mode') ?? 'piano';
   if (mode !== 'piano' && mode !== 'modal' && mode !== 'string') throw new Error(`unknown mode: ${mode} (piano, modal or string)`);
   const step = parseStep(option(args, '--step'));
+  const smooth = option(args, '--smooth-decays') === undefined ? undefined : parseStep(option(args, '--smooth-decays'));
   const out = resolve(option(args, '--out') ?? join(REPO, 'src/audio/piano-models', `${name}.ts`));
   const takesFile = join(dir, 'takes.json');
   const listed: Record<string, string[]> = existsSync(takesFile) ? JSON.parse(readFileSync(takesFile, 'utf8')) : {};
@@ -220,7 +248,10 @@ function analyze(args: string[]): void {
     name,
     source,
     ...(mode !== 'piano' ? { unison: false } : {}),
-    anchors: step === undefined ? kept : thinAnchors(kept, step),
+    anchors: (() => {
+      const even = smooth === undefined ? kept : smoothDecays(kept, smooth);
+      return step === undefined ? even : thinAnchors(even, step);
+    })(),
   };
   writeModel(out, name, source, packPianoModel(model), step);
 

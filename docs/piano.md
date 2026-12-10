@@ -59,6 +59,14 @@ an octave below the written note like the other guitars. Fetch its takes with
 median match of 2.8 dB. It replaced a plucked-string (Karplus-Strong) patch of the same id after
 listening.
 
+The recorded guitar notes ring very unevenly: in one take, A3 fades in 0.4 s and E♭3 rings for
+10 s (C3–B3 come from the A string, so G3–B3 sit at the 10th–14th frets, which damp fast). After
+thinning, the notes that happen to be kept set the ring for their whole neighbourhood, so some notes
+rang on far longer than the ones next to them. The guitar is therefore analysed with
+`--smooth-decays 6`: each partial's decay times are the median over the notes of its take within six
+semitones, before thinning. The jump in ring (level at 1.5 s) between neighbouring notes went from
+29 dB at worst to 7 dB, with the median note's match to the recordings unchanged.
+
 The concert harp (`--mode string`) and tubular bells (`--mode modal`) come from the Versilian
 Community Sample Library (VCSL, CC0), fetched with
 `node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>`. They sit beside the patches
@@ -108,6 +116,7 @@ npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio
 npm run piano -- analyze <dir> --name <id> --mode modal  # struck bars: peak-pick partial ratios
 npm run piano -- analyze <dir> --name <id> --mode string # single strings: stiff string, no beating
 npm run piano -- analyze <dir> --name <id> --step 3      # keep every third measured anchor
+npm run piano -- analyze <dir> --name <id> --smooth-decays 6  # even out uneven ring times first
 npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
 npm run audition -- examples/listen             # listen to all the listening songs
