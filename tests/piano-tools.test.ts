@@ -1,0 +1,148 @@
+// The measuring tools' splitting, windowing and model-building steps (tools/piano), on synthetic
+// takes. The analysis of whole notes is covered in piano.test.ts.
+
+import { describe, expect, it } from 'vitest';
+import type { PianoAnchor } from '../src/audio/piano';
+import { noteLength, trackWindow } from '../tools/piano/analyze';
+import { leaveOut, smoothDecays, thinAnchors } from '../tools/piano/model';
+import { noteRange, parseNote } from '../tools/piano/notes';
+import { splitByGroups, splitBySilence, splitGuided } from '../tools/piano/split';
+
+const RATE = 48000;
+
+/** A plucked tone: six harmonics decaying with time constant `tau`, `cents` off equal temperament. */
+function pluck(midi: number, seconds: number, { cents = 0, tau = 0.4, level = 0.3 } = {}): Float32Array {
+  const f = 440 * 2 ** ((midi - 69) / 12 + cents / 1200);
+  return Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => {
+    const t = i / RATE;
+    let v = 0;
+    for (let h = 1; h <= 6; h += 1) v += Math.sin(2 * Math.PI * f * h * t) / h;
+    return level * v * Math.exp(-t / tau) * Math.min(1, i / 48);
+  });
+}
+
+/** Lays `parts` end to end, each at its start time (seconds), over `seconds` of silence or noise. */
+function lay(seconds: number, parts: [number, Float32Array][], noise = 0): Float32Array {
+  const out = new Float32Array(Math.round(seconds * RATE));
+  let seed = 11;
+  if (noise) {
+    for (let i = 0; i < out.length; i += 1) {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      out[i] = (seed / 4294967296 - 0.5) * noise;
+    }
+  }
+  for (const [at, part] of parts) {
+    const from = Math.round(at * RATE);
+    for (let i = 0; i < part.length && from + i < out.length; i += 1) out[from + i] += part[i];
+  }
+  return out;
+}
+
+const startsAt = (segments: { start: number }[]): number[] => segments.map((s) => Math.round((s.start / RATE) * 10) / 10);
+
+describe('note names', () => {
+  it('parses flats and sharps', () => {
+    expect([parseNote('C4'), parseNote('Eb4'), parseNote('F#2'), parseNote('A0')]).toEqual([60, 63, 42, 21]);
+    expect(() => parseNote('H2')).toThrow(/not a note name/);
+  });
+
+  it('expands a sample library range', () => {
+    expect(noteRange('C4Eb4')).toEqual(['C4', 'Db4', 'D4', 'Eb4']);
+    expect(noteRange('Bb5')).toEqual(['Bb5']);
+  });
+});
+
+describe('splitting edited takes', () => {
+  it('splits at exact digital silences, ignoring clicks', () => {
+    const click = new Float32Array(Math.round(0.05 * RATE)).fill(0.2);
+    const samples = lay(4.4, [[0.2, pluck(60, 0.8)], [1.5, click], [2, pluck(64, 0.8)], [3.2, pluck(67, 0.8)]]);
+    expect(startsAt(splitBySilence(samples, RATE, 3)!)).toEqual([0.2, 2, 3.2]);
+  });
+
+  it('gives up when the silences do not fit the note count', () => {
+    const samples = lay(3, [[0.2, pluck(60, 0.8)], [1.5, pluck(64, 0.8)]]);
+    expect(splitBySilence(samples, RATE, 3)).toBeNull();
+  });
+
+  it('splits joined files at their recorded starts, past longer silences inside a file', () => {
+    // File one: two notes with 3 s of silence between them, longer than the 1 s join.
+    const samples = lay(9, [[0.1, pluck(60, 0.8)], [3.9, pluck(62, 0.8)], [5.8, pluck(64, 0.8)], [7.2, pluck(65, 0.8)]]);
+    const starts = [0, Math.round(5.7 * RATE)];
+    const segments = splitByGroups(samples, RATE, [60, 62, 64, 65], [2, 2], starts);
+    expect(startsAt(segments)).toEqual([0.1, 3.9, 5.8, 7.2]);
+    expect(segments.map((s) => s.index)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('refuses groups without a start for each file', () => {
+    expect(() => splitByGroups(new Float32Array(RATE), RATE, [60, 62], [1, 1], [0])).toThrow(/2 groups but 1 starts/);
+  });
+});
+
+describe('splitting by pitch', () => {
+  it('aligns a take tuned 50 cents flat, past an extra pluck at A440 pitch', () => {
+    // The stray pluck is an E in tune with A440: read at A440 it matches the listed E better than
+    // the real E (50 cents flat) does. Only reading the take at its own tuning finds the real one.
+    const flat = { cents: -50 };
+    const samples = lay(10.5, [
+      [0.5, pluck(57, 1.8, flat)],
+      [2.5, pluck(60, 1.8, flat)],
+      [4.5, pluck(64, 1.8)],
+      [6.5, pluck(64, 1.8, flat)],
+      [8.5, pluck(67, 1.8, flat)],
+    ], 0.0005);
+    expect(startsAt(splitGuided(samples, RATE, [57, 60, 64, 67]))).toEqual([0.5, 2.5, 6.5, 8.5]);
+  });
+});
+
+describe('short-note windows', () => {
+  it('measures how long a note sounds', () => {
+    // 40 dB is a factor of 100 in amplitude: ln(100) time constants.
+    expect(noteLength(pluck(60, 2, { tau: 0.1 }), RATE)).toBeCloseTo(0.1 * Math.log(100), 1);
+    expect(noteLength(pluck(60, 1, { tau: 5 }), RATE)).toBeGreaterThan(0.95);
+  });
+
+  it('tracks a short pluck with a shorter window and hop than a ringing note', () => {
+    const ringing = trackWindow(pluck(48, 3, { tau: 1 }), RATE, 130.8, 8192);
+    const short = trackWindow(pluck(48, 1, { tau: 0.05 }), RATE, 130.8, 8192);
+    expect(ringing).toEqual({ size: 8192, hop: 8192 >> 3 });
+    expect(short.size).toBeLessThan(ringing.size);
+    expect(short.size).toBeGreaterThanOrEqual((3 * RATE) / 130.8);
+    expect(short.hop).toBeLessThan(ringing.hop);
+  });
+});
+
+describe('building a model from measured notes', () => {
+  const anchor = (midi: number, velocity: number, decay1: number): PianoAnchor => ({
+    midi,
+    velocity,
+    inharmonicity: 1e-4,
+    cents: 0,
+    beat: 0,
+    hammer: { level: 0, hz: 1000, decay: 0.01 },
+    partials: [{ amp: 1 + midi / 100, decay1, decay2: decay1 * 4, mix: 0.2 }],
+  });
+
+  it('keeps every step-th note and each velocity\'s range ends', () => {
+    const anchors = [40, 41, 42, 43, 44, 45, 46].flatMap((midi) => [anchor(midi, 40, 1), anchor(midi, 80, 1)]).filter((a) => a.velocity === 80 || a.midi <= 44);
+    const kept = thinAnchors(anchors, 3).map((a) => `${a.midi}@${a.velocity}`);
+    expect(kept).toEqual(['40@40', '40@80', '42@40', '42@80', '44@40', '45@80', '46@80']);
+  });
+
+  it('smooths decays across neighbours of the same take, keeping levels', () => {
+    const anchors = [anchor(60, 80, 1), anchor(61, 80, 9), anchor(62, 80, 2), anchor(61, 40, 5)];
+    const smoothed = smoothDecays(anchors, 1);
+    expect(smoothed[1].partials[0].decay1).toBe(2); // median of 1, 9, 2
+    expect(smoothed[1].partials[0].amp).toBe(anchors[1].partials[0].amp);
+    expect(smoothed[3].partials[0].decay1).toBe(5); // the soft take is its own neighbourhood
+  });
+
+  it('leaves out badly rebuilt notes and wrong notes, but not intonation with --in-tune', () => {
+    const note = (match: number, cents = 0, warnings: string[] = []) => ({ match, cents, warnings });
+    expect(leaveOut(note(4), false, 0)).toBe(false);
+    expect(leaveOut(note(11), false, 0)).toBe(true);
+    const offPitch = note(4, -120, ['sounds like B3']);
+    expect(leaveOut(offPitch, false, 0)).toBe(true);
+    expect(leaveOut(offPitch, true, 0)).toBe(false);
+    expect(leaveOut(offPitch, true, 50)).toBe(true); // 170 cents from the take's tuning
+  });
+});
