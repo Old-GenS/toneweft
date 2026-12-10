@@ -141,7 +141,7 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano):
+The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments):
 
 ```bash
 npm install --save-exact toneweft
