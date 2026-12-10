@@ -32,7 +32,7 @@ import { packPianoModel, pianoSamples } from '../../src/audio/piano.ts';
 import { analyzeNote, pitchCents, type NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 import { matchError } from './match.ts';
-import { LAYERS, NOTES, noteHz, noteName } from './notes.ts';
+import { LAYERS, NOTES, noteHz, noteName, parseNote } from './notes.ts';
 import { splitByGroups, splitBySilence, splitGuided, type Segment } from './split.ts';
 import { readWav } from './wav.ts';
 
@@ -134,14 +134,6 @@ function writeModel(out: string, name: string, source: string, packed: PackedPia
     `export const ${constant}: PianoModel = unpackPianoModel(JSON.parse('${JSON.stringify(packed).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'));`,
     '',
   ].join('\n'));
-}
-
-function parseNote(name: string): number {
-  const match = /^([A-G])(b|#)?(-?\d)$/.exec(name.trim());
-  if (!match) throw new Error(`not a note name: ${name}`);
-  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[match[1] as 'C'];
-  const accidental = match[2] === 'b' ? -1 : match[2] === '#' ? 1 : 0;
-  return base + accidental + (Number(match[3]) + 1) * 12;
 }
 
 /** Median of each note's value across the layers it was measured in. */

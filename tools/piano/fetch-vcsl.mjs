@@ -10,21 +10,13 @@
 // The download- temp directory is always removed. A missing file is skipped with a warning.
 // Needs ffmpeg and curl.
 
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { download, inWorkDir, joinTake, toNoteWav, writeTakes } from './fetch.ts';
+import { parseNote } from './notes.ts';
 
 const BASE = 'https://raw.githubusercontent.com/sgossner/VCSL/master/';
 const NOTE_SECONDS = 7;
-
-const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
-/** A note name with flats, like "Eb4", as a MIDI note (middle C is C4). */
-function parseNote(name) {
-  const match = /^([A-G])(b|#)?(-?\d)$/.exec(name);
-  if (!match) throw new Error(`not a note name: ${name}`);
-  return NAMES[match[1]] + (match[2] === 'b' ? -1 : match[2] === '#' ? 1 : 0) + (Number(match[3]) + 1) * 12;
-}
 
 /** One note and the VCSL file that holds it. */
 function entry(note, file) {
@@ -124,12 +116,6 @@ const INSTRUMENTS = {
   },
 };
 
-/** ffmpeg's volumedetect report for a file (it writes to stderr). */
-function volumeReport(file) {
-  const result = spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
-  return result.stderr;
-}
-
 const [instrument, outArg] = process.argv.slice(2);
 const spec = INSTRUMENTS[instrument];
 if (!spec || !outArg) {
@@ -137,44 +123,24 @@ if (!spec || !outArg) {
   process.exit(1);
 }
 
-const out = resolve(outArg);
-mkdirSync(out, { recursive: true });
-const work = mkdtempSync(join(out, 'download-'));
-const played = Object.fromEntries(Object.keys(spec.takes).map((take) => [take, []]));
-
-try {
+inWorkDir(outArg, (work, out) => {
+  const played = {};
   for (const [take, entries] of Object.entries(spec.takes)) {
+    played[take] = [];
     const ordered = [...entries].sort((a, b) => parseNote(a.note) - parseNote(b.note));
     const parts = [];
     for (const { note, file } of ordered) {
       const source = join(work, file);
+      if (!download(BASE + encodeURI(spec.folder + file), source)) continue;
       const wav = join(work, `${take}-${parseNote(note)}.wav`);
-      try {
-        execFileSync('curl', ['-sfL', '--retry', '3', '-o', source, BASE + encodeURI(spec.folder + file)], { timeout: 300_000 });
-      } catch {
-        console.warn(`missing ${file}: left out of the take`);
-      }
-      if (!existsSync(source)) continue;
-      // Mono, the lead-in trimmed up to the strike (20 dB under the file's own peak), cut to
-      // NOTE_SECONDS with a short fade so the next note starts over the end of this one's ring.
-      const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(volumeReport(source))?.[1] ?? -20);
-      const highpass = spec.highpass ? `highpass=f=${spec.highpass},` : '';
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', source, '-ac', '1', '-ar', '48000',
-        '-af', `${highpass}silenceremove=start_periods=1:start_threshold=${peak - 20}dB:start_silence=0.01,apad,atrim=0:${NOTE_SECONDS},afade=t=out:st=${NOTE_SECONDS - 0.3}:d=0.3`,
-        '-c:a', 'pcm_f32le', wav]);
+      toNoteWav(source, wav, NOTE_SECONDS, spec.highpass ? `highpass=f=${spec.highpass}` : undefined);
       rmSync(source);
       parts.push(wav);
       played[take].push(note);
       process.stdout.write('.');
     }
-    const list = join(work, `${take}.txt`);
-    writeFileSync(list, parts.map((part) => `file '${part}'`).join('\n'));
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list,
-      '-c:a', 'pcm_s24le', join(out, `${take}.wav`)]);
-    for (const part of parts) rmSync(part);
+    joinTake(parts, join(out, `${take}.wav`), work);
     console.log(` ${take}.wav (${played[take].length} notes)`);
   }
-  writeFileSync(join(out, 'takes.json'), `${JSON.stringify(played, null, 2)}\n`);
-} finally {
-  rmSync(work, { recursive: true, force: true });
-}
+  writeTakes(out, played);
+});

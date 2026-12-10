@@ -24,6 +24,25 @@ export function noteName(midi: number): string {
   return `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 }
 
+const PITCH_CLASS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** A note name with a flat or sharp, like "Eb4" or "F#2", as a MIDI note (middle C is C4). */
+export function parseNote(name: string): number {
+  const match = /^([A-G])(b|#)?(-?\d)$/.exec(name.trim());
+  if (!match) throw new Error(`not a note name: ${name}`);
+  const accidental = match[2] === 'b' ? -1 : match[2] === '#' ? 1 : 0;
+  return PITCH_CLASS[match[1]] + accidental + (Number(match[3]) + 1) * 12;
+}
+
+/** A range as sample libraries name it, like "C4B4" or "Eb5", as the note names it covers. */
+export function noteRange(range: string): string[] {
+  const match = /^([A-G](?:b|#)?-?\d)([A-G](?:b|#)?-?\d)?$/.exec(range);
+  if (!match) throw new Error(`bad range: ${range}`);
+  const first = parseNote(match[1]);
+  const last = match[2] ? parseNote(match[2]) : first;
+  return Array.from({ length: last - first + 1 }, (_, i) => noteName(first + i));
+}
+
 /** Equal-tempered frequency at A4 = 440 Hz. */
 export function noteHz(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);

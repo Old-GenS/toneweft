@@ -144,7 +144,8 @@ rebuild. `fetch-standin.mjs` downloads the University of Iowa piano notes and jo
 same three takes. `fetch-iowa-mallets.mjs` does the same for one mallet instrument: marimba,
 vibraphone, xylophone or glockenspiel. `fetch-iowa-guitar.mjs` downloads the University of Iowa
 nylon-string guitar notes as the same three takes. `fetch-salamander.mjs` downloads the Salamander
-Grand Piano V3 (about 742 MB, CC BY 3.0) and does the same. `thin` reduces a generated model to
+Grand Piano V3 (about 742 MB, CC BY 3.0) and does the same. The fetch scripts share their
+download, convert and join steps in `tools/piano/fetch.ts`, and note names in `notes.ts`. `thin` reduces a generated model to
 every third measured note (keeping each velocity's range ends) for the models that measured every
 semitone. These run in Node (24+, which runs the TypeScript directly) and do not ship in the
 package. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
