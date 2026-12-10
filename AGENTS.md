@@ -44,7 +44,7 @@ npm run levels -- saw-lead:67        # patch level check
 npm run patch-levels                 # playing loudness of every patch at vol=1
 npm run patch-levels -- --write      # regenerate docs/patch-levels.md and the library table
 npm run timbre -- synthwave saw-lead # patch timbre check
-npm run piano -- analyze <dir> --name <id>  # measure piano takes into a model (docs/piano.md)
+npm run piano -- analyze <dir> --name <id>  # measure instrument takes into a model (docs/measured-instruments.md)
 npm run piano -- compare <dir>       # listen: recordings vs rebuilt notes
 ```
 
@@ -194,10 +194,11 @@ command and that its example song parses.
   document why it is generally useful.
 - Test style role maps and instrument ids with `tests/styles.test.ts` and `tests/instruments.test.ts`.
 - Do not make every song/style use the same favourite lead or kit.
-- The modelled piano (`piano:` in a patch, `src/audio/piano.ts`) is synthesized from a table of
-  measured numbers, not samples. Measured models in `src/audio/piano-models/` are generated; do not
+- Measured instruments (`grand-piano`, the mallets, `nylon-guitar`, `concert-harp`, `fm-bells`; the
+  `piano:` field in a patch, `src/audio/piano.ts`) are synthesized from tables of measured numbers,
+  not samples. A measured patch replaces an existing one only after it wins a listening test. Measured models in `src/audio/piano-models/` are generated; do not
   edit them by hand, re-run `npm run piano -- analyze`. Recordings and `analysis.json` never go in
-  the repo. Workflow and recording checklist: [docs/piano.md](docs/piano.md).
+  the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
 
 ## Audio changes
 

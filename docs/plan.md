@@ -655,9 +655,9 @@ sounding one. `dispose()` stops every voice and leaves the context open.
   buses. The player's envelope matches those helpers, so the next step is to move its effect
   definitions into `.sfx` files and call `Sfx` while keeping its mixer.
 
-## 18. Modelled piano
+## 18. Measured instruments
 
-Full notes in [piano.md](piano.md).
+Full notes in [measured-instruments.md](measured-instruments.md).
 
 ### Decisions
 
@@ -712,10 +712,10 @@ Full notes in [piano.md](piano.md).
   sounded better and lost the bell-like ring (the Iowa recordings carry their room). `grand-piano`
   uses it, and the Iowa model was removed from the library (2026-12-09).
 
-- **Harp and tubular bells from VCSL (CC0)**, added as `concert-harp-measured` and
-  `tubular-bells-measured` beside `concert-harp` and `fm-bells` for comparison; whichever wins by ear
-  keeps the old id. Modal mode measures a note with no energy at its written frequency (tubular bells)
-  against the written note.
+- **Harp and tubular bells from VCSL (CC0).** First added as `concert-harp-measured` and
+  `tubular-bells-measured` beside `concert-harp` and `fm-bells`; both won by ear (2026-12-09) and
+  took over those ids (`fm-bells` keeps its id though it is now tubular bells). Modal mode measures a
+  note with no energy at its written frequency (tubular bells) against the written note.
 
 - **Smoothed guitar decays.** Listening found the measured guitar ringing on certain notes. The
   recordings themselves ring unevenly (high frets damp fast), and thinning let a few kept notes set
@@ -726,6 +726,6 @@ Full notes in [piano.md](piano.md).
 
 - Measure the hammer knock, or tune it by ear.
 - Short plucks (pizzicato strings, double bass): the analysis needs shorter windows and a match score
-  over the note's own length before they measure (see piano.md).
+  over the note's own length before they measure (see measured-instruments.md).
 - Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
   `fm-rhodes` stays until a recording is available.

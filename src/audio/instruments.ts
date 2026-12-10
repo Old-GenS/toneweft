@@ -209,7 +209,7 @@ export const KEYS: Record<string, Patch> = {
   // rendered from partials that sit slightly sharp (string stiffness), fade in two stages, beat
   // across two or three strings and start with a hammer knock. Velocity changes the tone. The
   // numbers are measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander
-  // Holm, CC BY 3.0); see docs/piano.md.
+  // Holm, CC BY 3.0); see docs/measured-instruments.md.
   'grand-piano': synth({ name: 'Grand piano', oscs: [],
     piano: { level: 1, model: SALAMANDER_PIANO },
     env: env(0.001, 0.1, 1, 0.3),
@@ -267,13 +267,10 @@ export const KEYS: Record<string, Patch> = {
   'fm-rhodes': synth({ name: 'FM Rhodes', oscs: [osc('sine', 0, 0, 1), osc('sine', 0, 7, 0.35)],
     fm: { ratio: 1, index: 2.2, decay: 1.2, sustain: 0.15, velocity: 0.8, targets: [0] },
     env: env(0.003, 2.5, 0.12, 0.6), gain: 0.25, sends: { reverb: 0.8, delay: 0.4 } }),
-  // A bell: inharmonic FM (ratio 1.4) that rings long and decays.
-  'fm-bells': synth({ name: 'FM bells', oscs: [osc('sine', 0, 0, 1)],
-    fm: { ratio: 1.4, index: 4, decay: 2.5, sustain: 0.1, velocity: 0.5 },
-    env: env(0.001, 3, 0, 2), gain: 0.22 }),
-  // Tubular bells: measured from the VCSL tubular bells (CC0), partials measured against the
-  // written note, to compare with `fm-bells`.
-  'tubular-bells-measured': synth({ name: 'Tubular bells (measured)', oscs: [],
+  // Tubular bells: measured from the VCSL tubular bells (Versilian Community Sample Library, CC0),
+  // their partials measured against the written note. The id stays `fm-bells` (it was an FM bell
+  // before) so songs and styles that use it keep working.
+  'fm-bells': synth({ name: 'Tubular bells', oscs: [],
     piano: { level: 1, model: TUBULAR_BELLS_PIANO },
     env: env(0.001, 0.1, 1, 2), gain: 0.46 }),
   // Ambient: a music box. A sine with a soft fourth-harmonic tine that rings out and fades, no sustain.
@@ -296,16 +293,11 @@ export const KEYS: Record<string, Patch> = {
   'xylophone': synth({ name: 'Xylophone', oscs: [],
     piano: { level: 1, model: XYLOPHONE_PIANO, octave: 1 },
     env: env(0.001, 0.1, 1, 0.3), gain: 0.87 }),
-  // A concert harp: a plucked string with a long ring and a mellow, resonant filter.
+  // A concert harp: measured from the VCSL concert harp (Versilian Community Sample Library, CC0),
+  // at the written pitch.
   'concert-harp': synth({ name: 'Concert harp', oscs: [],
-    string: { octave: 0, level: 1, decay: 3.5, brightness: 0.25, pick: 0.35 },
-    env: env(0.002, 4, 0.5, 0.8), filter: { type: 'lowpass', hz: 3500, q: 0.5, envAmount: 1.2, envDecay: 0.3 },
-    gain: 0.54, sends: { reverb: 1, delay: 0.3 } }),
-  // Concert harp: measured from the VCSL concert harp (CC0), at the written pitch, to compare
-  // with `concert-harp`.
-  'concert-harp-measured': synth({ name: 'Concert harp (measured)', oscs: [],
     piano: { level: 1, model: CONCERT_HARP_PIANO },
-    env: env(0.001, 0.1, 1, 0.8), gain: 0.15, sends: { reverb: 1, delay: 0.3 } }),
+    env: env(0.001, 0.1, 1, 0.8), gain: 0.21, sends: { reverb: 1, delay: 0.3 } }),
   // Pizzicato strings: a short plucked string with a quick, muted ring.
   'pizzicato': synth({ name: 'Pizzicato strings', oscs: [],
     string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },

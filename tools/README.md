@@ -10,7 +10,7 @@ tests do not ship.
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
-| `piano/` | Measures piano recordings into a modelled-piano table, with a listening page (see docs/piano.md) |
+| `piano/` | Measures recordings of struck and plucked instruments (piano, mallets, guitar, harp, bells) into model tables, with a listening page (see docs/measured-instruments.md) |
 | `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
 
 A game project runs the installed package with `npx toneweft check <dir>`,
@@ -121,7 +121,7 @@ With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels
 `PATCH_LOUDNESS` table. Rerun it after changing a patch's gain or the audition phrases in
 `browser/patch-phrases.mjs`. The default style is Studio; name another style to measure there.
 
-## Modelled piano
+## Measured instruments
 
 ```bash
 npm run piano -- notes
@@ -146,7 +146,7 @@ nylon-string guitar notes as the same three takes. `fetch-salamander.mjs` downlo
 Grand Piano V3 (about 742 MB, CC BY 3.0) and does the same. `thin` reduces a generated model to
 every third measured note (keeping each velocity's range ends) for the models that measured every
 semitone. These run in Node (24+, which runs the TypeScript directly) and do not ship in the
-package. The recording checklist is in [docs/piano.md](../docs/piano.md).
+package. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
 
 ## Browser checks
 
