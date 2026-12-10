@@ -120,7 +120,7 @@ The initial extraction is complete:
 - sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
-- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, then 0.3.0 with the measured instruments); a GitHub commit install still works, `prepare` builds `dist/`
+- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, then 0.4.0 with measured plucked strings and the piano-to-measured rename); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
 - used from npm by Drumline Radio, Tabweft, Emberfall (all 7 songs and its sound effects) and Emberswarm
