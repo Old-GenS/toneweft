@@ -1,7 +1,7 @@
 // Turning measured anchors into a model: which notes to leave out, smoothing along the keyboard,
 // and thinning. Pure functions, used by the analyze and thin commands. Dev-only.
 
-import type { PianoAnchor } from '../../src/audio/piano.ts';
+import type { MeasuredAnchor } from '../../src/audio/measured.ts';
 import type { NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 
@@ -21,7 +21,7 @@ export function leaveOut(note: Pick<NoteReport, 'cents' | 'warnings'> & { match:
 }
 
 /** Median of each note's value across the layers it was measured in. */
-export function perNote(anchors: PianoAnchor[], pick: (a: PianoAnchor) => number): Map<number, number> {
+export function perNote(anchors: MeasuredAnchor[], pick: (a: MeasuredAnchor) => number): Map<number, number> {
   const byNote = new Map<number, number[]>();
   for (const a of anchors) {
     const value = pick(a);
@@ -48,7 +48,7 @@ export function smoothAcross(notes: number[], values: Map<number, number>, fallb
  * a note played on another string rings on), and once the model is thinned the notes that happen to
  * be kept would set the ring for their whole neighbourhood. Partial levels stay as measured.
  */
-export function smoothDecays(anchors: PianoAnchor[], semitones: number): PianoAnchor[] {
+export function smoothDecays(anchors: MeasuredAnchor[], semitones: number): MeasuredAnchor[] {
   return anchors.map((anchor) => {
     const near = anchors.filter((other) => other.velocity === anchor.velocity && Math.abs(other.midi - anchor.midi) <= semitones);
     return {

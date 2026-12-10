@@ -58,7 +58,6 @@ one into the `vol` for a target loudness.
 | muted-pluck | keys | -39 | lofi, studio |
 | pluck | keys | -41 | synthwave, studio |
 | pizzicato | keys | -41 | orchestral, studio |
-| pizzicato-measured | keys | -41 | studio |
 | stab | keys | -42 | techno, studio |
 | acid-arp | keys | -42 | techno, studio |
 | analog-synth | keys | -43 | cinematic, studio |
@@ -85,7 +84,6 @@ one into the `vol` for a target loudness.
 | sub-bass | basses | -21 | synthwave, studio |
 | warm-bass | basses | -22 | cinematic, studio |
 | string-bass | basses | -24 | lofi, studio |
-| string-bass-measured | basses | -24 | studio |
 | dx-bass | basses | -25 | studio |
 | synth-bass | basses | -28 | synthwave, studio |
 | low-strings | basses | -28 | orchestral, studio |

@@ -665,7 +665,7 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   and samples would break the "no runtime audio assets" rule (asset loading, size, text-only songs).
   Instead a piano is recorded once, measured, and only the measurements ship: per anchor note, the
   string stiffness, tuning stretch, each partial's level and two-stage decay, and the beating
-  between unison strings. `src/audio/piano.ts` rebuilds every note by additive synthesis.
+  between unison strings. `src/audio/measured.ts` rebuilds every note by additive synthesis.
 - **Rendered buffers, like the plucked string.** A note is rendered once per pitch and velocity
   step (six steps) and cached in the voice kit, then played through the patch's normal filter,
   envelope and sends. No new node types; works offline and live.
@@ -692,7 +692,7 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   are new bank ids from the Iowa recordings, and `glockenspiel` was replaced in place (id kept,
   still an octave up); `xylophone` also sounds an octave above the written note. The models use
   measured struck-bar partial ratios on a single body, and the fetch script is
-  `tools/piano/fetch-iowa-mallets.mjs`.
+  `tools/measure/fetch-iowa-mallets.mjs`.
 - **Pitch-guided take splitting.** The note list is known before the take is split, so `analyze`
   now picks the strike sequence whose pitches fit the notes with a dynamic program over strike
   candidates, instead of taking the N loudest rises. A stray bump or extra pluck with the wrong
@@ -705,7 +705,7 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   (2026-12-09). Its loudness is within 1 LU of the patch it replaced. Steel and electric guitars
   are unchanged.
 - **Thinned chromatic models.** The mallet and guitar models measured every semitone, three times
-  the needed anchors. `npm run piano -- thin` (and `analyze --step`) now keeps every third note plus
+  the needed anchors. `npm run measure -- thin` (and `analyze --step`) now keeps every third note plus
   each velocity's range ends, so the ends stay measured and the library bundle is smaller.
 - **Salamander replaces the Iowa piano.** The Salamander Grand Piano V3 (Yamaha C5, close-miked, by
   Alexander Holm, CC BY 3.0), measured the same way, was compared by ear with the Iowa piano,
@@ -725,12 +725,15 @@ Full notes in [measured-instruments.md](measured-instruments.md).
 - **Short plucks measured (2026-12-09).** The match score now ignores moments after a note has
   died, short notes get short windows, the splitter allows for a take's overall tuning and for
   out-of-tune players, and joined or edited takes can be split per file or at silences. Iowa
-  pizzicato strings and double bass are added as `pizzicato-measured` and `string-bass-measured`
-  for a listening test; whichever wins keeps `pizzicato` / `string-bass`.
+  pizzicato strings and double bass were added as `pizzicato-measured` and `string-bass-measured`
+  for a listening test; both won (2026-12-10) and took over `pizzicato` / `string-bass`.
+- **Renamed from piano to measured (0.4.0).** The models, patch field, constants and tools were
+  named after the piano though most are not pianos: `MeasuredModel`, `measured:`, `*_MODEL`,
+  `npm run measure`, `tools/measure/`. Old exported names and the `piano:` field stay as
+  deprecated aliases.
 
 ### Open
 
 - Measure the hammer knock, or tune it by ear.
-- Listen to `pizzicato-measured` and `string-bass-measured` against `pizzicato` and `string-bass`.
 - Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
   `fm-rhodes` stays until a recording is available.

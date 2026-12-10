@@ -3,7 +3,7 @@
 // restrictions") and joins them into one take per dynamic: one long WAV per take, one string per
 // octave so no note repeats, notes low to high within each string.
 //
-//   node tools/piano/fetch-iowa-guitar.mjs <out-dir>
+//   node tools/measure/fetch-iowa-guitar.mjs <out-dir>
 //
 // Needs ffmpeg. Writes <out-dir>/soft.wav, medium.wav and hard.wav (mono, 48 kHz, 24-bit), and
 // takes.json listing the notes each take holds, and deletes the downloads. Nothing here ships in
@@ -26,7 +26,7 @@ const TAKES = {
 
 const [outArg] = process.argv.slice(2);
 if (!outArg) {
-  console.error('usage: node tools/piano/fetch-iowa-guitar.mjs <out-dir>');
+  console.error('usage: node tools/measure/fetch-iowa-guitar.mjs <out-dir>');
   process.exit(1);
 }
 

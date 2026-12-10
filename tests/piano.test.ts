@@ -2,39 +2,39 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PIANO,
   OUTER_STRING_LEVEL,
-  packPianoModel,
-  pianoAnchorAt,
-  pianoSamples,
+  packMeasuredModel,
+  measuredAnchorAt,
+  measuredSamples,
   pianoStrings,
-  pianoVelocityStep,
+  measuredVelocityStep,
   stringShare,
-  unpackPianoModel,
-} from '../src/audio/piano';
-import type { PianoModel } from '../src/audio/piano';
-import { GLOCKENSPIEL_PIANO } from '../src/audio/piano-models/glockenspiel';
-import { MARIMBA_PIANO } from '../src/audio/piano-models/marimba';
-import { VIBRAPHONE_PIANO } from '../src/audio/piano-models/vibraphone';
-import { XYLOPHONE_PIANO } from '../src/audio/piano-models/xylophone';
-import { CLASSICAL_GUITAR_PIANO } from '../src/audio/piano-models/classical-guitar';
-import { CONCERT_HARP_PIANO } from '../src/audio/piano-models/concert-harp';
-import { TUBULAR_BELLS_PIANO } from '../src/audio/piano-models/tubular-bells';
-import { SALAMANDER_PIANO } from '../src/audio/piano-models/salamander';
-import { PIZZICATO_PIANO } from '../src/audio/piano-models/pizzicato';
-import { DOUBLE_BASS_PIANO } from '../src/audio/piano-models/double-bass';
+  unpackMeasuredModel,
+} from '../src/audio/measured';
+import type { MeasuredModel } from '../src/audio/measured';
+import { GLOCKENSPIEL_MODEL } from '../src/audio/measured-models/glockenspiel';
+import { MARIMBA_MODEL } from '../src/audio/measured-models/marimba';
+import { VIBRAPHONE_MODEL } from '../src/audio/measured-models/vibraphone';
+import { XYLOPHONE_MODEL } from '../src/audio/measured-models/xylophone';
+import { CLASSICAL_GUITAR_MODEL } from '../src/audio/measured-models/classical-guitar';
+import { CONCERT_HARP_MODEL } from '../src/audio/measured-models/concert-harp';
+import { TUBULAR_BELLS_MODEL } from '../src/audio/measured-models/tubular-bells';
+import { SALAMANDER_MODEL } from '../src/audio/measured-models/salamander';
+import { PIZZICATO_MODEL } from '../src/audio/measured-models/pizzicato';
+import { DOUBLE_BASS_MODEL } from '../src/audio/measured-models/double-bass';
 import { encodeWav } from '../src/audio/wav';
-import { analyzeNote, beatDepth, fitDecay } from '../tools/piano/analyze';
-import { peakIn, spectrum } from '../tools/piano/dsp';
-import { matchError } from '../tools/piano/match';
-import { NOTES, noteName } from '../tools/piano/notes';
-import { splitGuided, splitTake } from '../tools/piano/split';
-import { readWav } from '../tools/piano/wav';
+import { analyzeNote, beatDepth, fitDecay } from '../tools/measure/analyze';
+import { peakIn, spectrum } from '../tools/measure/dsp';
+import { matchError } from '../tools/measure/match';
+import { NOTES, noteName } from '../tools/measure/notes';
+import { splitGuided, splitTake } from '../tools/measure/split';
+import { readWav } from '../tools/measure/wav';
 
 const RATE = 48000;
 
 describe('piano synthesis', () => {
   it('renders deterministically, peak-normalised, for the note list', () => {
-    const a = pianoSamples(RATE, 60, 80, DEFAULT_PIANO, 1);
-    const b = pianoSamples(RATE, 60, 80, DEFAULT_PIANO, 1);
+    const a = measuredSamples(RATE, 60, 80, DEFAULT_PIANO, 1);
+    const b = measuredSamples(RATE, 60, 80, DEFAULT_PIANO, 1);
     expect(a.length).toBe(RATE);
     expect(a).toEqual(b);
     const peak = a.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
@@ -42,32 +42,32 @@ describe('piano synthesis', () => {
   });
 
   it('rings longer in the bass than in the treble', () => {
-    expect(pianoSamples(RATE, 33, 80, DEFAULT_PIANO).length).toBeGreaterThan(pianoSamples(RATE, 96, 80, DEFAULT_PIANO).length);
+    expect(measuredSamples(RATE, 33, 80, DEFAULT_PIANO).length).toBeGreaterThan(measuredSamples(RATE, 96, 80, DEFAULT_PIANO).length);
   });
 
   it('is brighter when struck harder', () => {
-    const soft = pianoAnchorAt(DEFAULT_PIANO, 60, 40);
-    const hard = pianoAnchorAt(DEFAULT_PIANO, 60, 115);
+    const soft = measuredAnchorAt(DEFAULT_PIANO, 60, 40);
+    const hard = measuredAnchorAt(DEFAULT_PIANO, 60, 115);
     const share = (amps: number[]): number => amps.slice(5).reduce((s, v) => s + v, 0) / amps.reduce((s, v) => s + v, 0);
     expect(share(hard.partials.map((p) => p.amp))).toBeGreaterThan(share(soft.partials.map((p) => p.amp)));
   });
 
   it('blends anchors between notes and velocities', () => {
-    const lo = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
-    const hi = pianoAnchorAt(DEFAULT_PIANO, 63, 80);
-    const mid = pianoAnchorAt(DEFAULT_PIANO, 61.5, 80);
+    const lo = measuredAnchorAt(DEFAULT_PIANO, 60, 80);
+    const hi = measuredAnchorAt(DEFAULT_PIANO, 63, 80);
+    const mid = measuredAnchorAt(DEFAULT_PIANO, 61.5, 80);
     expect(mid.beat).toBeCloseTo((lo.beat + hi.beat) / 2, 6);
     expect(mid.inharmonicity).toBeGreaterThan(lo.inharmonicity);
     expect(mid.inharmonicity).toBeLessThan(hi.inharmonicity);
     // Outside the measured range, the nearest anchor holds.
-    expect(pianoAnchorAt(DEFAULT_PIANO, 10, 1).partials).toEqual(pianoAnchorAt(DEFAULT_PIANO, 21, 40).partials);
+    expect(measuredAnchorAt(DEFAULT_PIANO, 10, 1).partials).toEqual(measuredAnchorAt(DEFAULT_PIANO, 21, 40).partials);
   });
 
   it('shares buffers across nearby velocities', () => {
-    expect(pianoVelocityStep(70)).toBe(pianoVelocityStep(75));
-    expect(pianoVelocityStep(20)).not.toBe(pianoVelocityStep(110));
-    expect(pianoVelocityStep(0)).toBeGreaterThan(0);
-    expect(pianoVelocityStep(500)).toBeLessThanOrEqual(127);
+    expect(measuredVelocityStep(70)).toBe(measuredVelocityStep(75));
+    expect(measuredVelocityStep(20)).not.toBe(measuredVelocityStep(110));
+    expect(measuredVelocityStep(0)).toBeGreaterThan(0);
+    expect(measuredVelocityStep(500)).toBeLessThanOrEqual(127);
   });
 
   it('strings notes like a grand: one, then two, then three strings', () => {
@@ -75,7 +75,7 @@ describe('piano synthesis', () => {
   });
 
   it('packs and unpacks a model to three significant figures', () => {
-    const unpacked = unpackPianoModel(packPianoModel(DEFAULT_PIANO));
+    const unpacked = unpackMeasuredModel(packMeasuredModel(DEFAULT_PIANO));
     expect(unpacked.anchors.length).toBe(DEFAULT_PIANO.anchors.length);
     const a = DEFAULT_PIANO.anchors[40];
     const b = unpacked.anchors[40];
@@ -91,12 +91,12 @@ describe('piano measured ratios and single-body models', () => {
       { model: DEFAULT_PIANO, midi: 30, sum: 8973.460608, s1000: 0.21935667, s30000: -0.00568887 },
       { model: DEFAULT_PIANO, midi: 60, sum: 8702.590347, s1000: 0.68514013, s30000: 0.10862201 },
       { model: DEFAULT_PIANO, midi: 90, sum: 3155.339789, s1000: 0.22422853, s30000: 0.00077887 },
-      { model: SALAMANDER_PIANO, midi: 30, sum: 11409.760524, s1000: -0.05314182, s30000: 0.12096024 },
-      { model: SALAMANDER_PIANO, midi: 60, sum: 6685.864769, s1000: 0.86247915, s30000: 0.10056053 },
-      { model: SALAMANDER_PIANO, midi: 90, sum: 4320.066853, s1000: 0.31945512, s30000: -0.02609030 },
+      { model: SALAMANDER_MODEL, midi: 30, sum: 11409.760524, s1000: -0.05314182, s30000: 0.12096024 },
+      { model: SALAMANDER_MODEL, midi: 60, sum: 6685.864769, s1000: 0.86247915, s30000: 0.10056053 },
+      { model: SALAMANDER_MODEL, midi: 90, sum: 4320.066853, s1000: 0.31945512, s30000: -0.02609030 },
     ];
     for (const { model, midi, sum, s1000, s30000 } of cases) {
-      const samples = pianoSamples(44100, midi, 80, model, 1);
+      const samples = measuredSamples(44100, midi, 80, model, 1);
       expect(samples.reduce((total, v) => total + Math.abs(v), 0), `${model.name} ${midi}`).toBeCloseTo(sum, 3);
       expect(samples[1000], `${model.name} ${midi}`).toBeCloseTo(s1000, 6);
       expect(samples[30000], `${model.name} ${midi}`).toBeCloseTo(s30000, 6);
@@ -104,10 +104,10 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('plays a single-body model at measured ratios', () => {
-    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const base = measuredAnchorAt(DEFAULT_PIANO, 60, 80);
     const anchor = { ...base, ratios: [1, 3.93, 9.2, 15.4], partials: base.partials.slice(0, 4), beat: 1.5 };
-    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
-    const samples = pianoSamples(RATE, 60, 80, model, 2);
+    const model: MeasuredModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
+    const samples = measuredSamples(RATE, 60, 80, model, 2);
     const size = 16384;
     const mags = spectrum(samples, Math.round(0.05 * RATE), size);
     const binHz = RATE / size;
@@ -120,14 +120,14 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('plays each mallet model at its measured ratios', () => {
-    for (const model of [MARIMBA_PIANO, VIBRAPHONE_PIANO, XYLOPHONE_PIANO, GLOCKENSPIEL_PIANO]) {
+    for (const model of [MARIMBA_MODEL, VIBRAPHONE_MODEL, XYLOPHONE_MODEL, GLOCKENSPIEL_MODEL]) {
       expect(model.unison).toBe(false);
       for (const anchor of model.anchors) {
         expect(anchor.ratios, `${model.name} ${anchor.midi}`).toBeDefined();
         expect(anchor.ratios!.length, `${model.name} ${anchor.midi}`).toBe(anchor.partials.length);
       }
       const midi = model.anchors[Math.floor(model.anchors.length / 2)].midi;
-      const samples = pianoSamples(44100, midi, 80, model, 1);
+      const samples = measuredSamples(44100, midi, 80, model, 1);
       expect(samples.length, model.name).toBe(44100);
       const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
       expect(Math.abs(peak - 1), model.name).toBeLessThan(1e-6);
@@ -135,24 +135,24 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('plays the classical guitar model on one string', () => {
-    expect(CLASSICAL_GUITAR_PIANO.unison).toBe(false);
-    for (const anchor of CLASSICAL_GUITAR_PIANO.anchors) expect(anchor.ratios).toBeUndefined();
-    const samples = pianoSamples(44100, 52, 80, CLASSICAL_GUITAR_PIANO, 1);
+    expect(CLASSICAL_GUITAR_MODEL.unison).toBe(false);
+    for (const anchor of CLASSICAL_GUITAR_MODEL.anchors) expect(anchor.ratios).toBeUndefined();
+    const samples = measuredSamples(44100, 52, 80, CLASSICAL_GUITAR_MODEL, 1);
     expect(samples.length).toBe(44100);
     const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     expect(Math.abs(peak - 1)).toBeLessThan(1e-6);
   });
 
   it('plays the harp and tubular bell models', () => {
-    expect(CONCERT_HARP_PIANO.unison).toBe(false);
-    for (const anchor of CONCERT_HARP_PIANO.anchors) expect(anchor.ratios).toBeUndefined();
-    expect(TUBULAR_BELLS_PIANO.unison).toBe(false);
-    for (const anchor of TUBULAR_BELLS_PIANO.anchors) {
+    expect(CONCERT_HARP_MODEL.unison).toBe(false);
+    for (const anchor of CONCERT_HARP_MODEL.anchors) expect(anchor.ratios).toBeUndefined();
+    expect(TUBULAR_BELLS_MODEL.unison).toBe(false);
+    for (const anchor of TUBULAR_BELLS_MODEL.anchors) {
       expect(anchor.ratios).toBeDefined();
       expect(anchor.ratios!.length).toBe(anchor.partials.length);
     }
-    for (const model of [CONCERT_HARP_PIANO, TUBULAR_BELLS_PIANO]) {
-      const samples = pianoSamples(44100, 60, 80, model, 1);
+    for (const model of [CONCERT_HARP_MODEL, TUBULAR_BELLS_MODEL]) {
+      const samples = measuredSamples(44100, 60, 80, model, 1);
       expect(samples.length, model.name).toBe(44100);
       const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
       expect(Math.abs(peak - 1), model.name).toBeLessThan(1e-6);
@@ -160,7 +160,7 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('keeps every third note in the thinned models', () => {
-    for (const model of [MARIMBA_PIANO, VIBRAPHONE_PIANO, XYLOPHONE_PIANO, GLOCKENSPIEL_PIANO, CLASSICAL_GUITAR_PIANO]) {
+    for (const model of [MARIMBA_MODEL, VIBRAPHONE_MODEL, XYLOPHONE_MODEL, GLOCKENSPIEL_MODEL, CLASSICAL_GUITAR_MODEL]) {
       const byVelocity = new Map<number, typeof model.anchors>();
       for (const anchor of model.anchors) byVelocity.set(anchor.velocity, [...(byVelocity.get(anchor.velocity) ?? []), anchor]);
       for (const [velocity, anchors] of byVelocity) {
@@ -175,45 +175,45 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('plays the measured plucked strings in tune on one string', () => {
-    for (const [model, midi] of [[PIZZICATO_PIANO, 60], [DOUBLE_BASS_PIANO, 40]] as const) {
+    for (const [model, midi] of [[PIZZICATO_MODEL, 60], [DOUBLE_BASS_MODEL, 40]] as const) {
       expect(model.unison).toBe(false);
       for (const anchor of model.anchors) {
         expect(anchor.ratios, model.name).toBeUndefined();
         // Measured with --in-tune: every note at equal temperament.
         expect(anchor.cents, `${model.name} ${anchor.midi}`).toBe(0);
       }
-      const samples = pianoSamples(44100, midi, 80, model, 1);
+      const samples = measuredSamples(44100, midi, 80, model, 1);
       expect(samples.length).toBe(44100);
       expect(Math.abs(samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0) - 1)).toBeLessThan(1e-6);
     }
   });
 
   it('plays the Salamander piano', () => {
-    expect(SALAMANDER_PIANO.unison).not.toBe(false);
-    const samples = pianoSamples(44100, 60, 80, SALAMANDER_PIANO, 1);
+    expect(SALAMANDER_MODEL.unison).not.toBe(false);
+    const samples = measuredSamples(44100, 60, 80, SALAMANDER_MODEL, 1);
     expect(samples.length).toBe(44100);
     const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
     expect(Math.abs(peak - 1)).toBeLessThan(1e-6);
   });
 
   it('recovers a modal note', () => {
-    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const base = measuredAnchorAt(DEFAULT_PIANO, 60, 80);
     const anchor = { ...base, ratios: [1, 3.93, 9.2, 15.4], partials: base.partials.slice(0, 4), beat: 1.5 };
-    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
-    const samples = pianoSamples(RATE, 60, 80, model, 3);
+    const model: MeasuredModel = { name: 'bar', source: 'test', unison: false, anchors: [anchor] };
+    const samples = measuredSamples(RATE, 60, 80, model, 3);
     const { anchor: measured, report } = analyzeNote(samples, RATE, 60, 80, 'modal');
     measured.ratios!.slice(0, 4).forEach((ratio, i) => expect(Math.abs(ratio - anchor.ratios[i]) / anchor.ratios[i]).toBeLessThan(0.01));
     expect(report.warnings).toEqual([]);
     const f0 = 440 * 2 ** ((60 - 69) / 12) * 2 ** (measured.cents / 1200);
-    const rebuilt = pianoSamples(RATE, 60, 80, { name: 'r', source: 'test', unison: false, anchors: [measured] }, 3);
+    const rebuilt = measuredSamples(RATE, 60, 80, { name: 'r', source: 'test', unison: false, anchors: [measured] }, 3);
     expect(matchError(samples, rebuilt, RATE, f0, 0, anchor.ratios).mean).toBeLessThan(2);
   });
 
   it('measures a struck tube against its written note', () => {
-    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const base = measuredAnchorAt(DEFAULT_PIANO, 60, 80);
     const anchor = { ...base, cents: 0, beat: 0, ratios: [2, 2.96, 4.09, 5.36], partials: base.partials.slice(0, 4) };
-    const model: PianoModel = { name: 'tube', source: 'test', unison: false, anchors: [anchor] };
-    const samples = pianoSamples(RATE, 60, 80, model, 3);
+    const model: MeasuredModel = { name: 'tube', source: 'test', unison: false, anchors: [anchor] };
+    const samples = measuredSamples(RATE, 60, 80, model, 3);
     const { anchor: measured, report } = analyzeNote(samples, RATE, 60, 80, 'modal');
     expect(measured.cents).toBe(0);
     expect(report.warnings).toEqual([]);
@@ -224,10 +224,10 @@ describe('piano measured ratios and single-body models', () => {
   });
 
   it('packs ratios and unison', () => {
-    const base = pianoAnchorAt(DEFAULT_PIANO, 60, 80);
+    const base = measuredAnchorAt(DEFAULT_PIANO, 60, 80);
     const ratios = [1, 3.93271, 9.20444, 15.4009];
-    const model: PianoModel = { name: 'bar', source: 'test', unison: false, anchors: [{ ...base, ratios, partials: base.partials.slice(0, 4) }] };
-    const unpacked = unpackPianoModel(packPianoModel(model));
+    const model: MeasuredModel = { name: 'bar', source: 'test', unison: false, anchors: [{ ...base, ratios, partials: base.partials.slice(0, 4) }] };
+    const unpacked = unpackMeasuredModel(packMeasuredModel(model));
     expect(unpacked.unison).toBe(false);
     expect(unpacked.anchors[0].ratios).toEqual(ratios.map((r) => Number(r.toPrecision(4))));
   });
@@ -236,16 +236,16 @@ describe('piano measured ratios and single-body models', () => {
 describe('piano analysis', () => {
   it('recovers a rendered note closely enough to rebuild it', () => {
     for (const midi of [36, 60, 84]) {
-      const truth = pianoAnchorAt(DEFAULT_PIANO, midi, 80);
-      const samples = pianoSamples(RATE, midi, 80, DEFAULT_PIANO, 5);
+      const truth = measuredAnchorAt(DEFAULT_PIANO, midi, 80);
+      const samples = measuredSamples(RATE, midi, 80, DEFAULT_PIANO, 5);
       const { anchor, report } = analyzeNote(samples, RATE, midi, 80);
       expect(report.warnings).toEqual([]);
       expect(Math.abs(anchor.cents - truth.cents)).toBeLessThan(0.5);
       expect(anchor.inharmonicity / truth.inharmonicity).toBeGreaterThan(0.97);
       expect(anchor.inharmonicity / truth.inharmonicity).toBeLessThan(1.03);
       expect(Math.abs(anchor.beat - truth.beat)).toBeLessThan(0.1);
-      const model: PianoModel = { name: 'rebuilt', source: 'test', anchors: [anchor] };
-      const rebuilt = pianoSamples(RATE, midi, 80, model, 5);
+      const model: MeasuredModel = { name: 'rebuilt', source: 'test', anchors: [anchor] };
+      const rebuilt = measuredSamples(RATE, midi, 80, model, 5);
       const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
       expect(matchError(samples, rebuilt, RATE, f0, anchor.inharmonicity).mean, noteName(midi)).toBeLessThan(1.5);
     }
@@ -265,9 +265,9 @@ describe('piano analysis', () => {
   });
 
   it('analyses a single string without beating', () => {
-    const anchor = pianoAnchorAt(DEFAULT_PIANO, 52, 80);
-    const model: PianoModel = { name: 's', source: 'test', unison: false, anchors: [anchor] };
-    const samples = pianoSamples(RATE, 52, 80, model, 3);
+    const anchor = measuredAnchorAt(DEFAULT_PIANO, 52, 80);
+    const model: MeasuredModel = { name: 's', source: 'test', unison: false, anchors: [anchor] };
+    const samples = measuredSamples(RATE, 52, 80, model, 3);
     const { anchor: measured, report } = analyzeNote(samples, RATE, 52, 80, 'string');
     expect(measured.beat).toBe(0);
     expect(report.warnings).toEqual([]);
@@ -285,7 +285,7 @@ describe('piano analysis', () => {
   });
 
   it('flags a note that is not the one the list expects', () => {
-    const samples = pianoSamples(RATE, 64, 80, DEFAULT_PIANO, 3);
+    const samples = measuredSamples(RATE, 64, 80, DEFAULT_PIANO, 3);
     const { report } = analyzeNote(samples, RATE, 60, 80);
     expect(report.warnings.join(' ')).toMatch(/sounds like E4, not C4/);
   });
@@ -301,7 +301,7 @@ describe('piano takes', () => {
       out[i] = (seed / 4294967296 - 0.5) * 0.0005;
     }
     notes.forEach((midi, i) => {
-      const note = pianoSamples(RATE, midi, velocity, DEFAULT_PIANO, 3);
+      const note = measuredSamples(RATE, midi, velocity, DEFAULT_PIANO, 3);
       const at = Math.round((0.5 + i * 2) * RATE);
       for (let j = 0; j < note.length && at + j < out.length; j += 1) out[at + j] += note[j] * 0.3;
     });

@@ -1,17 +1,17 @@
 // Dev-only server for the piano comparison page: serves an analysed folder's analysis.json and
-// takes next to the page. Started by `npm run piano -- compare <dir>`.
+// takes next to the page. Started by `npm run measure -- compare <dir>`.
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
 
 const REPO = resolve(import.meta.dirname, '../..');
-const PAGE = join(REPO, 'tools/piano/compare.html');
+const PAGE = join(REPO, 'tools/measure/compare.html');
 
 /** Starts the comparison page on an analysed folder (analysis.json and the takes); returns its URL. */
 export async function startCompare(dir: string, { port = 0, host }: { port?: number; host?: boolean } = {}): Promise<{ url: string; close: () => Promise<void> }> {
   const folder = resolve(dir);
   const analysisFile = join(folder, 'analysis.json');
-  if (!existsSync(analysisFile)) throw new Error(`no analysis.json in ${folder}: run npm run piano -- analyze first`);
+  if (!existsSync(analysisFile)) throw new Error(`no analysis.json in ${folder}: run npm run measure -- analyze first`);
   const server = await createServer({
     root: REPO,
     configFile: false,

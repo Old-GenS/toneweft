@@ -1,12 +1,12 @@
 // Modelled piano: additive synthesis from a table of measured (or hand-set) numbers. Pure: no DOM,
 // no audio. A note is a sum of sine partials that sit slightly sharp of whole multiples (string
 // stiffness), each fading in two stages at its own rate, played on one to three slightly detuned
-// strings, with a short hammer knock at the start. The numbers come from a PianoModel: anchor notes
-// at a few velocities, interpolated for every other note and velocity. `tools/piano/` measures a
+// strings, with a short hammer knock at the start. The numbers come from a MeasuredModel: anchor notes
+// at a few velocities, interpolated for every other note and velocity. `tools/measure/` measures a
 // model from recordings; DEFAULT_PIANO is set by hand from piano acoustics.
 
 /** One partial of an anchor note. */
-export interface PianoPartial {
+export interface MeasuredPartial {
   /** Starting level, linear, relative to the loudest partial of the note (1). */
   amp: number;
   /** Seconds the early ("prompt") stage takes to fall 60 dB. */
@@ -18,7 +18,7 @@ export interface PianoPartial {
 }
 
 /** One measured note at one velocity. */
-export interface PianoAnchor {
+export interface MeasuredAnchor {
   midi: number;
   velocity: number;
   /** String stiffness: partial n sounds at n · f0 · √(1 + B·n²). */
@@ -29,37 +29,37 @@ export interface PianoAnchor {
   /** Tuning of the fundamental against equal temperament, in cents (stretch tuning). */
   cents: number;
   /** Partials 1, 2, 3, … in order. */
-  partials: PianoPartial[];
+  partials: MeasuredPartial[];
   /** Spread between the outer unison strings, in cents; this is the slow beating shimmer. */
   beat: number;
   /** The hammer knock: low-passed noise at the strike. */
   hammer: { level: number; hz: number; decay: number };
 }
 
-export interface PianoModel {
+export interface MeasuredModel {
   /** A short id; rendered notes are cached under it. */
   name: string;
   /** Where the numbers came from. */
   source: string;
   /** Whether a note plays on unison strings (default true). A struck bar is one body, so false. */
   unison?: boolean;
-  anchors: PianoAnchor[];
+  anchors: MeasuredAnchor[];
 }
 
 /** The longest a rendered note rings; the voice's release envelope ends it sooner when it is let go. */
-export const PIANO_MAX_SECONDS = 5;
+export const MEASURED_MAX_SECONDS = 5;
 /** Partials above this frequency are left out. */
 const TOP_HZ = 16000;
 /** At most this many partials per note. */
 const MAX_PARTIALS = 48;
 /** Velocities are rendered in this many steps, so a song re-uses a handful of buffers per pitch. */
-export const PIANO_VELOCITY_STEPS = 6;
+export const MEASURED_VELOCITY_STEPS = 6;
 const LN1000 = Math.log(1000);
 
 /** The velocity a note is rendered at: its step's centre, so nearby velocities share a buffer. */
-export function pianoVelocityStep(velocity: number): number {
-  const step = Math.min(PIANO_VELOCITY_STEPS - 1, Math.floor((Math.max(1, Math.min(127, velocity)) / 128) * PIANO_VELOCITY_STEPS));
-  return Math.round(((step + 0.5) * 128) / PIANO_VELOCITY_STEPS);
+export function measuredVelocityStep(velocity: number): number {
+  const step = Math.min(MEASURED_VELOCITY_STEPS - 1, Math.floor((Math.max(1, Math.min(127, velocity)) / 128) * MEASURED_VELOCITY_STEPS));
+  return Math.round(((step + 0.5) * 128) / MEASURED_VELOCITY_STEPS);
 }
 
 /** How many unison strings a note has: one in the low bass, two above it, three from the tenor. */
@@ -79,13 +79,13 @@ function logLerp(a: number, b: number, t: number): number {
   return Math.exp(lerp(Math.log(a), Math.log(b), t));
 }
 
-const SILENT: PianoPartial = { amp: 0, decay1: 1, decay2: 1, mix: 0 };
+const SILENT: MeasuredPartial = { amp: 0, decay1: 1, decay2: 1, mix: 0 };
 
-function blendAnchors(a: PianoAnchor, b: PianoAnchor, t: number): PianoAnchor {
+function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): MeasuredAnchor {
   if (t <= 0) return a;
   if (t >= 1) return b;
   const count = Math.max(a.partials.length, b.partials.length);
-  const partials: PianoPartial[] = [];
+  const partials: MeasuredPartial[] = [];
   for (let i = 0; i < count; i += 1) {
     const pa = a.partials[i] ?? { ...SILENT, decay1: b.partials[i].decay1, decay2: b.partials[i].decay2 };
     const pb = b.partials[i] ?? { ...SILENT, decay1: pa.decay1, decay2: pa.decay2 };
@@ -136,10 +136,10 @@ function bracket<T>(items: T[], x: number, key: (item: T) => number): [T, T, num
  * anchor notes; then blend between the two nearest velocities. Anchors keep their own partial
  * numbering, so partial n of a note is blended with partial n of its neighbours.
  */
-export function pianoAnchorAt(model: PianoModel, midi: number, velocity: number): PianoAnchor {
+export function measuredAnchorAt(model: MeasuredModel, midi: number, velocity: number): MeasuredAnchor {
   if (model.anchors.length === 0) throw new Error(`piano model ${model.name} has no anchors`);
   const velocities = [...new Set(model.anchors.map((a) => a.velocity))].sort((x, y) => x - y);
-  const atVelocity = (v: number): PianoAnchor => {
+  const atVelocity = (v: number): MeasuredAnchor => {
     const row = model.anchors.filter((a) => a.velocity === v).sort((x, y) => x.midi - y.midi);
     const [lo, hi, t] = bracket(row, midi, (a) => a.midi);
     return blendAnchors(lo, hi, t);
@@ -177,13 +177,13 @@ export function partialHz(f0: number, n: number, inharmonicity: number): number 
 }
 
 /** Partial n's frequency ratio to f0: measured when the anchor carries ratios, else the stiffness formula. */
-export function partialRatio(anchor: PianoAnchor, n: number): number {
+export function partialRatio(anchor: MeasuredAnchor, n: number): number {
   const measured = anchor.ratios?.[n - 1];
   return typeof measured === 'number' && Number.isFinite(measured) ? measured : partialHz(1, n, anchor.inharmonicity);
 }
 
 /** Seconds until a note's partials have all fallen 60 dB below its peak, within the cap. */
-function ringSeconds(anchor: PianoAnchor): number {
+function ringSeconds(anchor: MeasuredAnchor): number {
   let longest = 0.5;
   for (const p of anchor.partials) {
     if (p.amp <= 0.001) continue;
@@ -192,21 +192,21 @@ function ringSeconds(anchor: PianoAnchor): number {
     const early = (p.decay1 * Math.log(Math.max(1, p.amp / 0.001))) / LN1000;
     longest = Math.max(longest, late, early);
   }
-  return Math.min(PIANO_MAX_SECONDS, longest + 0.05);
+  return Math.min(MEASURED_MAX_SECONDS, longest + 0.05);
 }
 
 /**
  * One piano note at `midi` and `velocity`, peak-normalised to 1 (the engine sets loudness from
  * velocity; the model sets only the tone). Deterministic: the same inputs give the same samples.
  */
-export function pianoSamples(
+export function measuredSamples(
   sampleRate: number,
   midi: number,
   velocity: number,
-  model: PianoModel,
+  model: MeasuredModel,
   seconds?: number,
 ): Float32Array<ArrayBuffer> {
-  const anchor = pianoAnchorAt(model, midi, velocity);
+  const anchor = measuredAnchorAt(model, midi, velocity);
   const length = Math.ceil((seconds ?? ringSeconds(anchor)) * sampleRate);
   const out = new Float64Array(length);
   const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
@@ -284,7 +284,7 @@ export function pianoSamples(
 
 // ---------------------------------------------------------------------------------------------
 // The hand-set model: rough grand-piano numbers from piano acoustics, until a measured model
-// replaces it. Anchors every third semitone at three velocities, matching tools/piano/notes.mjs.
+// replaces it. Anchors every third semitone at three velocities, matching tools/measure/notes.mjs.
 
 /** log10 of the inharmonicity coefficient along the keyboard: lowest in the low tenor, rising
  *  steeply into the treble (wound bass strings keep the low end moderate). */
@@ -295,7 +295,7 @@ function tableAt(table: [number, number][], x: number): number {
   return lerp(lo[1], hi[1], t);
 }
 
-function handAnchor(midi: number, velocity: number): PianoAnchor {
+function handAnchor(midi: number, velocity: number): MeasuredAnchor {
   const f0 = 440 * 2 ** ((midi - 69) / 12);
   const v = velocity / 127;
   const inharmonicity = 10 ** tableAt(LOG_B, midi);
@@ -304,7 +304,7 @@ function handAnchor(midi: number, velocity: number): PianoAnchor {
   const cutoff = lerp(1200, 5500, v) * (1 + midi / 200);
   // The hammer strikes about 1/8 along the string, which thins partials near multiples of 8.
   const strike = 1 / 8;
-  const partials: PianoPartial[] = [];
+  const partials: MeasuredPartial[] = [];
   for (let n = 1; n <= MAX_PARTIALS; n += 1) {
     const hz = partialHz(f0, n, inharmonicity);
     if (hz > TOP_HZ) break;
@@ -330,8 +330,8 @@ function handAnchor(midi: number, velocity: number): PianoAnchor {
   };
 }
 
-function handModel(): PianoModel {
-  const anchors: PianoAnchor[] = [];
+function handModel(): MeasuredModel {
+  const anchors: MeasuredAnchor[] = [];
   for (const velocity of [40, 80, 115]) {
     for (let midi = 21; midi <= 108; midi += 3) anchors.push(handAnchor(midi, velocity));
   }
@@ -339,14 +339,14 @@ function handModel(): PianoModel {
 }
 
 /** The piano model a patch gets when it names none. */
-export const DEFAULT_PIANO: PianoModel = handModel();
+export const DEFAULT_PIANO: MeasuredModel = handModel();
 
 // ---------------------------------------------------------------------------------------------
 // Measured models are stored packed, so a full keyboard stays small in the bundle.
 
-/** A PianoAnchor with its numbers in short arrays: partials as [amp, decay1, decay2, mix] and the
+/** A MeasuredAnchor with its numbers in short arrays: partials as [amp, decay1, decay2, mix] and the
  *  hammer as [level, hz, decay]. */
-export interface PackedPianoAnchor {
+export interface PackedMeasuredAnchor {
   midi: number;
   velocity: number;
   inharmonicity: number;
@@ -357,14 +357,14 @@ export interface PackedPianoAnchor {
   partials: [number, number, number, number][];
 }
 
-export interface PackedPianoModel {
+export interface PackedMeasuredModel {
   name: string;
   source: string;
   unison?: boolean;
-  anchors: PackedPianoAnchor[];
+  anchors: PackedMeasuredAnchor[];
 }
 
-export function unpackPianoModel(packed: PackedPianoModel): PianoModel {
+export function unpackMeasuredModel(packed: PackedMeasuredModel): MeasuredModel {
   return {
     name: packed.name,
     source: packed.source,
@@ -383,7 +383,7 @@ export function unpackPianoModel(packed: PackedPianoModel): PianoModel {
 }
 
 /** Packs a model, rounding to three significant figures, which is far finer than anyone can hear. */
-export function packPianoModel(model: PianoModel): PackedPianoModel {
+export function packMeasuredModel(model: MeasuredModel): PackedMeasuredModel {
   const r = (x: number): number => Number(x.toPrecision(3));
   return {
     name: model.name,

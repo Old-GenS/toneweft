@@ -3,16 +3,16 @@
 
 import { drums, env, osc, synth, VOWELS } from './patches';
 import type { Patch } from './patches';
-import { MARIMBA_PIANO } from './piano-models/marimba';
-import { VIBRAPHONE_PIANO } from './piano-models/vibraphone';
-import { XYLOPHONE_PIANO } from './piano-models/xylophone';
-import { GLOCKENSPIEL_PIANO } from './piano-models/glockenspiel';
-import { CLASSICAL_GUITAR_PIANO } from './piano-models/classical-guitar';
-import { CONCERT_HARP_PIANO } from './piano-models/concert-harp';
-import { TUBULAR_BELLS_PIANO } from './piano-models/tubular-bells';
-import { PIZZICATO_PIANO } from './piano-models/pizzicato';
-import { DOUBLE_BASS_PIANO } from './piano-models/double-bass';
-import { SALAMANDER_PIANO } from './piano-models/salamander';
+import { MARIMBA_MODEL } from './measured-models/marimba';
+import { VIBRAPHONE_MODEL } from './measured-models/vibraphone';
+import { XYLOPHONE_MODEL } from './measured-models/xylophone';
+import { GLOCKENSPIEL_MODEL } from './measured-models/glockenspiel';
+import { CLASSICAL_GUITAR_MODEL } from './measured-models/classical-guitar';
+import { CONCERT_HARP_MODEL } from './measured-models/concert-harp';
+import { TUBULAR_BELLS_MODEL } from './measured-models/tubular-bells';
+import { PIZZICATO_MODEL } from './measured-models/pizzicato';
+import { DOUBLE_BASS_MODEL } from './measured-models/double-bass';
+import { SALAMANDER_MODEL } from './measured-models/salamander';
 
 export const LEADS: Record<string, Patch> = {
   // Synthwave lead: two detuned saws through a swept low-pass, with vibrato.
@@ -213,7 +213,7 @@ export const KEYS: Record<string, Patch> = {
   // numbers are measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander
   // Holm, CC BY 3.0); see docs/measured-instruments.md.
   'grand-piano': synth({ name: 'Grand piano', oscs: [],
-    piano: { level: 1, model: SALAMANDER_PIANO },
+    measured: { level: 1, model: SALAMANDER_MODEL },
     env: env(0.001, 0.1, 1, 0.3),
     gain: 0.4, sends: { reverb: 1, delay: 0.2 } }),
   // Cinematic arp: a warm analog-style synth.
@@ -273,7 +273,7 @@ export const KEYS: Record<string, Patch> = {
   // their partials measured against the written note. The id stays `fm-bells` (it was an FM bell
   // before) so songs and styles that use it keep working.
   'fm-bells': synth({ name: 'Tubular bells', oscs: [],
-    piano: { level: 1, model: TUBULAR_BELLS_PIANO },
+    measured: { level: 1, model: TUBULAR_BELLS_MODEL },
     env: env(0.001, 0.1, 1, 2), gain: 0.46 }),
   // Ambient: a music box. A sine with a soft fourth-harmonic tine that rings out and fades, no sustain.
   'music-box': synth({ name: 'Music box', oscs: [osc('sine', 0, 0, 0.8), osc('sine', 2, 0, 0.18)],
@@ -281,40 +281,35 @@ export const KEYS: Record<string, Patch> = {
   // A glockenspiel: measured from the Iowa recordings with plastic mallets. It sounds an octave
   // above the written note, like the FM patch it replaces.
   'glockenspiel': synth({ name: 'Glockenspiel', oscs: [],
-    piano: { level: 1, model: GLOCKENSPIEL_PIANO, octave: 1 },
+    measured: { level: 1, model: GLOCKENSPIEL_MODEL, octave: 1 },
     env: env(0.001, 0.1, 1, 1.2), gain: 0.21 }),
   // A marimba: measured from the Iowa recordings with yarn mallets, at the written pitch.
   'marimba': synth({ name: 'Marimba', oscs: [],
-    piano: { level: 1, model: MARIMBA_PIANO },
+    measured: { level: 1, model: MARIMBA_MODEL },
     env: env(0.001, 0.1, 1, 0.4), gain: 0.36 }),
   // A vibraphone: measured from the Iowa recordings with sustain, at the written pitch.
   'vibraphone': synth({ name: 'Vibraphone', oscs: [],
-    piano: { level: 1, model: VIBRAPHONE_PIANO },
+    measured: { level: 1, model: VIBRAPHONE_MODEL },
     env: env(0.001, 0.1, 1, 1.2), gain: 0.19 }),
   // A xylophone: measured from the Iowa recordings with hard rubber mallets, an octave above written.
   'xylophone': synth({ name: 'Xylophone', oscs: [],
-    piano: { level: 1, model: XYLOPHONE_PIANO, octave: 1 },
+    measured: { level: 1, model: XYLOPHONE_MODEL, octave: 1 },
     env: env(0.001, 0.1, 1, 0.3), gain: 0.87 }),
   // A concert harp: measured from the VCSL concert harp (Versilian Community Sample Library, CC0),
   // at the written pitch.
   'concert-harp': synth({ name: 'Concert harp', oscs: [],
-    piano: { level: 1, model: CONCERT_HARP_PIANO },
+    measured: { level: 1, model: CONCERT_HARP_MODEL },
     env: env(0.001, 0.1, 1, 0.8), gain: 0.21, sends: { reverb: 1, delay: 0.3 } }),
-  // Pizzicato strings: a short plucked string with a quick, muted ring.
+  // Pizzicato strings: measured from the University of Iowa cello (low) and violin (from D4)
+  // pizzicato recordings, anechoic, at the written pitch.
   'pizzicato': synth({ name: 'Pizzicato strings', oscs: [],
-    string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },
-    env: env(0.003, 0.4, 0, 0.15), filter: { type: 'lowpass', hz: 2500, q: 0.6, envAmount: 1.2, envDecay: 0.1 },
-    gain: 0.5 }),
-  // Pizzicato strings measured from the University of Iowa cello (low) and violin (from D4)
-  // pizzicato recordings, anechoic, at the written pitch; to compare with `pizzicato`.
-  'pizzicato-measured': synth({ name: 'Pizzicato strings (measured)', oscs: [],
-    piano: { level: 1, model: PIZZICATO_PIANO },
+    measured: { level: 1, model: PIZZICATO_MODEL },
     env: env(0.001, 0.1, 1, 0.15), gain: 0.17, sends: { reverb: 1, delay: 0.3 } }),
   // A nylon-string guitar: measured from the University of Iowa classical guitar recordings
   // (anechoic, one string per note). It sounds an octave below the written note, like the other
   // guitars.
   'nylon-guitar': synth({ name: 'Nylon guitar', oscs: [],
-    piano: { level: 1, model: CLASSICAL_GUITAR_PIANO, octave: -1 },
+    measured: { level: 1, model: CLASSICAL_GUITAR_MODEL, octave: -1 },
     env: env(0.001, 0.1, 1, 0.5), gain: 0.26, sends: { reverb: 0.9, delay: 0.3 } }),
 };
 
@@ -487,15 +482,10 @@ export const BASSES: Record<string, Patch> = {
   'dx-bass': synth({ name: 'DX bass', oscs: [osc('sine', 0, 0, 1), osc('sine', -1, 0, 0.4)],
     fm: { ratio: 1, index: 5, decay: 0.15, sustain: 0.08, velocity: 0.8, targets: [0] },
     env: env(0.002, 0.5, 0.3, 0.1), gain: 0.4, sends: { reverb: 0.15, delay: 0 } }),
-  // A double bass: a plucked string an octave down with a sine under it, for a rounded low end.
-  'string-bass': synth({ name: 'String bass', oscs: [osc('sine', -1, 0, 0.5)],
-    string: { octave: -1, level: 1, decay: 1.2, brightness: 0.15, pick: 0.22 },
-    env: env(0.004, 1, 0.25, 0.15), filter: { type: 'lowpass', hz: 900, q: 0.8, envAmount: 2, envDecay: 0.08 },
-    gain: 0.75, sends: { reverb: 0.4, delay: 0.1 } }),
   // A double bass, plucked: measured from the University of Iowa double bass pizzicato recordings,
-  // anechoic, an octave below the written note like `string-bass`; to compare with it.
-  'string-bass-measured': synth({ name: 'String bass (measured)', oscs: [],
-    piano: { level: 1, model: DOUBLE_BASS_PIANO, octave: -1 },
+  // anechoic, sounding an octave below the written note.
+  'string-bass': synth({ name: 'String bass', oscs: [],
+    measured: { level: 1, model: DOUBLE_BASS_MODEL, octave: -1 },
     env: env(0.001, 0.1, 1, 0.15), gain: 0.59, sends: { reverb: 0.4, delay: 0.1 } }),
 };
 

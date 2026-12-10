@@ -1,7 +1,7 @@
 // How close a rebuilt note is to the recording: both are measured the same way (each partial's
 // level around a few moments after the strike, averaged over beating) and compared in dB. Dev-only.
 
-import { partialHz } from '../../src/audio/piano.ts';
+import { partialHz } from '../../src/audio/measured.ts';
 import { trackWindow } from './analyze.ts';
 import { nextPow2, peakIn, spectrum } from './dsp.ts';
 

@@ -45,20 +45,47 @@ export {
   withBankInstruments,
 } from './audio/styles';
 export type { StyleDef } from './audio/styles';
-export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, osc, synth } from './audio/patches';
-export type { DrumKit, Formant, Osc, Patch, SynthPatch, Wave } from './audio/patches';
+export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, measuredPart, osc, synth } from './audio/patches';
+export type { DrumKit, Formant, MeasuredPart, Osc, Patch, SynthPatch, Wave } from './audio/patches';
 export * from './audio/curves';
 export { STRING_SECONDS, pluckSamples } from './audio/strings';
-export { DEFAULT_PIANO, OUTER_STRING_LEVEL, PIANO_MAX_SECONDS, packPianoModel, partialHz, partialRatio, pianoAnchorAt, pianoSamples, pianoStrings, pianoVelocityStep, stringShare, unpackPianoModel } from './audio/piano';
-export type { PackedPianoAnchor, PackedPianoModel, PianoAnchor, PianoModel, PianoPartial } from './audio/piano';
-export { GLOCKENSPIEL_PIANO } from './audio/piano-models/glockenspiel';
-export { MARIMBA_PIANO } from './audio/piano-models/marimba';
-export { VIBRAPHONE_PIANO } from './audio/piano-models/vibraphone';
-export { XYLOPHONE_PIANO } from './audio/piano-models/xylophone';
-export { CLASSICAL_GUITAR_PIANO } from './audio/piano-models/classical-guitar';
-export { CONCERT_HARP_PIANO } from './audio/piano-models/concert-harp';
-export { TUBULAR_BELLS_PIANO } from './audio/piano-models/tubular-bells';
-export { SALAMANDER_PIANO } from './audio/piano-models/salamander';
-export { PIZZICATO_PIANO } from './audio/piano-models/pizzicato';
-export { DOUBLE_BASS_PIANO } from './audio/piano-models/double-bass';
+export { DEFAULT_PIANO, OUTER_STRING_LEVEL, MEASURED_MAX_SECONDS, packMeasuredModel, partialHz, partialRatio, measuredAnchorAt, measuredSamples, pianoStrings, measuredVelocityStep, stringShare, unpackMeasuredModel } from './audio/measured';
+export type { PackedMeasuredAnchor, PackedMeasuredModel, MeasuredAnchor, MeasuredModel, MeasuredPartial } from './audio/measured';
+export { GLOCKENSPIEL_MODEL } from './audio/measured-models/glockenspiel';
+export { MARIMBA_MODEL } from './audio/measured-models/marimba';
+export { VIBRAPHONE_MODEL } from './audio/measured-models/vibraphone';
+export { XYLOPHONE_MODEL } from './audio/measured-models/xylophone';
+export { CLASSICAL_GUITAR_MODEL } from './audio/measured-models/classical-guitar';
+export { CONCERT_HARP_MODEL } from './audio/measured-models/concert-harp';
+export { TUBULAR_BELLS_MODEL } from './audio/measured-models/tubular-bells';
+export { SALAMANDER_MODEL } from './audio/measured-models/salamander';
+export { PIZZICATO_MODEL } from './audio/measured-models/pizzicato';
+export { DOUBLE_BASS_MODEL } from './audio/measured-models/double-bass';
+// Names from before 0.4.0, when the measured models were all called pianos. Deprecated: use the
+// Measured* names above.
+export {
+  /** @deprecated Use MEASURED_MAX_SECONDS. */ MEASURED_MAX_SECONDS as PIANO_MAX_SECONDS,
+  /** @deprecated Use packMeasuredModel. */ packMeasuredModel as packPianoModel,
+  /** @deprecated Use measuredAnchorAt. */ measuredAnchorAt as pianoAnchorAt,
+  /** @deprecated Use measuredSamples. */ measuredSamples as pianoSamples,
+  /** @deprecated Use measuredVelocityStep. */ measuredVelocityStep as pianoVelocityStep,
+  /** @deprecated Use unpackMeasuredModel. */ unpackMeasuredModel as unpackPianoModel,
+} from './audio/measured';
+export type {
+  /** @deprecated Use PackedMeasuredAnchor. */ PackedMeasuredAnchor as PackedPianoAnchor,
+  /** @deprecated Use PackedMeasuredModel. */ PackedMeasuredModel as PackedPianoModel,
+  /** @deprecated Use MeasuredAnchor. */ MeasuredAnchor as PianoAnchor,
+  /** @deprecated Use MeasuredModel. */ MeasuredModel as PianoModel,
+  /** @deprecated Use MeasuredPartial. */ MeasuredPartial as PianoPartial,
+} from './audio/measured';
+export { /** @deprecated Use GLOCKENSPIEL_MODEL. */ GLOCKENSPIEL_MODEL as GLOCKENSPIEL_PIANO } from './audio/measured-models/glockenspiel';
+export { /** @deprecated Use MARIMBA_MODEL. */ MARIMBA_MODEL as MARIMBA_PIANO } from './audio/measured-models/marimba';
+export { /** @deprecated Use VIBRAPHONE_MODEL. */ VIBRAPHONE_MODEL as VIBRAPHONE_PIANO } from './audio/measured-models/vibraphone';
+export { /** @deprecated Use XYLOPHONE_MODEL. */ XYLOPHONE_MODEL as XYLOPHONE_PIANO } from './audio/measured-models/xylophone';
+export { /** @deprecated Use CLASSICAL_GUITAR_MODEL. */ CLASSICAL_GUITAR_MODEL as CLASSICAL_GUITAR_PIANO } from './audio/measured-models/classical-guitar';
+export { /** @deprecated Use CONCERT_HARP_MODEL. */ CONCERT_HARP_MODEL as CONCERT_HARP_PIANO } from './audio/measured-models/concert-harp';
+export { /** @deprecated Use TUBULAR_BELLS_MODEL. */ TUBULAR_BELLS_MODEL as TUBULAR_BELLS_PIANO } from './audio/measured-models/tubular-bells';
+export { /** @deprecated Use SALAMANDER_MODEL. */ SALAMANDER_MODEL as SALAMANDER_PIANO } from './audio/measured-models/salamander';
+export { /** @deprecated Use PIZZICATO_MODEL. */ PIZZICATO_MODEL as PIZZICATO_PIANO } from './audio/measured-models/pizzicato';
+export { /** @deprecated Use DOUBLE_BASS_MODEL. */ DOUBLE_BASS_MODEL as DOUBLE_BASS_PIANO } from './audio/measured-models/double-bass';
 export { encodeWav } from './audio/wav';

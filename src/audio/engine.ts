@@ -13,8 +13,8 @@ import {
   volumeCurve,
 } from '../music/timing';
 import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
-import { createChorus, createVoiceKit, playDrum, playSynth, warmPiano } from './voices';
-import type { SynthPatch } from './patches';
+import { createChorus, createVoiceKit, playDrum, playSynth, warmMeasuredNote } from './voices';
+import { measuredPart, type SynthPatch } from './patches';
 import type { Chorus, Voice, VoiceKit } from './voices';
 
 interface SharedChorus {
@@ -343,7 +343,7 @@ export class Engine {
     this.buildChannels(song);
     this.applyStyleFx();
     this.scheduleTrackVolumes(this.ctx.currentTime, 0, false);
-    this.warmPianos();
+    this.warmMeasured();
   }
 
   setStyle(id: StyleId): void {
@@ -351,7 +351,7 @@ export class Engine {
     this.styleValue = id;
     this.applyStyleFx();
     this.rebook();
-    this.warmPianos();
+    this.warmMeasured();
   }
 
   setLoop(loop: { fromBar: number; toBar: number } | null): void {
@@ -401,11 +401,11 @@ export class Engine {
   }
 
   /**
-   * Renders the loaded song's modelled-piano notes in the background, earliest first, a few ms at a
+   * Renders the loaded song's measured-instrument notes in the background, earliest first, a few ms at a
    * time, so a note's first play does not stall the scheduler. A note played before its turn is
    * rendered when it is scheduled, as before.
    */
-  private warmPianos(): void {
+  private warmMeasured(): void {
     const timeline = this.timelineValue;
     if (!timeline) return;
     const def = STYLE_DEFS[this.styleValue];
@@ -415,7 +415,7 @@ export class Engine {
       const channel = this.channels[note.track];
       if (!channel) continue;
       const patch = resolvePatch(def, channel.track);
-      if (patch.kind !== 'synth' || !patch.piano) continue;
+      if (patch.kind !== 'synth' || !measuredPart(patch)) continue;
       for (const midi of note.pitches) {
         const key = `${note.track}:${midi}:${note.velocity}`;
         if (seen.has(key)) continue;
@@ -432,7 +432,7 @@ export class Engine {
     const until = Date.now() + 8;
     while (this.warmQueue.length > 0 && Date.now() < until) {
       const { patch, midi, velocity } = this.warmQueue.shift()!;
-      warmPiano(this.voiceKit, patch, midi, velocity);
+      warmMeasuredNote(this.voiceKit, patch, midi, velocity);
     }
     if (this.warmQueue.length > 0) this.warmTimer = setTimeout(() => this.warmStep(), 0);
   }

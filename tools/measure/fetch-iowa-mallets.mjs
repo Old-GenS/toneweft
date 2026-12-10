@@ -2,7 +2,7 @@
 // any projects, without restrictions") for one instrument and joins them into one take per
 // dynamic: one long WAV per take, notes low to high within each range.
 //
-//   node tools/piano/fetch-iowa-mallets.mjs <instrument> <out-dir>
+//   node tools/measure/fetch-iowa-mallets.mjs <instrument> <out-dir>
 //
 // Instruments: marimba, vibraphone, xylophone, glockenspiel. Needs ffmpeg. Writes
 // <out-dir>/soft.wav, medium.wav and hard.wav (mono, 48 kHz, 24-bit), and takes.json listing the
@@ -26,7 +26,7 @@ const INSTRUMENTS = {
 const [instrument, outArg] = process.argv.slice(2);
 const spec = INSTRUMENTS[instrument];
 if (!spec || !outArg) {
-  console.error('usage: node tools/piano/fetch-iowa-mallets.mjs <marimba|vibraphone|xylophone|glockenspiel> <out-dir>');
+  console.error('usage: node tools/measure/fetch-iowa-mallets.mjs <marimba|vibraphone|xylophone|glockenspiel> <out-dir>');
   process.exit(1);
 }
 

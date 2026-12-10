@@ -1,4 +1,16 @@
-import type { PianoModel } from './piano';
+import type { MeasuredModel } from './measured';
+
+/** A patch's measured instrument: the model, its level and its octave shift. */
+export interface MeasuredPart {
+  level: number;          // like Osc.level
+  model?: MeasuredModel;  // default DEFAULT_PIANO, the hand-set piano model
+  octave?: number;        // octaves above the written note it sounds; default 0
+}
+
+/** The patch's measured instrument, from `measured` or the deprecated `piano` field. */
+export function measuredPart(patch: { measured?: MeasuredPart; piano?: MeasuredPart }): MeasuredPart | undefined {
+  return patch.measured ?? patch.piano;
+}
 
 export type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'pulse12' | 'pulse25';
 
@@ -103,15 +115,14 @@ export interface SynthPatch {
     brightness: number;  // 0 (mellow, plain averaging) to 1 (bright, metallic)
     pick: number;        // pick position, 0.05 (near the bridge, thin) to 0.5 (middle, round)
   };
-  /** A modelled piano or struck bar: each note is rendered from a PianoModel (partials, decays,
-   *  unison strings or measured struck-bar ratios, hammer knock) and voiced with the oscillators,
-   *  through the same filter and envelope. Velocity changes its tone as well as its level. Leave
-   *  `env.sustain` at 1 so the note's own decay shapes it and the release acts as the damper. */
-  piano?: {
-    level: number;       // like Osc.level
-    model?: PianoModel;  // default DEFAULT_PIANO, the hand-set model
-    octave?: number;     // octaves above the written note it sounds; default 0
-  };
+  /** A measured instrument (piano, mallets, plucked strings, bells): each note is rendered from a
+   *  MeasuredModel (partials, decays, unison strings or measured ratios, hammer knock) and voiced
+   *  with the oscillators, through the same filter and envelope. Velocity changes its tone as well
+   *  as its level. Leave `env.sustain` at 1 so the note's own decay shapes it and the release acts
+   *  as the damper. */
+  measured?: MeasuredPart;
+  /** @deprecated Use `measured`; still honoured when `measured` is not set. */
+  piano?: MeasuredPart;
   /** Formant bands: the oscillators and string pass through these band-pass filters in parallel,
    *  summed, before drive, filter, and envelope. Fixed frequencies make a vowel or a reed body. */
   formants?: Formant[];

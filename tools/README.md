@@ -124,28 +124,28 @@ With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels
 ## Measured instruments
 
 ```bash
-npm run piano -- notes
-npm run piano -- analyze <dir> --name <id>
-npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
-npm run piano -- compare <dir>
-node tools/piano/fetch-standin.mjs <dir>
-node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>
-node tools/piano/fetch-iowa-guitar.mjs <dir>
-node tools/piano/fetch-salamander.mjs <dir>
-node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>
-node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>
+npm run measure -- notes
+npm run measure -- analyze <dir> --name <id>
+npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
+npm run measure -- compare <dir>
+node tools/measure/fetch-standin.mjs <dir>
+node tools/measure/fetch-iowa-mallets.mjs <instrument> <dir>
+node tools/measure/fetch-iowa-guitar.mjs <dir>
+node tools/measure/fetch-salamander.mjs <dir>
+node tools/measure/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>
+node tools/measure/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>
 ```
 
 `analyze` splits `soft.wav`, `medium.wav` and `hard.wav` in `<dir>` into notes at the strikes,
 measures each note (tuning, string stiffness, per-partial two-stage decay, unison-string beating),
-and writes the model to `src/audio/piano-models/<id>.ts` and split points, measurements and match
+and writes the model to `src/audio/measured-models/<id>.ts` and split points, measurements and match
 scores to `<dir>/analysis.json`. `compare` serves a page that plays each recording against its
 rebuild. `fetch-standin.mjs` downloads the University of Iowa piano notes and joins them into the
 same three takes. `fetch-iowa-mallets.mjs` does the same for one mallet instrument: marimba,
 vibraphone, xylophone or glockenspiel. `fetch-iowa-guitar.mjs` downloads the University of Iowa
 nylon-string guitar notes as the same three takes. `fetch-salamander.mjs` downloads the Salamander
 Grand Piano V3 (about 742 MB, CC BY 3.0) and does the same. The fetch scripts share their
-download, convert and join steps in `tools/piano/fetch.ts`, and note names in `notes.ts`. `thin` reduces a generated model to
+download, convert and join steps in `tools/measure/fetch.ts`, and note names in `notes.ts`. `thin` reduces a generated model to
 every third measured note (keeping each velocity's range ends) for the models that measured every
 semitone. These run in Node (24+, which runs the TypeScript directly) and do not ship in the
 package. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).

@@ -3,7 +3,7 @@
 // medium and hard layers, and joins each layer into one take, the same shape as a home recording:
 // one long WAV, notes low to high.
 //
-//   node tools/piano/fetch-salamander.mjs <out-dir>
+//   node tools/measure/fetch-salamander.mjs <out-dir>
 //
 // The archive is about 742 MB and needs ffmpeg and tar. Writes <out-dir>/soft.wav, medium.wav and
 // hard.wav (mono, 48 kHz, 24-bit) and takes.json listing the notes each take holds, then deletes the
@@ -27,7 +27,7 @@ function sampleNote(midi) {
 }
 
 if (!process.argv[2]) {
-  console.error('usage: node tools/piano/fetch-salamander.mjs <out-dir>');
+  console.error('usage: node tools/measure/fetch-salamander.mjs <out-dir>');
   process.exit(1);
 }
 

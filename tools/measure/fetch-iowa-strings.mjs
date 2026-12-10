@@ -2,7 +2,7 @@
 // chamber, free to use "for any projects, without restrictions") and joins them into one take per
 // dynamic: one long WAV per take, notes low to high, no note repeated.
 //
-//   node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <out-dir>
+//   node tools/measure/fetch-iowa-strings.mjs <pizzicato|double-bass> <out-dir>
 //
 // pizzicato is cello pizzicato for the low notes and violin pizzicato from D4 up; double-bass is
 // double bass pizzicato. Needs ffmpeg. Writes <out-dir>/soft.wav, medium.wav and hard.wav (mono,
@@ -43,7 +43,7 @@ const INSTRUMENTS = {
 const [instrument, outArg] = process.argv.slice(2);
 const spec = INSTRUMENTS[instrument];
 if (!spec || !outArg) {
-  console.error('usage: node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <out-dir>');
+  console.error('usage: node tools/measure/fetch-iowa-strings.mjs <pizzicato|double-bass> <out-dir>');
   process.exit(1);
 }
 

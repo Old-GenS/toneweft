@@ -1,10 +1,10 @@
-// Measures one recorded piano note into the numbers a PianoAnchor holds: tuning, string stiffness
+// Measures one recorded piano note into the numbers a MeasuredAnchor holds: tuning, string stiffness
 // (inharmonicity), each partial's starting level and two-stage decay, and the beating between
 // unison strings. The hammer knock comes from the hand-set model. Dev-only; nothing here ships in
 // the package.
 
-import type { PianoAnchor, PianoPartial } from '../../src/audio/piano.ts';
-import { DEFAULT_PIANO, partialHz, pianoAnchorAt, pianoStrings, stringShare } from '../../src/audio/piano.ts';
+import type { MeasuredAnchor, MeasuredPartial } from '../../src/audio/measured.ts';
+import { DEFAULT_PIANO, partialHz, measuredAnchorAt, pianoStrings, stringShare } from '../../src/audio/measured.ts';
 import { fitLine, median, nextPow2, peakIn, spectrum } from './dsp.ts';
 import { noteHz, noteName } from './notes.ts';
 
@@ -28,7 +28,7 @@ export interface NoteReport {
 }
 
 export interface NoteAnalysis {
-  anchor: PianoAnchor;
+  anchor: MeasuredAnchor;
   report: NoteReport;
 }
 
@@ -209,7 +209,7 @@ function beatHz(times: number[], residual: number[]): number | null {
 
 /**
  * How much in-phase unison strings, spread `beat` cents apart (outer to outer), cancel at time `t`
- * on a partial at `hz`: 1 when they line up, toward 0 at a beating dip. pianoSamples() detunes them
+ * on a partial at `hz`: 1 when they line up, toward 0 at a beating dip. measuredSamples() detunes them
  * the same way.
  */
 export function beatDepth(hz: number, beat: number, strings: number, t: number): number {
@@ -451,7 +451,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   // `beat` predicts divided out, and keep whichever explains the raw curve better. Real strings do
   // not beat as cleanly as the model, so the correction only wins where it really fits.
   const strings = pianoStrings(midi);
-  const partials: (PianoPartial | null)[] = [];
+  const partials: (MeasuredPartial | null)[] = [];
   let fitted = 0;
   for (const curve of curves) {
     const plain = fitDecay(curve.ts, smoothCurve(curve.ts, curve.db));
@@ -484,9 +484,9 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
 
   // Fill unmeasured partials with silence, borrowing decays from their measured neighbours.
   const loudest = Math.max(1e-12, ...partials.map((p) => p?.amp ?? 0));
-  const filled: PianoPartial[] = partials.map((p, i) => {
+  const filled: MeasuredPartial[] = partials.map((p, i) => {
     if (p) return { ...p, amp: p.amp / loudest };
-    const near = partials.slice(Math.max(0, i - 3), i + 4).filter((q): q is PianoPartial => q !== null);
+    const near = partials.slice(Math.max(0, i - 3), i + 4).filter((q): q is MeasuredPartial => q !== null);
     const decay1 = near.length ? median(near.map((q) => q.decay1)) : 1;
     const decay2 = near.length ? median(near.map((q) => q.decay2)) : 1;
     return { amp: 0, decay1, decay2, mix: 0 };
@@ -496,7 +496,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     while (filled.length > 0 && filled[filled.length - 1].amp < 0.001) filled.pop();
   }
 
-  const anchor: PianoAnchor = {
+  const anchor: MeasuredAnchor = {
     midi,
     velocity,
     inharmonicity: mode === 'modal' ? 0 : stiffnessFound ? b : NaN,
@@ -508,7 +508,7 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   };
   // The knock is not measured: separating it from the partials at the strike proved unreliable, so
   // it comes from the hand-set model, to tune by ear on the comparison page.
-  anchor.hammer = { ...pianoAnchorAt(DEFAULT_PIANO, midi, velocity).hammer };
+  anchor.hammer = { ...measuredAnchorAt(DEFAULT_PIANO, midi, velocity).hammer };
   const main = filled.reduce((best, p) => (p.amp > best.amp ? p : best), filled[0] ?? { amp: 0, decay1: 0, decay2: 0, mix: 0 });
 
   return {

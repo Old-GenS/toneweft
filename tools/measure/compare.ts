@@ -1,7 +1,7 @@
 // The piano comparison page: plays each recorded note against its rebuild. Dev-only.
 
-import type { PianoModel } from '../../src/audio/piano.ts';
-import { DEFAULT_PIANO, pianoSamples } from '../../src/audio/piano.ts';
+import type { MeasuredModel } from '../../src/audio/measured.ts';
+import { DEFAULT_PIANO, measuredSamples } from '../../src/audio/measured.ts';
 import { INSTRUMENTS } from '../../src/audio/instruments.ts';
 import type { SynthPatch } from '../../src/audio/patches.ts';
 import { createVoiceKit, playSynth } from '../../src/audio/voices.ts';
@@ -9,7 +9,7 @@ import type { AnalysisFile } from './cli.ts';
 import { partialLevels } from './match.ts';
 import { noteHz } from './notes.ts';
 
-const models = import.meta.glob<{ [name: string]: PianoModel }>('../../src/audio/piano-models/*.ts');
+const models = import.meta.glob<{ [name: string]: MeasuredModel }>('../../src/audio/measured-models/*.ts');
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const status = $('status');
@@ -20,7 +20,7 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let playing: AudioScheduledSourceNode[] = [];
 let analysis: AnalysisFile;
-let model: PianoModel = DEFAULT_PIANO;
+let model: MeasuredModel = DEFAULT_PIANO;
 /** The bank patch that plays `model` (grand-piano when none does), and its octave shift. */
 let patchId = 'grand-piano';
 /** Semitones the demo chords move by to sit in the model's measured range. */
@@ -79,9 +79,9 @@ function segment(layer: AnalysisFile['layers'][number], note: AnalysisFile['laye
 }
 
 /** A model's note, scaled to the recording's loudness over its first half second. */
-function rebuild(which: PianoModel, midi: number, velocity: number, match: Float32Array): Float32Array {
+function rebuild(which: MeasuredModel, midi: number, velocity: number, match: Float32Array): Float32Array {
   const rate = analysis.sampleRate;
-  const notes = pianoSamples(rate, midi, velocity, which, length());
+  const notes = measuredSamples(rate, midi, velocity, which, length());
   const scale = rms(match, 0.5, rate) / Math.max(1e-9, rms(notes, 0.5, rate));
   return Float32Array.from(notes, (v) => v * scale);
 }
@@ -94,7 +94,7 @@ function rebuild(which: PianoModel, midi: number, velocity: number, match: Float
 function patchNote(midi: number, velocity: number, at: number, seconds: number): void {
   const { ctx, master } = audio();
   const patch = INSTRUMENTS[patchId] as SynthPatch;
-  midi -= 12 * (patch.piano?.octave ?? 0);
+  midi -= 12 * (patch.measured?.octave ?? 0);
   const gain = ctx.createGain();
   gain.gain.value = 0.5;
   gain.connect(master);
@@ -194,7 +194,7 @@ function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
         patchNote(midi, velocity, at + j * 0.012, seconds);
         return;
       }
-      const notes = pianoSamples(rate, midi, velocity, kind === 'hand' ? DEFAULT_PIANO : model, seconds + 0.3);
+      const notes = measuredSamples(rate, midi, velocity, kind === 'hand' ? DEFAULT_PIANO : model, seconds + 0.3);
       // Let go after `seconds`: a 0.25 s damper fade, as the patch's release does.
       const fadeFrom = Math.round(seconds * rate);
       const faded = Float32Array.from(notes, (v, k) => (k < fadeFrom ? v : v * Math.exp(-(k - fadeFrom) / (0.06 * rate))));
@@ -207,7 +207,7 @@ function chords(kind: 'rebuilt' | 'hand' | 'patch'): void {
  * Whole octaves that move the demo chords' middle to the middle of the model's measured notes, so
  * a bass or glockenspiel model plays them where it has anchors.
  */
-function shiftIntoRange(which: PianoModel): number {
+function shiftIntoRange(which: MeasuredModel): number {
   const midis = which.anchors.map((a) => a.midi);
   const all = CHORDS.flat();
   const middle = (Math.min(...midis) + Math.max(...midis)) / 2 - (Math.min(...all) + Math.max(...all)) / 2;
@@ -216,10 +216,10 @@ function shiftIntoRange(which: PianoModel): number {
 
 async function main(): Promise<void> {
   analysis = await (await fetch('/__piano/analysis')).json();
-  const load = models[`../../src/audio/piano-models/${analysis.model}.ts`];
+  const load = models[`../../src/audio/measured-models/${analysis.model}.ts`];
   if (load) {
     const module = await load();
-    model = Object.values(module)[0] as PianoModel;
+    model = Object.values(module)[0] as MeasuredModel;
   } else {
     say(`no model file for ${analysis.model}; using the hand-set model`, true);
   }
@@ -231,7 +231,7 @@ async function main(): Promise<void> {
     takes.set(layer.file, buffer.getChannelData(0));
   }
   render();
-  patchId = Object.keys(INSTRUMENTS).find((id) => (INSTRUMENTS[id] as SynthPatch).piano?.model === model) ?? 'grand-piano';
+  patchId = Object.keys(INSTRUMENTS).find((id) => (INSTRUMENTS[id] as SynthPatch).measured?.model === model) ?? 'grand-piano';
   chordShift = shiftIntoRange(model);
   $('chord-patch').textContent = `Chords: ${patchId} patch`;
   for (const [id, kind] of [['chord-rec', 'rebuilt'], ['chord-hand', 'hand'], ['chord-patch', 'patch']] as const) {

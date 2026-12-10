@@ -1,12 +1,12 @@
-// The measuring tools' splitting, windowing and model-building steps (tools/piano), on synthetic
+// The measuring tools' splitting, windowing and model-building steps (tools/measure), on synthetic
 // takes. The analysis of whole notes is covered in piano.test.ts.
 
 import { describe, expect, it } from 'vitest';
-import type { PianoAnchor } from '../src/audio/piano';
-import { noteLength, trackWindow } from '../tools/piano/analyze';
-import { leaveOut, smoothDecays, thinAnchors } from '../tools/piano/model';
-import { noteRange, parseNote } from '../tools/piano/notes';
-import { splitByGroups, splitBySilence, splitGuided } from '../tools/piano/split';
+import type { MeasuredAnchor } from '../src/audio/measured';
+import { noteLength, trackWindow } from '../tools/measure/analyze';
+import { leaveOut, smoothDecays, thinAnchors } from '../tools/measure/model';
+import { noteRange, parseNote } from '../tools/measure/notes';
+import { splitByGroups, splitBySilence, splitGuided } from '../tools/measure/split';
 
 const RATE = 48000;
 
@@ -112,7 +112,7 @@ describe('short-note windows', () => {
 });
 
 describe('building a model from measured notes', () => {
-  const anchor = (midi: number, velocity: number, decay1: number): PianoAnchor => ({
+  const anchor = (midi: number, velocity: number, decay1: number): MeasuredAnchor => ({
     midi,
     velocity,
     inharmonicity: 1e-4,
@@ -144,5 +144,17 @@ describe('building a model from measured notes', () => {
     expect(leaveOut(offPitch, false, 0)).toBe(true);
     expect(leaveOut(offPitch, true, 0)).toBe(false);
     expect(leaveOut(offPitch, true, 50)).toBe(true); // 170 cents from the take's tuning
+  });
+});
+
+describe('names from before 0.4.0', () => {
+  it('still plays the deprecated piano field and exports the old names', async () => {
+    const { measuredPart } = await import('../src/audio/patches');
+    const api = await import('../src/index');
+    const part = { level: 1, model: api.MARIMBA_MODEL };
+    expect(measuredPart({ piano: part })).toBe(part);
+    expect(measuredPart({ measured: part, piano: { level: 0 } })).toBe(part);
+    expect(api.MARIMBA_PIANO).toBe(api.MARIMBA_MODEL);
+    expect(api.pianoSamples).toBe(api.measuredSamples);
   });
 });

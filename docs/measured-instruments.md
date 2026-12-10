@@ -16,6 +16,8 @@ analysis and never committed or shipped.
 | `nylon-guitar` | Classical guitar (sounds an octave down) | University of Iowa, Raimundo 118, anechoic | Free, no restrictions | 2.8 dB |
 | `concert-harp` | Concert harp | VCSL Concert Harp | CC0 | 5.0 dB |
 | `fm-bells` | Tubular bells | VCSL Tubular Bells 2 | CC0 | 3.3 dB |
+| `pizzicato` | Pizzicato strings (cello below D4, violin from D4) | University of Iowa, anechoic | Free, no restrictions | 5.5 dB |
+| `string-bass` | Double bass, plucked (sounds an octave down) | University of Iowa, anechoic | Free, no restrictions | 3.8 dB |
 
 **Match** is the median, over all measured notes, of how far a rebuilt note's partial levels are
 from its recording over the first four seconds (averaged over beating). Under about 3 dB is close.
@@ -24,21 +26,21 @@ patch only after it won a side-by-side listening test. The bank ids are the old 
 songs and styles that used them picked up the new sound. `fm-bells` keeps its id although it is no
 longer an FM sound.
 
-Waiting for a listening test (2026-12-09), next to the patches they may replace:
+Listening songs for each are in `examples/listen/`.
 
-| Comparison id | Instrument | Measured from | Match | Compare with |
-|---|---|---|---|---|
-| `pizzicato-measured` | Pizzicato strings (cello below D4, violin from D4) | University of Iowa, anechoic | 5.8 dB | `pizzicato` |
-| `string-bass-measured` | Double bass, plucked (sounds an octave down) | University of Iowa, anechoic | 3.8 dB | `string-bass` |
+With all the models, the library bundle is about 338 KB (90 KB gzipped).
 
-Their loudness matches the patches they are compared with. Listening songs:
-`examples/listen/pizzicato.song` and `pizzicato-old.song`, `bass.song` and `bass-old.song`.
+## Names
 
-With all the models, the library bundle is about 338 KB (90 KB gzipped); the two comparison models above account for about 50 KB of it until the listening test decides.
+Until 0.4.0 the models were all called pianos, though most are not: `PianoModel`, the `piano:`
+patch field, `MARIMBA_PIANO`, `npm run piano`, `tools/piano/`. They are now `MeasuredModel`,
+`measured:`, `MARIMBA_MODEL`, `npm run measure` and `tools/measure/`. The old exported names and
+the `piano:` field still work, deprecated. `DEFAULT_PIANO` and `pianoStrings` keep their names:
+they are about the piano.
 
 ## How a note is made
 
-`src/audio/piano.ts` renders each note by additive synthesis:
+`src/audio/measured.ts` renders each note by additive synthesis:
 
 - **Partials.** For a string (piano, guitar, harp), partial n sounds at n · f0 · √(1 + B·n²): a
   stiff string's overtones sit slightly above whole multiples of the fundamental. B
@@ -57,9 +59,9 @@ With all the models, the library bundle is about 338 KB (90 KB gzipped); the two
 - **Velocity changes the tone.** Anchors are stored at up to three velocities (40, 80, 115); harder
   notes have more upper partials. Loudness still comes from the engine's velocity gain.
 
-A `PianoModel` holds anchor notes, usually every third semitone; every other note and velocity is
-interpolated. In a patch, `piano: { level: 1, model }` plays a model (`piano: { level: 1 }` plays the
-hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
+A `MeasuredModel` holds anchor notes, usually every third semitone; every other note and velocity is
+interpolated. In a patch, `measured: { level: 1, model }` plays a model (`measured: { level: 1 }` plays
+the hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
 (`xylophone` and `glockenspiel` +1, `nylon-guitar` −1).
 
 Notes are rendered once per pitch and velocity step (at most 5 s long; the release ends held notes)
@@ -71,12 +73,12 @@ time, earliest first; a note that plays before its turn renders when it is sched
 
 ### Grand piano
 
-`grand-piano` uses `SALAMANDER_PIANO`, measured in piano mode from layers 5, 10 and 15 of the
+`grand-piano` uses `SALAMANDER_MODEL`, measured in piano mode from layers 5, 10 and 15 of the
 Salamander Grand Piano V3. The first measured piano came from the University of Iowa piano
 recordings (Steinway B, 4.0 dB). It rang with a bell-like tail on some notes, which turned out to be
 the Iowa recording room plus the style's own reverb (see "Listening notes"); the close-miked
 Salamander did not, won the listening test, and the Iowa model was removed from the library.
-`node tools/piano/fetch-standin.mjs` and `analyze` can still rebuild it.
+`node tools/measure/fetch-standin.mjs` and `analyze` can still rebuild it.
 
 ### Mallets
 
@@ -107,8 +109,9 @@ octave, were left out and come from their neighbours.
 
 ### Plucked strings and double bass
 
-`pizzicato-measured` and `string-bass-measured` are measured in string mode from the Iowa
-pizzicato recordings with `--in-tune --step 3 --smooth-decays 6`. A first try failed (125
+`pizzicato` and `string-bass` are measured in string mode from the Iowa pizzicato recordings
+with `--in-tune --step 3 --smooth-decays 6`. Both won a listening test against the earlier
+plucked-string synth patches (2026-12-10) and took over their ids. A first try failed (125
 wrong-pitch warnings; every bass note about 20 dB off) and was fixed in the tools:
 
 - **The score compared silence.** It compared at 1–4 s, after a pluck has died. It now compares
@@ -142,22 +145,22 @@ frequency is more than 30 dB under its loudest partial is measured against the w
 ## Measuring an instrument
 
 ```bash
-npm run piano -- notes                          # the piano note list to play
-npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
-npm run piano -- analyze <dir> --name <id> --mode string  # single strings: stiff string, no beating
-npm run piano -- analyze <dir> --name <id> --mode modal   # struck bars and tubes: measured ratios
-npm run piano -- analyze <dir> --name <id> --step 3       # keep every third measured anchor
-npm run piano -- analyze <dir> --name <id> --smooth-decays 6  # even out uneven ring times first
-npm run piano -- analyze <dir> --name <id> --in-tune     # equal temperament instead of measured tuning
-npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
-npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs shipped patch
+npm run measure -- notes                          # the piano note list to play
+npm run measure -- analyze <dir> --name <id>      # measure takes, write src/audio/measured-models/<id>.ts
+npm run measure -- analyze <dir> --name <id> --mode string  # single strings: stiff string, no beating
+npm run measure -- analyze <dir> --name <id> --mode modal   # struck bars and tubes: measured ratios
+npm run measure -- analyze <dir> --name <id> --step 3       # keep every third measured anchor
+npm run measure -- analyze <dir> --name <id> --smooth-decays 6  # even out uneven ring times first
+npm run measure -- analyze <dir> --name <id> --in-tune     # equal temperament instead of measured tuning
+npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
+npm run measure -- compare <dir>                  # listen: recording vs rebuilt vs hand vs shipped patch
 npm run audition -- examples/listen             # the listening songs, one per instrument
-node tools/piano/fetch-standin.mjs <dir>        # Iowa piano as three takes (needs ffmpeg)
-node tools/piano/fetch-salamander.mjs <dir>     # Salamander Grand Piano V3 as three takes
-node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # one Iowa mallet set as three takes
-node tools/piano/fetch-iowa-guitar.mjs <dir>    # Iowa nylon-string guitar as three takes
-node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>  # Iowa pizzicato as three takes
-node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>  # a VCSL set (CC0) as takes
+node tools/measure/fetch-standin.mjs <dir>        # Iowa piano as three takes (needs ffmpeg)
+node tools/measure/fetch-salamander.mjs <dir>     # Salamander Grand Piano V3 as three takes
+node tools/measure/fetch-iowa-mallets.mjs <instrument> <dir>  # one Iowa mallet set as three takes
+node tools/measure/fetch-iowa-guitar.mjs <dir>    # Iowa nylon-string guitar as three takes
+node tools/measure/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>  # Iowa pizzicato as three takes
+node tools/measure/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>  # a VCSL set (CC0) as takes
 ```
 
 Keep recordings in `recordings/`, which is git-ignored.
@@ -199,7 +202,7 @@ character, or where no free set exists.
 - **Room:** quiet and as dry as you can (the room's reverb gets measured as the instrument's ring).
   Sustain pedal off.
 - **Takes:** `soft`, `medium` and `hard`, each the note list low to high (for a piano,
-  `npm run piano -- notes`: A0 C1 Eb1 … C8, every third key), one note at a time. Let each note ring
+  `npm run measure -- notes`: A0 C1 Eb1 … C8, every third key), one note at a time. Let each note ring
   at least 4–5 s before the next.
 - **Even strikes:** within a take, play every note at the same strength. That is what makes the
   velocity layers.

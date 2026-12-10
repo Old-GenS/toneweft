@@ -1,9 +1,9 @@
 import { attackTime, audibleOsc, bendRamp, driveCurve, driveMakeup, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
 import { midiToFreq } from '../music/pitch';
-import { kitClap, kitToms } from './patches';
+import { kitClap, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
-import { DEFAULT_PIANO, pianoSamples, pianoVelocityStep } from './piano';
+import { DEFAULT_PIANO, measuredSamples, measuredVelocityStep } from './measured';
 
 export interface Voice {
   end: number;
@@ -19,8 +19,8 @@ export interface VoiceKit {
   driveCurves: Map<number, Float32Array<ArrayBuffer>>;
   /** Rendered plucked-string buffers, keyed by sample rate, pitch, and string spec. */
   strings: Map<string, AudioBuffer>;
-  /** Rendered piano notes, keyed by sample rate, model, pitch and velocity step. */
-  pianos: Map<string, AudioBuffer>;
+  /** Rendered measured notes, keyed by sample rate, model, pitch and velocity step. */
+  measured: Map<string, AudioBuffer>;
 }
 
 const CHIP_NOISE_HOLD = 14;
@@ -71,7 +71,7 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     pulse25: ctx.createPeriodicWave(second.real, second.imag),
     driveCurves: new Map(),
     strings: new Map(),
-    pianos: new Map(),
+    measured: new Map(),
   };
 }
 
@@ -403,14 +403,14 @@ export function playSynth(
     detuneTargets.push(source.detune);
   }
 
-  // The modelled piano is voiced like the string: one rendered buffer per pitch and velocity step.
-  const piano = patch.piano;
-  if (piano) {
-    const buffer = pianoBuffer(kit, piano, midi + 12 * (piano.octave ?? 0), velocity);
+  // A measured instrument is voiced like the string: one rendered buffer per pitch and velocity step.
+  const measured = measuredPart(patch);
+  if (measured) {
+    const buffer = measuredBuffer(kit, measured, midi + 12 * (measured.octave ?? 0), velocity);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const level = ctx.createGain();
-    level.gain.value = piano.level;
+    level.gain.value = measured.level;
     source.connect(level);
     level.connect(oscTarget);
     if (bends.length > 0) scheduleBends(source.detune, 0);
@@ -485,29 +485,30 @@ export function playSynth(
   return makeVoice(end, env, collected, time);
 }
 
-/** A piano note's buffer, rendered the first time its pitch and velocity step play, then cached. */
-function pianoBuffer(kit: VoiceKit, piano: NonNullable<SynthPatch['piano']>, midi: number, velocity: number): AudioBuffer {
+/** A measured note's buffer, rendered the first time its pitch and velocity step play, then cached. */
+function measuredBuffer(kit: VoiceKit, part: MeasuredPart, midi: number, velocity: number): AudioBuffer {
   const { ctx } = kit;
-  const model = piano.model ?? DEFAULT_PIANO;
-  const step = pianoVelocityStep(velocity);
+  const model = part.model ?? DEFAULT_PIANO;
+  const step = measuredVelocityStep(velocity);
   const key = `${ctx.sampleRate}:${model.name}:${midi}:${step}`;
-  let buffer = kit.pianos.get(key);
+  let buffer = kit.measured.get(key);
   if (!buffer) {
-    const samples = pianoSamples(ctx.sampleRate, midi, step, model);
+    const samples = measuredSamples(ctx.sampleRate, midi, step, model);
     buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     buffer.copyToChannel(samples, 0);
-    kit.pianos.set(key, buffer);
+    kit.measured.set(key, buffer);
   }
   return buffer;
 }
 
 /**
- * Renders a piano patch's note ahead of time, so playing it later costs nothing. Returns false for
- * a patch without a piano. Rendering a bass note takes up to about 0.1 s.
+ * Renders a measured patch's note ahead of time, so playing it later costs nothing. Returns false
+ * for a patch without a measured instrument. Rendering a bass note takes up to about 0.1 s.
  */
-export function warmPiano(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): boolean {
-  if (!patch.piano) return false;
-  pianoBuffer(kit, patch.piano, midi + 12 * (patch.piano.octave ?? 0), velocity);
+export function warmMeasuredNote(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): boolean {
+  const part = measuredPart(patch);
+  if (!part) return false;
+  measuredBuffer(kit, part, midi + 12 * (part.octave ?? 0), velocity);
   return true;
 }
 

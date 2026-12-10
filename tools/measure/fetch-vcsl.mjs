@@ -2,7 +2,7 @@
 // bells, for the piano tools to measure into models. VCSL is CC0 (public domain); nothing here
 // ships in the package.
 //
-//   node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <out-dir>
+//   node tools/measure/fetch-vcsl.mjs <concert-harp|tubular-bells> <out-dir>
 //
 // One file per note. Each is converted to mono 48 kHz float, its lead-in trimmed at 20 dB under
 // the file's own peak, and cut to 7 s with a 0.3 s fade; the files are joined per take in note
@@ -119,7 +119,7 @@ const INSTRUMENTS = {
 const [instrument, outArg] = process.argv.slice(2);
 const spec = INSTRUMENTS[instrument];
 if (!spec || !outArg) {
-  console.error('usage: node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <out-dir>');
+  console.error('usage: node tools/measure/fetch-vcsl.mjs <concert-harp|tubular-bells> <out-dir>');
   process.exit(1);
 }
 
