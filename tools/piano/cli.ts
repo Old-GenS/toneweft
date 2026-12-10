@@ -182,9 +182,9 @@ function analyze(args: string[]): void {
   const takesFile = join(dir, 'takes.json');
   const listed: Record<string, string[]> & { groups?: Record<string, number[]>; starts?: Record<string, number[]> } = existsSync(takesFile) ? JSON.parse(readFileSync(takesFile, 'utf8')) : {};
 
-  const anchors: PianoAnchor[] = [];
+  // One record per split note. A take may hold the same note twice, so nothing is keyed by MIDI.
+  const measured: { anchor: PianoAnchor; report: AnalysisFile['layers'][number]['notes'][number]; samples: Float32Array; cents: number }[] = [];
   const layers: AnalysisFile['layers'] = [];
-  const segments = new Map<string, Float32Array>();
   let sampleRate = 0;
   for (const layer of LAYERS) {
     const file = join(dir, `${layer.name}.wav`);
@@ -218,13 +218,14 @@ function analyze(args: string[]): void {
       const midi = notes[i];
       const samples = audio.samples.subarray(segment.start, segment.end);
       const { anchor, report } = analyzeNote(samples, audio.sampleRate, midi, layer.velocity, mode);
-      anchors.push(anchor);
-      segments.set(`${layer.name}:${midi}`, samples);
-      reports.push({ ...report, start: segment.start, end: segment.end, match: NaN });
+      const entry = { ...report, start: segment.start, end: segment.end, match: NaN };
+      reports.push(entry);
+      measured.push({ anchor, report: entry, samples, cents: anchor.cents });
     });
     layers.push({ name: layer.name, velocity: layer.velocity, file: basename(file), notes: reports });
     console.log(`${layer.name}: ${split.length} notes`);
   }
+  const anchors = measured.map((m) => m.anchor);
   if (anchors.length === 0) throw new Error(`no soft.wav, medium.wav or hard.wav in ${dir}`);
 
   // String stiffness, tuning and beating belong to the strings, not the strike: one value per note
@@ -242,26 +243,22 @@ function analyze(args: string[]): void {
     a.cents = inTune ? 0 : stretch.get(a.midi)!;
     if (beat) a.beat = beat.get(a.midi)!;
   }
-  // Score each note's rebuild from its own anchor against its recording, at the piano's own tuning
-  // (the offset put back) so the partials line up.
-  for (const layer of layers) {
-    for (const note of layer.notes) {
-      const original = segments.get(`${layer.name}:${note.midi}`)!;
-      const a = anchors.find((x) => x.midi === note.midi && x.velocity === layer.velocity)!;
-      const tuned: PianoAnchor = { ...a, cents: a.cents + offset };
-      const model: PianoModel = { name, source, ...(mode !== 'piano' ? { unison: false } : {}), anchors: [tuned] };
-      const rebuilt = pianoSamples(sampleRate, note.midi, layer.velocity, model, original.length / sampleRate);
-      const f0 = noteHz(note.midi) * 2 ** (tuned.cents / 1200);
-      note.match = Number(matchError(original, rebuilt, sampleRate, f0, a.inharmonicity, a.ratios).mean.toFixed(1));
-    }
+  // Score each note's rebuild from its own anchor against its recording, at the pitch the note was
+  // measured at, so the partials line up even where the model's tuning (smoothed, or --in-tune)
+  // differs from how the note was played. The score judges the timbre, not the intonation.
+  for (const { anchor: a, report: note, samples: original, cents } of measured) {
+    const tuned: PianoAnchor = { ...a, cents };
+    const model: PianoModel = { name, source, ...(mode !== 'piano' ? { unison: false } : {}), anchors: [tuned] };
+    const rebuilt = pianoSamples(sampleRate, note.midi, a.velocity, model, original.length / sampleRate);
+    const f0 = noteHz(note.midi) * 2 ** (cents / 1200);
+    note.match = Number(matchError(original, rebuilt, sampleRate, f0, a.inharmonicity, a.ratios).mean.toFixed(1));
   }
 
   // A badly measured anchor is worse than none: leave out notes that sound like another pitch or
   // rebuild more than 10 dB off, and let their neighbours be interpolated instead.
   const left: string[] = [];
-  const kept = anchors.filter((a) => {
+  const kept = measured.filter(({ anchor: a, report: note }) => {
     const layer = layers.find((l) => l.velocity === a.velocity)!;
-    const note = layer.notes.find((n) => n.midi === a.midi)!;
     // With --in-tune, a note up to 150 cents off is the player's intonation, not a wrong note.
     const wrongNote = note.warnings.some((w) => w.startsWith('sounds like')) && !(inTune && Math.abs(note.cents - offset) <= 150);
     const bad = note.match > LEAVE_OUT_DB || wrongNote;
@@ -270,7 +267,7 @@ function analyze(args: string[]): void {
       note.leftOut = true;
     }
     return !bad;
-  });
+  }).map((m) => m.anchor);
   const model: PianoModel = {
     name,
     source,
