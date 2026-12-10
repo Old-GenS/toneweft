@@ -2,16 +2,23 @@
 // level around a few moments after the strike, averaged over beating) and compared in dB. Dev-only.
 
 import { partialHz } from '../../src/audio/piano.ts';
+import { trackWindow } from './analyze.ts';
 import { nextPow2, peakIn, spectrum } from './dsp.ts';
 
 /** Moments after the strike at which partial levels are compared, in seconds. */
-export const MATCH_TIMES = [0.1, 0.3, 0.6, 1, 1.5, 2, 3, 4];
+export const MATCH_TIMES = [0.05, 0.1, 0.2, 0.3, 0.6, 1, 1.5, 2, 3, 4];
+/** Moments when the recording has fallen this far below its first moment are past the note's life
+ *  and are not compared: a short pluck is long gone by 2 s, and comparing silence with silence (or
+ *  with a rebuilt tail) only measures room noise. */
+const ALIVE_DB = 45;
+/** Moments compared for a short pluck (one that falls 40 dB within 0.6 s). */
+export const SHORT_MATCH_TIMES = [0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.6];
 /** Partials quieter than this, in dB below the loudest at that moment, do not count. */
 const RANGE_DB = 40;
 
 /** Each partial's level in dB at each time: rows are times, columns partials 1, 2, 3, …. */
-export function partialLevels(samples: Float32Array, sampleRate: number, f0: number, b: number, times = MATCH_TIMES, count = 24, ratios?: number[]): number[][] {
-  const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / f0)));
+export function partialLevels(samples: Float32Array, sampleRate: number, f0: number, b: number, times = MATCH_TIMES, count = 24, ratios?: number[], windowSize?: number): number[][] {
+  const size = windowSize ?? Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / f0)));
   const binHz = sampleRate / size;
   const partialCount = ratios ? Math.min(count, ratios.length) : count;
   const rows: number[][] = [];
@@ -38,13 +45,26 @@ export function partialLevels(samples: Float32Array, sampleRate: number, f0: num
 /**
  * Mean absolute difference in dB between two notes' partial levels, after lining up their overall
  * level at the first moment, over partials within 40 dB of the loudest. Lower is closer; under about
- * 3 dB is close, over 8 dB clearly different. Also returns the error at each moment.
+ * 3 dB is close, over 8 dB clearly different. Only the moments while the recording is still
+ * sounding count (see ALIVE_DB). Also returns the error at each moment compared.
  */
 export function matchError(original: Float32Array, rebuilt: Float32Array, sampleRate: number, f0: number, b: number, ratios?: number[]): { mean: number; byTime: number[] } {
-  const a = partialLevels(original, sampleRate, f0, b, MATCH_TIMES, 24, ratios);
-  const c = partialLevels(rebuilt, sampleRate, f0, b, MATCH_TIMES, 24, ratios);
-  const rows = Math.min(a.length, c.length);
+  // A short pluck is compared through windows and at moments sized to it, as it is tracked.
+  const longSize = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / f0)));
+  const track = trackWindow(original, sampleRate, f0, longSize);
+  const short = track.size < longSize;
+  const times = short ? SHORT_MATCH_TIMES : MATCH_TIMES;
+  const a = partialLevels(original, sampleRate, f0, b, times, 24, ratios, track.size);
+  const c = partialLevels(rebuilt, sampleRate, f0, b, times, 24, ratios, track.size);
+  let rows = Math.min(a.length, c.length);
   if (rows === 0) return { mean: NaN, byTime: [] };
+  const start = Math.max(...a[0]);
+  for (let r = 1; r < rows; r += 1) {
+    if (Math.max(...a[r]) < start - ALIVE_DB) {
+      rows = Math.max(2, r);
+      break;
+    }
+  }
   const peakA = Math.max(...a[0]);
   const peakC = Math.max(...c[0]);
   const offset = peakA - peakC;

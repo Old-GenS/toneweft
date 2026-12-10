@@ -4,11 +4,16 @@
 //       Splits <dir>/soft.wav, medium.wav and hard.wav (whichever exist) into notes, measures each
 //       one, and writes the model to src/audio/piano-models/<id>.ts (or --out) and the split points,
 //       per-note measurements and match scores to <dir>/analysis.json for the comparison page.
-//       <dir>/takes.json may list the notes each take holds, if it is not the full list.
+//       <dir>/takes.json may list the notes each take holds, if it is not the full list, and
+//       "groups": { "<take>": [<notes per file>, …] } when the take was joined from several files
+//       with a second of digital silence between them, and "starts" (each file's first sample);
+//       each file is then split on its own.
 //       --mode modal peak-picks measured partials for struck bars instead of fitting string
 //       stiffness, and stores them as ratios on a single-body model. --mode string fits a stiff
 //       string like the piano but on one string per note, with no unison beating.
 //       --step <n> thins the kept anchors to every nth note (keeping each take's range ends).
+//       --in-tune sets every note's tuning to equal temperament instead of the measured tuning (for
+//       players whose intonation wanders, like the Iowa pizzicato).
 //       --smooth-decays <semitones> replaces each anchor's decay times with the median over the
 //       anchors of its take within that many semitones, before thinning (for uneven recordings).
 //   npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
@@ -24,11 +29,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import type { PackedPianoAnchor, PackedPianoModel, PianoAnchor, PianoModel } from '../../src/audio/piano.ts';
 import { packPianoModel, pianoSamples } from '../../src/audio/piano.ts';
-import { analyzeNote, type NoteReport } from './analyze.ts';
+import { analyzeNote, pitchCents, type NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 import { matchError } from './match.ts';
 import { LAYERS, NOTES, noteHz, noteName } from './notes.ts';
-import { splitGuided } from './split.ts';
+import { splitByGroups, splitBySilence, splitGuided, type Segment } from './split.ts';
 import { readWav } from './wav.ts';
 
 const REPO = resolve(import.meta.dirname, '../..');
@@ -171,10 +176,11 @@ function analyze(args: string[]): void {
   const mode = option(args, '--mode') ?? 'piano';
   if (mode !== 'piano' && mode !== 'modal' && mode !== 'string') throw new Error(`unknown mode: ${mode} (piano, modal or string)`);
   const step = parseStep(option(args, '--step'));
+  const inTune = args.includes('--in-tune');
   const smooth = option(args, '--smooth-decays') === undefined ? undefined : parseStep(option(args, '--smooth-decays'));
   const out = resolve(option(args, '--out') ?? join(REPO, 'src/audio/piano-models', `${name}.ts`));
   const takesFile = join(dir, 'takes.json');
-  const listed: Record<string, string[]> = existsSync(takesFile) ? JSON.parse(readFileSync(takesFile, 'utf8')) : {};
+  const listed: Record<string, string[]> & { groups?: Record<string, number[]>; starts?: Record<string, number[]> } = existsSync(takesFile) ? JSON.parse(readFileSync(takesFile, 'utf8')) : {};
 
   const anchors: PianoAnchor[] = [];
   const layers: AnalysisFile['layers'] = [];
@@ -187,7 +193,26 @@ function analyze(args: string[]): void {
     sampleRate ||= audio.sampleRate;
     if (audio.sampleRate !== sampleRate) throw new Error(`${layer.name}.wav is ${audio.sampleRate} Hz; the takes must share a sample rate`);
     const notes = listed[layer.name]?.map(parseNote) ?? NOTES;
-    const split = splitGuided(audio.samples, audio.sampleRate, notes);
+    // A take joined from several files, with the note count of each file listed in takes.json
+    // ("groups"), is split one file at a time.
+    // Several ways to split a take (at exact digital silences, as edited sample sets allow; one
+    // joined file at a time; or pitch-guided over the whole take); keep the one whose notes sit
+    // closest to their written pitch. Recordings differ (some files are edited, some not, some
+    // players' intonation wanders), and no one method suits them all.
+    const misfit = (split: Segment[], region: Float32Array, list: number[]): number =>
+      split.reduce((sum, segment, i) => {
+        const cents = pitchCents(region.subarray(segment.start, segment.end), audio.sampleRate, list[i], mode);
+        return sum + Math.min(300, Math.abs(Number.isFinite(cents) ? cents : 300));
+      }, 0);
+    const best = (options: Segment[][], region: Float32Array, list: number[]): Segment[] =>
+      options.reduce((a, b) => (misfit(b, region, list) < misfit(a, region, list) ? b : a));
+    const groups = listed.groups?.[layer.name];
+    const options: Segment[][] = [];
+    const silent = splitBySilence(audio.samples, audio.sampleRate, notes.length);
+    if (silent) options.push(silent);
+    if (groups) options.push(splitByGroups(audio.samples, audio.sampleRate, notes, groups, listed.starts?.[layer.name], best));
+    options.push(splitGuided(audio.samples, audio.sampleRate, notes));
+    const split = options.length === 1 ? options[0] : best(options, audio.samples, notes);
     const reports: AnalysisFile['layers'][number]['notes'] = [];
     split.forEach((segment, i) => {
       const midi = notes[i];
@@ -214,7 +239,7 @@ function analyze(args: string[]): void {
   const beat = mode === 'piano' ? smoothAcross(notes, perNote(anchors, (a) => a.beat), 1) : null;
   for (const a of anchors) {
     if (stiffness) a.inharmonicity = Math.exp(stiffness.get(a.midi)!);
-    a.cents = stretch.get(a.midi)!;
+    a.cents = inTune ? 0 : stretch.get(a.midi)!;
     if (beat) a.beat = beat.get(a.midi)!;
   }
   // Score each note's rebuild from its own anchor against its recording, at the piano's own tuning
@@ -237,7 +262,9 @@ function analyze(args: string[]): void {
   const kept = anchors.filter((a) => {
     const layer = layers.find((l) => l.velocity === a.velocity)!;
     const note = layer.notes.find((n) => n.midi === a.midi)!;
-    const bad = note.match > LEAVE_OUT_DB || note.warnings.some((w) => w.startsWith('sounds like'));
+    // With --in-tune, a note up to 150 cents off is the player's intonation, not a wrong note.
+    const wrongNote = note.warnings.some((w) => w.startsWith('sounds like')) && !(inTune && Math.abs(note.cents - offset) <= 150);
+    const bad = note.match > LEAVE_OUT_DB || wrongNote;
     if (bad) {
       left.push(`${note.note} ${layer.name}`);
       note.leftOut = true;

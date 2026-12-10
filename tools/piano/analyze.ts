@@ -264,14 +264,51 @@ export function smoothCurve(ts: number[], db: number[]): number[] {
   });
 }
 
+/** Notes that fall 40 dB within this many seconds are tracked with windows sized to them. */
+const SHORT_NOTE_SECONDS = 0.6;
+
+/** Seconds from a note's loudest moment until it has fallen 40 dB (or the segment ends). */
+export function noteLength(samples: Float32Array, sampleRate: number): number {
+  const hop = Math.round(0.005 * sampleRate);
+  const db: number[] = [];
+  for (let start = 0; start + hop <= samples.length; start += hop) {
+    let sum = 0;
+    for (let i = start; i < start + hop; i += 1) sum += samples[i] * samples[i];
+    db.push(10 * Math.log10(sum / hop + 1e-20));
+  }
+  if (db.length === 0) return 0;
+  const peakAt = db.reduce((best, v, i) => (v > db[best] ? i : best), 0);
+  for (let i = peakAt; i < db.length; i += 1) if (db[i] < db[peakAt] - 40) return ((i - peakAt) * hop) / sampleRate;
+  return ((db.length - peakAt) * hop) / sampleRate;
+}
+
 /**
- * Measures one note. `samples` starts a few ms before the strike and ends before the next one.
- * `velocity` is the take's velocity, stored on the anchor. `piano` fits a stiff string; `string`
- * does the same for one string per note (no unison beating); `modal` peak-picks the modes of a
- * struck bar and stores their measured ratios.
+ * The window and hop that partials are tracked with. A ringing note keeps the long window the pitch
+ * was read with (eight cycles, at least 4096 samples) and 20 ms hops. A short pluck (gone within
+ * SHORT_NOTE_SECONDS) gets a window of about a third of its length, but at least three cycles of the
+ * pitch, and 5 ms hops: a violin pizzicato lasting 0.1 s otherwise gives three or four usable frames.
  */
-export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' | 'string' = 'piano'): NoteAnalysis {
-  const warnings: string[] = [];
+export function trackWindow(samples: Float32Array, sampleRate: number, nominal: number, pitchSize: number): { size: number; hop: number } {
+  const length = noteLength(samples, sampleRate);
+  if (length >= SHORT_NOTE_SECONDS) return { size: pitchSize, hop: Math.max(Math.round(0.02 * sampleRate), pitchSize >> 3) };
+  const size = Math.min(pitchSize, nextPow2(Math.max(512, (3 * sampleRate) / nominal, (length * sampleRate) / 3)));
+  return { size, hop: Math.max(Math.round(0.005 * sampleRate), size >> 3) };
+}
+
+/** A note's tuning, read from a long spectrum just after the strike (see `analyzeNote`). */
+interface Pitch {
+  nominal: number;
+  size: number;
+  binHz: number;
+  steady: Float64Array;
+  f0: number;
+  b: number;
+  stiffnessFound: boolean;
+  modalPeak: { bin: number; mag: number } | null;
+  noFundamental: boolean;
+}
+
+function readPitch(samples: Float32Array, sampleRate: number, midi: number, mode: 'piano' | 'modal' | 'string'): Pitch {
   const nominal = noteHz(midi);
   const size = Math.min(65536, nextPow2(Math.max(4096, (8 * sampleRate) / nominal)));
   const binHz = sampleRate / size;
@@ -312,6 +349,24 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       b = 10 ** (-3.3 + (midi - 60) * 0.035);
     }
   }
+  return { nominal, size, binHz, steady, f0, b, stiffnessFound, modalPeak, noFundamental };
+}
+
+/** How far a note's measured pitch is from the written note, in cents (the analysis's own reading). */
+export function pitchCents(samples: Float32Array, sampleRate: number, midi: number, mode: 'piano' | 'modal' | 'string' = 'piano'): number {
+  const { f0, nominal } = readPitch(samples, sampleRate, midi, mode);
+  return 1200 * Math.log2(f0 / nominal);
+}
+
+/**
+ * Measures one note. `samples` starts a few ms before the strike and ends before the next one.
+ * `velocity` is the take's velocity, stored on the anchor. `piano` fits a stiff string; `string`
+ * does the same for one string per note (no unison beating); `modal` peak-picks the modes of a
+ * struck bar and stores their measured ratios.
+ */
+export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' | 'string' = 'piano'): NoteAnalysis {
+  const warnings: string[] = [];
+  const { nominal, size, binHz, steady, f0, b, stiffnessFound, modalPeak, noFundamental } = readPitch(samples, sampleRate, midi, mode);
   const cents = 1200 * Math.log2(f0 / nominal);
   if (mode === 'modal') {
     const around: number[] = [];
@@ -324,14 +379,16 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     warnings.push(`sounds like ${noteName(heard)}, not ${noteName(midi)} (${cents.toFixed(0)} cents): a skipped or extra note in the take?`);
   }
 
-  // Track each partial's level over time.
-  const hop = Math.max(Math.round(0.02 * sampleRate), size >> 3);
-  const lastStart = Math.min(samples.length, Math.round(TRACK_SECONDS * sampleRate)) - size;
+  // Track each partial's level over time, with windows sized to the note (see trackWindow).
+  const track = trackWindow(samples, sampleRate, nominal, size);
+  const trackBinHz = sampleRate / track.size;
+  const hop = track.hop;
+  const lastStart = Math.min(samples.length, Math.round(TRACK_SECONDS * sampleRate)) - track.size;
   const frames: Float64Array[] = [];
   const times: number[] = [];
   for (let start = 0; start <= lastStart; start += hop) {
-    frames.push(spectrum(samples, start, size));
-    times.push((start + size / 2) / sampleRate);
+    frames.push(spectrum(samples, start, track.size));
+    times.push((start + track.size / 2) / sampleRate);
   }
   if (frames.length < 4) {
     warnings.push('too short to measure its decay; let each note ring for at least two seconds');
@@ -347,14 +404,14 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   const targets: { n: number; hz: number; lo: number; hi: number }[] = [];
   if (mode === 'modal') {
     for (const hz of findModes(steady, binHz, f0, Math.min(TOP_HZ, sampleRate * 0.45), !noFundamental)) {
-      const half = Math.max(2 * binHz, 0.03 * hz);
-      targets.push({ n: targets.length + 1, hz, lo: (hz - half) / binHz, hi: (hz + half) / binHz });
+      const half = Math.max(2 * trackBinHz, 0.03 * hz);
+      targets.push({ n: targets.length + 1, hz, lo: (hz - half) / trackBinHz, hi: (hz + half) / trackBinHz });
     }
   } else {
     for (let n = 1; n <= MAX_PARTIALS; n += 1) {
       const hz = partialHz(f0, n, b);
       if (hz > Math.min(TOP_HZ, sampleRate * 0.45)) break;
-      targets.push({ n, hz, lo: (hz - 0.08 * f0) / binHz - 1, hi: (hz + 0.08 * f0) / binHz + 1 });
+      targets.push({ n, hz, lo: (hz - 0.08 * f0) / trackBinHz - 1, hi: (hz + 0.08 * f0) / trackBinHz + 1 });
     }
   }
   for (const { n, hz, lo, hi } of targets) {
