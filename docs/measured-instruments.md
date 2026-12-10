@@ -24,6 +24,16 @@ patch only after it won a side-by-side listening test. The bank ids are the old 
 songs and styles that used them picked up the new sound. `fm-bells` keeps its id although it is no
 longer an FM sound.
 
+Waiting for a listening test (2026-12-09), next to the patches they may replace:
+
+| Comparison id | Instrument | Measured from | Match | Compare with |
+|---|---|---|---|---|
+| `pizzicato-measured` | Pizzicato strings (cello below D4, violin from D4) | University of Iowa, anechoic | 5.8 dB | `pizzicato` |
+| `string-bass-measured` | Double bass, plucked (sounds an octave down) | University of Iowa, anechoic | 3.8 dB | `string-bass` |
+
+Their loudness matches the patches they are compared with. Listening songs:
+`examples/listen/pizzicato.song` and `pizzicato-old.song`, `bass.song` and `bass-old.song`.
+
 With all the models, the library bundle is about 256 KB (68 KB gzipped).
 
 ## How a note is made
@@ -95,6 +105,32 @@ thinning. The worst jump in ring (level at 1.5 s) between neighbouring notes wen
 F7, at f and (mostly) mf. Its match is the weakest (5.0 dB): 16 of 45 anchors, mostly in the top
 octave, were left out and come from their neighbours.
 
+### Plucked strings and double bass
+
+`pizzicato-measured` and `string-bass-measured` are measured in string mode from the Iowa
+pizzicato recordings with `--in-tune --step 3 --smooth-decays 6`. A first try failed (125
+wrong-pitch warnings; every bass note about 20 dB off) and was fixed in the tools:
+
+- **The score compared silence.** It compared at 1–4 s, after a pluck has died. It now compares
+  only the moments while the recording still sounds (within 45 dB of its start), with earlier
+  moments added; for a note that fades within 0.6 s it uses moments from 20 ms to 0.6 s. With the
+  old score, the model build had left out 113 of 120 bass notes.
+- **The cello is tuned about 50 cents flat, and its intonation wanders ±50 cents note to note.**
+  The pitch-guided splitter looked only ±35 cents around each harmonic, missed the notes and shifted
+  every later label. It now tries overall tuning offsets of 0, ±25 and ±50 cents, and skipping a
+  strong strike costs the alignment, so a real pluck cannot be skipped for being out of tune.
+- **Edited, joined files.** The fetch script records where each Iowa file starts in the joined
+  take, and the analysis can split one file at a time, and split edited files (exact digital
+  silence between notes) at the silences. It tries each way of splitting a take and keeps the one
+  whose notes sit closest to their written pitch.
+- **Short notes, short windows.** A note that fades within 0.6 s is tracked with a window of about
+  a third of its length (at least three cycles of its pitch) and 5 ms hops.
+- **`--in-tune`** pins every note to equal temperament, so the player's intonation is not copied
+  into the instrument, and keeps notes up to 150 cents off instead of leaving them out.
+
+None of this changes a ringing note's analysis: the guitar re-analyses to the same splits and a
+2.5 dB match (the shipped models were not regenerated).
+
 ### Tubular bells
 
 `fm-bells` is measured in modal mode from the VCSL Tubular Bells 2: 11 notes, C4 to F5, at two
@@ -112,6 +148,7 @@ npm run piano -- analyze <dir> --name <id> --mode string  # single strings: stif
 npm run piano -- analyze <dir> --name <id> --mode modal   # struck bars and tubes: measured ratios
 npm run piano -- analyze <dir> --name <id> --step 3       # keep every third measured anchor
 npm run piano -- analyze <dir> --name <id> --smooth-decays 6  # even out uneven ring times first
+npm run piano -- analyze <dir> --name <id> --in-tune     # equal temperament instead of measured tuning
 npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs shipped patch
 npm run audition -- examples/listen             # the listening songs, one per instrument
@@ -119,6 +156,7 @@ node tools/piano/fetch-standin.mjs <dir>        # Iowa piano as three takes (nee
 node tools/piano/fetch-salamander.mjs <dir>     # Salamander Grand Piano V3 as three takes
 node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # one Iowa mallet set as three takes
 node tools/piano/fetch-iowa-guitar.mjs <dir>    # Iowa nylon-string guitar as three takes
+node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>  # Iowa pizzicato as three takes
 node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>  # a VCSL set (CC0) as takes
 ```
 
@@ -128,8 +166,11 @@ Keep recordings in `recordings/`, which is git-ignored.
    single notes played low to high, from a fetch script or recorded yourself (checklist below). A
    take may be missing. If a take does not hold the full piano note list, `<dir>/takes.json` lists
    the notes it does hold (`{"soft": ["C1", "Eb1", …]}`); the fetch scripts write it.
-2. **Analyse.** `analyze` splits each take at the strikes, choosing the strikes whose pitches match
-   the note list (`splitGuided`), so a stray noise or extra note with the wrong pitch is skipped. It
+2. **Analyse.** `analyze` splits each take into notes. It tries pitch-guided splitting over the
+   whole take (`splitGuided`: the strikes whose pitches match the note list, at the best of several
+   overall tunings), one joined file at a time when `takes.json` lists the files (`groups` and
+   `starts`), and splitting at exact digital silences (edited sample sets), and keeps the split whose
+   notes sit closest to their written pitch. It
    measures each note in the mode given (`piano`, `string` or `modal`), removes the instrument's
    overall tuning offset, smooths stiffness and tuning along the range, leaves out any note that
    sounds like another pitch or rebuilds more than 10 dB off (its neighbours stand in), and writes
@@ -169,13 +210,6 @@ About 30–45 minutes for three piano takes.
 
 ## What does not work yet
 
-- **Short plucks.** Iowa cello, violin and double bass pizzicato were tried (2026-12-09) and failed:
-  the plucked strings gave 125 wrong-pitch warnings, and the double bass labels were right but every
-  note rebuilt about 20 dB off. The analysis is built for notes that ring for seconds: its windows
-  (up to 0.34 s in the bass) blur a note that is gone in half a second, and the match score compares
-  at 1–4 s, after the note has died, mostly measuring room noise. Short-decay instruments need
-  shorter windows and a score over the note's own length first. `pizzicato` and `string-bass` stay
-  as they are.
 - **Electric piano.** No free, commercially usable multisampled Rhodes was found (jRhodes3 is
   CC BY-NC); `fm-rhodes` stays.
 - **Music box, celesta:** no free recordings found.

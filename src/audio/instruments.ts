@@ -10,6 +10,8 @@ import { GLOCKENSPIEL_PIANO } from './piano-models/glockenspiel';
 import { CLASSICAL_GUITAR_PIANO } from './piano-models/classical-guitar';
 import { CONCERT_HARP_PIANO } from './piano-models/concert-harp';
 import { TUBULAR_BELLS_PIANO } from './piano-models/tubular-bells';
+import { PIZZICATO_PIANO } from './piano-models/pizzicato';
+import { DOUBLE_BASS_PIANO } from './piano-models/double-bass';
 import { SALAMANDER_PIANO } from './piano-models/salamander';
 
 export const LEADS: Record<string, Patch> = {
@@ -303,6 +305,11 @@ export const KEYS: Record<string, Patch> = {
     string: { octave: 0, level: 1, decay: 0.45, brightness: 0.3, pick: 0.22 },
     env: env(0.003, 0.4, 0, 0.15), filter: { type: 'lowpass', hz: 2500, q: 0.6, envAmount: 1.2, envDecay: 0.1 },
     gain: 0.5 }),
+  // Pizzicato strings measured from the University of Iowa cello (low) and violin (from D4)
+  // pizzicato recordings, anechoic, at the written pitch; to compare with `pizzicato`.
+  'pizzicato-measured': synth({ name: 'Pizzicato strings (measured)', oscs: [],
+    piano: { level: 1, model: PIZZICATO_PIANO },
+    env: env(0.001, 0.1, 1, 0.15), gain: 0.17, sends: { reverb: 1, delay: 0.3 } }),
   // A nylon-string guitar: measured from the University of Iowa classical guitar recordings
   // (anechoic, one string per note). It sounds an octave below the written note, like the other
   // guitars.
@@ -485,6 +492,11 @@ export const BASSES: Record<string, Patch> = {
     string: { octave: -1, level: 1, decay: 1.2, brightness: 0.15, pick: 0.22 },
     env: env(0.004, 1, 0.25, 0.15), filter: { type: 'lowpass', hz: 900, q: 0.8, envAmount: 2, envDecay: 0.08 },
     gain: 0.75, sends: { reverb: 0.4, delay: 0.1 } }),
+  // A double bass, plucked: measured from the University of Iowa double bass pizzicato recordings,
+  // anechoic, an octave below the written note like `string-bass`; to compare with it.
+  'string-bass-measured': synth({ name: 'String bass (measured)', oscs: [],
+    piano: { level: 1, model: DOUBLE_BASS_PIANO, octave: -1 },
+    env: env(0.001, 0.1, 1, 0.15), gain: 0.59, sends: { reverb: 0.4, delay: 0.1 } }),
 };
 
 export const KITS: Record<string, Patch> = {

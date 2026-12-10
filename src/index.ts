@@ -59,4 +59,6 @@ export { CLASSICAL_GUITAR_PIANO } from './audio/piano-models/classical-guitar';
 export { CONCERT_HARP_PIANO } from './audio/piano-models/concert-harp';
 export { TUBULAR_BELLS_PIANO } from './audio/piano-models/tubular-bells';
 export { SALAMANDER_PIANO } from './audio/piano-models/salamander';
+export { PIZZICATO_PIANO } from './audio/piano-models/pizzicato';
+export { DOUBLE_BASS_PIANO } from './audio/piano-models/double-bass';
 export { encodeWav } from './audio/wav';

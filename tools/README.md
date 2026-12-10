@@ -133,6 +133,7 @@ node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>
 node tools/piano/fetch-iowa-guitar.mjs <dir>
 node tools/piano/fetch-salamander.mjs <dir>
 node tools/piano/fetch-vcsl.mjs <concert-harp|tubular-bells> <dir>
+node tools/piano/fetch-iowa-strings.mjs <pizzicato|double-bass> <dir>
 ```
 
 `analyze` splits `soft.wav`, `medium.wav` and `hard.wav` in `<dir>` into notes at the strikes,

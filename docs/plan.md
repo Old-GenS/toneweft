@@ -722,10 +722,15 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   the ring for their neighbours. `analyze --smooth-decays <semitones>` takes each partial's decay
   times as the median over nearby notes before thinning; the guitar uses 6.
 
+- **Short plucks measured (2026-12-09).** The match score now ignores moments after a note has
+  died, short notes get short windows, the splitter allows for a take's overall tuning and for
+  out-of-tune players, and joined or edited takes can be split per file or at silences. Iowa
+  pizzicato strings and double bass are added as `pizzicato-measured` and `string-bass-measured`
+  for a listening test; whichever wins keeps `pizzicato` / `string-bass`.
+
 ### Open
 
 - Measure the hammer knock, or tune it by ear.
-- Short plucks (pizzicato strings, double bass): the analysis needs shorter windows and a match score
-  over the note's own length before they measure (see measured-instruments.md).
+- Listen to `pizzicato-measured` and `string-bass-measured` against `pizzicato` and `string-bass`.
 - Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
   `fm-rhodes` stays until a recording is available.

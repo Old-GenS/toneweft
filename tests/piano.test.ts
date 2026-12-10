@@ -19,6 +19,8 @@ import { CLASSICAL_GUITAR_PIANO } from '../src/audio/piano-models/classical-guit
 import { CONCERT_HARP_PIANO } from '../src/audio/piano-models/concert-harp';
 import { TUBULAR_BELLS_PIANO } from '../src/audio/piano-models/tubular-bells';
 import { SALAMANDER_PIANO } from '../src/audio/piano-models/salamander';
+import { PIZZICATO_PIANO } from '../src/audio/piano-models/pizzicato';
+import { DOUBLE_BASS_PIANO } from '../src/audio/piano-models/double-bass';
 import { encodeWav } from '../src/audio/wav';
 import { analyzeNote, beatDepth, fitDecay } from '../tools/piano/analyze';
 import { peakIn, spectrum } from '../tools/piano/dsp';
@@ -169,6 +171,20 @@ describe('piano measured ratios and single-body models', () => {
           expect(anchor.midi % 3, `${model.name} ${velocity} ${anchor.midi}`).toBe(0);
         }
       }
+    }
+  });
+
+  it('plays the measured plucked strings in tune on one string', () => {
+    for (const [model, midi] of [[PIZZICATO_PIANO, 60], [DOUBLE_BASS_PIANO, 40]] as const) {
+      expect(model.unison).toBe(false);
+      for (const anchor of model.anchors) {
+        expect(anchor.ratios, model.name).toBeUndefined();
+        // Measured with --in-tune: every note at equal temperament.
+        expect(anchor.cents, `${model.name} ${anchor.midi}`).toBe(0);
+      }
+      const samples = pianoSamples(44100, midi, 80, model, 1);
+      expect(samples.length).toBe(44100);
+      expect(Math.abs(samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0) - 1)).toBeLessThan(1e-6);
     }
   });
 
