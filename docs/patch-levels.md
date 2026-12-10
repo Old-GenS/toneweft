@@ -40,18 +40,19 @@ one into the `vol` for a target loudness.
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
 | fm-bells | keys | -28 | orchestral, ambient, studio |
 | grand-piano | keys | -29 | cinematic, ambient, studio |
+| salamander-piano | keys | -29 | studio |
 | marimba | keys | -29 | studio |
-| vibraphone | keys | -29 | studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
+| vibraphone | keys | -30 | studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
 | music-box | keys | -31 | ambient, studio |
 | shimmer-guitar | keys | -33 | altrock, studio |
+| classical-guitar | keys | -33 | studio |
 | glockenspiel | keys | -33 | orchestral, studio |
 | fm-pluck | keys | -34 | techno, studio |
 | fm-pluck-bright | keys | -34 | studio |
 | power-chords | keys | -34 | altrock, studio |
 | nylon-guitar | keys | -34 | studio |
-| nylon-guitar-picked | keys | -34 | studio |
 | clean-guitar | keys | -35 | altrock, studio |
 | concert-harp | keys | -35 | orchestral, studio |
 | poly-stab | keys | -38 | synthwave, studio |

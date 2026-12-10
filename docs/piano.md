@@ -53,11 +53,15 @@ with a median match of 2.1 dB (marimba), 1.5 dB (vibraphone), 2.2 dB (xylophone)
 (glockenspiel).
 
 `--mode string` fits a stiff string exactly like the piano, but on one string per note: no unison
-strings and no beating. The nylon-string guitar uses it, as bank id `nylon-guitar`, sounding an
-octave below the written note like the other guitars. Fetch its takes with
+strings and no beating. The measured classical guitar uses it, as bank id `classical-guitar`,
+sounding an octave below the written note like the other guitars. Fetch its takes with
 `node tools/piano/fetch-iowa-guitar.mjs <dir>`; against the Iowa recordings it rebuilds with a
-median match of 2.8 dB. The old Karplus-Strong nylon string stays available as
-`nylon-guitar-picked`.
+median match of 2.8 dB. The original plucked-string patch keeps the `nylon-guitar` id and its
+Karplus-Strong sound.
+
+The mallet and guitar models are thinned to every third note with `npm run piano -- thin` (or
+`analyze --step`), keeping the lowest and highest measured anchor of each velocity; the notes in
+between are interpolated exactly as on the piano.
 
 ## Models
 
@@ -69,7 +73,8 @@ median match of 2.8 dB. The old Karplus-Strong nylon string stays available as
 | `VIBRAPHONE_PIANO` (`vibraphone`) | Measured from the University of Iowa vibraphone recordings (sustain, free to use) | Used by `vibraphone` |
 | `XYLOPHONE_PIANO` (`xylophone`) | Measured from the University of Iowa xylophone recordings (hard rubber mallets, free to use) | Used by `xylophone` |
 | `GLOCKENSPIEL_PIANO` (`glockenspiel`) | Measured from the University of Iowa glockenspiel recordings (plastic mallets, free to use) | Used by `glockenspiel` |
-| `NYLON_GUITAR_PIANO` (`nylon-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `nylon-guitar` |
+| `CLASSICAL_GUITAR_PIANO` (`classical-guitar`) | Measured from the University of Iowa nylon-string guitar recordings (Raimundo 118, anechoic, free to use) | Used by `classical-guitar` |
+| `SALAMANDER_PIANO` (`salamander-piano`) | Measured from the Salamander Grand Piano V3 (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) | Used by `salamander-piano` |
 
 Against the Iowa recordings, `IOWA_PIANO` rebuilds notes with a median match of 4.0 dB; the
 hand-set model scores 12.6 dB. Twelve anchors (mostly the top octave, where notes are short and have
@@ -83,10 +88,14 @@ npm run piano -- notes                          # the note list to play
 npm run piano -- analyze <dir> --name <id>      # measure takes, write src/audio/piano-models/<id>.ts
 npm run piano -- analyze <dir> --name <id> --mode modal  # struck bars: peak-pick partial ratios
 npm run piano -- analyze <dir> --name <id> --mode string # single strings: stiff string, no beating
+npm run piano -- analyze <dir> --name <id> --step 3      # keep every third measured anchor
+npm run piano -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
 npm run piano -- compare <dir>                  # listen: recording vs rebuilt vs hand vs old patch
+npm run audition -- examples/listen             # listen to all the listening songs
 node tools/piano/fetch-standin.mjs <dir>        # download the Iowa recordings as three takes (needs ffmpeg)
 node tools/piano/fetch-iowa-mallets.mjs <instrument> <dir>  # download one Iowa mallet set as three takes
 node tools/piano/fetch-iowa-guitar.mjs <dir>    # download the Iowa nylon-string guitar as three takes
+node tools/piano/fetch-salamander.mjs <dir>     # download the Salamander Grand Piano V3 as three takes
 ```
 
 1. **Get three takes**, `soft.wav`, `medium.wav` and `hard.wav`, in one folder: from a free set (the
@@ -166,11 +175,20 @@ which 0.1.1 has too (not the piano). Only one note in the song is held past the 
 2. Less reverb: lower `grand-piano`'s reverb send, since the recordings already carry a room.
 3. Shorter ring: cap the late-stage decay by pitch (for example
    T60 ≤ 40 · (f / 27.5 Hz)^−0.55 s) when measuring, mostly trimming the treble.
-4. A drier, close-miked free set (e.g. Salamander Grand Piano) measured the same way.
+4. `salamander-piano`, a drier, close-miked free set measured the same way; compare it with
+   `grand-piano` on the listening page.
 
 If clicks come back, note the song and time: the scratch checks used to look for them were an offline
 render (peak, clipping, spikes in the sample-to-sample difference) and a live play that counts
 sounds booked after their start time.
+
+## Credits
+
+The piano, mallet and guitar models are measured from University of Iowa Electronic Music Studios
+recordings, which are free to use for any project, without restrictions. `salamander-piano` is
+measured from the Salamander Grand Piano V3 (Yamaha C5) by Alexander Holm, licensed
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); the recordings are downloaded for
+analysis and never ship.
 
 ## Status and limits
 

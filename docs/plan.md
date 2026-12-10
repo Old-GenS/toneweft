@@ -699,9 +699,17 @@ Full notes in [piano.md](piano.md).
   pitch loses to the real strike rather than shifting every later label. The pitch window uses 64
   cycles at the note's fundamental so adjacent semitones stay distinct in the low register; the
   first 8-cycle version produced 60 wrong-pitch warnings on the guitar takes.
-- **Nylon guitar measured from Iowa.** `nylon-guitar` is the measured single-string model, built
-  with `--mode string` and sounding an octave below the written note. The old Karplus-Strong nylon
-  string stays as `nylon-guitar-picked`; steel and electric guitars are unchanged.
+- **Classical guitar measured from Iowa.** `classical-guitar` is the measured single-string model,
+  built with `--mode string` and sounding an octave below the written note. The original
+  Karplus-Strong plucked string keeps the `nylon-guitar` id and its warm, soft sound; steel and
+  electric guitars are unchanged.
+- **Thinned chromatic models.** The mallet and guitar models measured every semitone, three times
+  the needed anchors. `npm run piano -- thin` (and `analyze --step`) now keeps every third note plus
+  each velocity's range ends, so the ends stay measured and the library bundle is smaller.
+- **A second measured piano for comparison.** `salamander-piano` uses the Salamander Grand Piano V3
+  (Yamaha C5, close-miked, by Alexander Holm, CC BY 3.0) and sits beside `grand-piano` on the
+  listening page. It is a comparison, not a replacement; whichever wins by ear keeps the
+  `grand-piano` id.
 
 ### Open
 
