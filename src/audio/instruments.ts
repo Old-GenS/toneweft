@@ -15,6 +15,7 @@ import { DOUBLE_BASS_MODEL } from './measured-models/double-bass';
 import { SALAMANDER_MODEL } from './measured-models/salamander';
 import { STEEL_GUITAR_MODEL } from './measured-models/steel-guitar';
 import { CLEAN_ELECTRIC_GUITAR_MODEL } from './measured-models/clean-electric-guitar';
+import { SHIMMER_ELECTRIC_GUITAR_MODEL } from './measured-models/shimmer-electric-guitar';
 import { ELECTRIC_BASS_MODEL } from './measured-models/electric-bass';
 import { ELECTRIC_PIANO_MODEL } from './measured-models/electric-piano';
 import { CELESTA_MODEL } from './measured-models/celesta';
@@ -236,11 +237,12 @@ export const KEYS: Record<string, Patch> = {
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.35), filter: { type: 'lowpass', hz: 4500, q: 0.5, envAmount: 0, envDecay: 0.2 },
     gain: 0.158, sends: { reverb: 1, delay: 0.9 } }),
-  // The shimmer guitar on the measured clean electric, at the written pitch.
+  // The shimmer guitar on the measured clean electric, picked brighter (a derived model: more top
+  // end and a stronger pick click), at the written pitch, its filter opening on each pick.
   'shimmer-guitar': synth({ name: 'Shimmer guitar', oscs: [],
-    measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
-    env: env(0.002, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 3000, q: 0.5, envAmount: 0, envDecay: 0.2 },
-    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.184, sends: { reverb: 1, delay: 1.8 } }),
+    measured: { level: 1, model: SHIMMER_ELECTRIC_GUITAR_MODEL },
+    env: env(0.002, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 4000, q: 0.7, envAmount: 1.5, envDecay: 0.15 },
+    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.367, sends: { reverb: 1, delay: 1.8 } }),
   // Alt rock: palm-muted power-chord chugs, short and crunchy.
   'power-chords': synth({ name: 'Power chords', oscs: [osc('sawtooth', 0, -6, 0.45), osc('sawtooth', 0, 6, 0.4), osc('square', -1, 0, 0.15)],
     env: env(0.003, 0.22, 0.25, 0.1), filter: { type: 'lowpass', hz: 1900, q: 1.5, envAmount: 2.5, envDecay: 0.1 },

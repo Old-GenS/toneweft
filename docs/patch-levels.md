@@ -35,22 +35,22 @@ one into the `vol` for a target loudness.
 | vox-chop | leads | -32 | studio |
 | pulse-lead | leads | -34 | chiptune, studio |
 | crunch-guitar | keys | -25 | altrock, studio |
-| grand-piano | keys | -27 | cinematic, ambient, studio |
 | clean-electric | keys | -27 | altrock, studio |
 | fm-bells | keys | -27 | orchestral, ambient, studio |
 | xylophone | keys | -27 | studio |
+| grand-piano | keys | -28 | cinematic, ambient, studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
 | marimba | keys | -29 | studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
-| music-box | keys | -31 | ambient, studio |
-| celesta | keys | -31 | studio |
 | vibraphone | keys | -31 | studio |
+| music-box | keys | -32 | ambient, studio |
+| celesta | keys | -32 | studio |
 | nylon-guitar | keys | -32 | studio |
-| shimmer-guitar | keys | -33 | altrock, studio |
 | glockenspiel | keys | -33 | orchestral, studio |
 | fm-pluck | keys | -34 | techno, studio |
 | fm-pluck-bright | keys | -34 | studio |
+| shimmer-guitar | keys | -34 | altrock, studio |
 | power-chords | keys | -34 | altrock, studio |
 | clean-guitar | keys | -35 | altrock, studio |
 | concert-harp | keys | -35 | orchestral, studio |
