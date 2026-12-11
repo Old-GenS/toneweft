@@ -39,6 +39,16 @@ electric through each patch's own drive and filter), `pick-bass` (Karoryfer Grow
 recording), and the new `celesta` (stamperadam's celeste via Sonatina, CC0, 1.3 dB; sounds an
 octave up). `node tools/measure/fetch-github.mjs <instrument> <dir>` fetches the recorded sets.
 
+The Emilyguitar has flatwound strings and was recorded direct, so it measures mellow: played as is,
+the clean and shimmer guitars kept their loudness but lost about 6-10 dB of peak (the pick's bite)
+and sounded close to an electric piano. `clean-guitar`, `shimmer-guitar`, `crunch-guitar` and
+`guitar-wall` therefore use `bright-electric-guitar`, derived from it (`--tilt 12 --decay-tilt 30
+--hammer 3`: a bright attack whose upper partials die fast, and a stronger pick), and `pick-bass` uses
+`bright-electric-bass` (`--tilt 6 --decay-tilt 15 --hammer 3`); the lead and fuzz guitars keep the
+plain model. `music-box` is derived with `--tilt -6 --partials 2 --hammer 0.3`: brighter versions had
+attacks 9-11 dB above the old patch. Each was compared with the patch it replaced in radio songs
+(per-track playing loudness and peak) and its gain set so its loudness matches.
+
 ## Names
 
 Until 0.4.0 the models were all called pianos, though most are not: `PianoModel`, the `piano:`
