@@ -44,13 +44,13 @@ one into the `vol` for a target loudness.
 | acoustic-guitar | keys | -30 | altrock, studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
 | vibraphone | keys | -31 | studio |
-| music-box | keys | -32 | ambient, studio |
 | celesta | keys | -32 | studio |
 | nylon-guitar | keys | -32 | studio |
+| shimmer-guitar | keys | -33 | altrock, studio |
+| music-box | keys | -33 | ambient, studio |
 | glockenspiel | keys | -33 | orchestral, studio |
 | fm-pluck | keys | -34 | techno, studio |
 | fm-pluck-bright | keys | -34 | studio |
-| shimmer-guitar | keys | -34 | altrock, studio |
 | power-chords | keys | -34 | altrock, studio |
 | clean-guitar | keys | -35 | altrock, studio |
 | concert-harp | keys | -35 | orchestral, studio |
@@ -64,8 +64,8 @@ one into the `vol` for a target loudness.
 | analog-synth | keys | -43 | cinematic, studio |
 | pulse-chords | keys | -45 | chiptune, studio |
 | pulse-arp | keys | -50 | chiptune, studio |
+| guitar-wall | pads | -30 | altrock, studio |
 | choir-ooh | pads | -30 | ambient, studio |
-| guitar-wall | pads | -31 | altrock, studio |
 | choir-aah | pads | -32 | studio |
 | warm-pad | pads | -33 | synthwave, studio |
 | cello | pads | -33 | cinematic, studio |
@@ -77,11 +77,11 @@ one into the `vol` for a target loudness.
 | synth-pad | pads | -38 | cinematic, ambient, studio |
 | string-section | pads | -39 | cinematic, studio |
 | square-pad | pads | -44 | chiptune, studio |
+| pick-bass | basses | -17 | altrock, studio |
 | triangle-bass | basses | -19 | chiptune, studio |
 | ambient-sub | basses | -20 | ambient, studio |
 | techno-sub | basses | -20 | techno, studio |
 | round-bass | basses | -20 | lofi, studio |
-| pick-bass | basses | -20 | altrock, studio |
 | sub-bass | basses | -21 | synthwave, studio |
 | warm-bass | basses | -22 | cinematic, studio |
 | string-bass | basses | -24 | lofi, studio |

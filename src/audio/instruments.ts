@@ -491,11 +491,13 @@ export const BASSES: Record<string, Patch> = {
   'warm-bass': synth({ name: 'Warm bass', oscs: [osc('sine', 0, 0, 0.6), osc('sawtooth', 0, 0, 0.4)],
     env: env(0.01, 0.4, 0.75, 0.2), filter: { type: 'lowpass', hz: 650, q: 0.8, envAmount: 1.8, envDecay: 0.12 },
     gain: 0.45, sends: { reverb: 0.15, delay: 0 } }),
-  // An electric bass measured from Karoryfer Growlybass (a Squier Jazz Bass recorded
-  // direct, CC0), at the written pitch like the pick bass's main voice.
-  'pick-bass': synth({ name: 'Pick bass', oscs: [],
+  // An electric bass measured from Karoryfer Growlybass (a Squier Jazz Bass recorded direct,
+  // CC0), picked brighter (bright-electric-bass), at the written pitch, with the old pick bass's
+  // sine an octave below and its darkening filter that opens on each pick.
+  'pick-bass': synth({ name: 'Pick bass', oscs: [osc('sine', -1, 0, 0.3)],
     measured: { level: 1, model: BRIGHT_ELECTRIC_BASS_MODEL },
-    env: env(0.002, 0.1, 1, 0.08), drive: 0.3, gain: 0.748, sends: { reverb: 0.1, delay: 0 } }),
+    env: env(0.002, 0.1, 1, 0.08), filter: { type: 'lowpass', hz: 950, q: 1.2, envAmount: 2.2, envDecay: 0.08 },
+    drive: 0.3, gain: 0.42, sends: { reverb: 0.1, delay: 0 } }),
   // A DX-style synth bass: FM with a fast index decay, for a punchy, bright attack.
   'dx-bass': synth({ name: 'DX bass', oscs: [osc('sine', 0, 0, 1), osc('sine', -1, 0, 0.4)],
     fm: { ratio: 1, index: 5, decay: 0.15, sustain: 0.08, velocity: 0.8, targets: [0] },
