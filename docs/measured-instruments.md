@@ -26,7 +26,8 @@ patch only after it won a side-by-side listening test. The bank ids are the old 
 songs and styles that used them picked up the new sound. `fm-bells` keeps its id although it is no
 longer an FM sound.
 
-Listening songs for each are in `examples/listen/`.
+`examples/listen/` holds only the listening tests still waiting for a verdict; a song is removed once
+its test is decided.
 
 Waiting for a listening test (2026-12-11), each next to the patch it may replace (`<id>-ab.song` in
 `examples/listen/` plays the current patch, then the measured one):
@@ -172,7 +173,7 @@ npm run measure -- analyze <dir> --name <id> --in-tune     # equal temperament i
 npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
 npm run measure -- derive <model-file> --name <id> --as "<instrument>" [--tilt dB] [--decay x] [--decay-tilt dB] [--stiffness x] [--hammer x] [--partials n] [--ratios a,b,c]  # a related instrument from a measured one
 npm run measure -- compare <dir>                  # listen: recording vs rebuilt vs hand vs shipped patch
-npm run audition -- examples/listen             # the listening songs, one per instrument
+npm run audition -- examples/listen             # the listening tests still to decide
 node tools/measure/fetch-standin.mjs <dir>        # Iowa piano as three takes (needs ffmpeg)
 node tools/measure/fetch-salamander.mjs <dir>     # Salamander Grand Piano V3 as three takes
 node tools/measure/fetch-iowa-mallets.mjs <instrument> <dir>  # one Iowa mallet set as three takes
