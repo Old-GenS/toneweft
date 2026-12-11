@@ -1,4 +1,4 @@
-// The piano comparison page: plays each recorded note against its rebuild. Dev-only.
+// The measured-instrument comparison page: plays each recorded note against its rebuild. Dev-only.
 
 import type { MeasuredModel } from '../../src/audio/measured.ts';
 import { DEFAULT_PIANO, measuredSamples } from '../../src/audio/measured.ts';
@@ -215,7 +215,7 @@ function shiftIntoRange(which: MeasuredModel): number {
 }
 
 async function main(): Promise<void> {
-  analysis = await (await fetch('/__piano/analysis')).json();
+  analysis = await (await fetch('/__measure/analysis')).json();
   const load = models[`../../src/audio/measured-models/${analysis.model}.ts`];
   if (load) {
     const module = await load();
@@ -224,7 +224,7 @@ async function main(): Promise<void> {
     say(`no model file for ${analysis.model}; using the hand-set model`, true);
   }
   for (const layer of analysis.layers) {
-    const bytes = await (await fetch(`/__piano/take/${layer.file}`)).arrayBuffer();
+    const bytes = await (await fetch(`/__measure/take/${layer.file}`)).arrayBuffer();
     // Decode at the takes' own rate, so split points (in samples) line up.
     const decoder = new OfflineAudioContext(1, 1, analysis.sampleRate);
     const buffer = await decoder.decodeAudioData(bytes);

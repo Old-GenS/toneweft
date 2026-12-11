@@ -1,4 +1,5 @@
-// The piano note list: every third semitone from A0 to C8, played low to high in each take.
+// Note names and the default note list (a piano's: every third semitone from A0 to C8, played low
+// to high in each take, used when takes.json does not list a take's notes).
 // Recording, splitting, analysis and the comparison page all use this one list.
 
 export const FIRST_NOTE = 21; // A0

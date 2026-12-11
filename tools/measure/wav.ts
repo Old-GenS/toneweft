@@ -1,4 +1,4 @@
-// Reads WAV files for the piano analysis: 16-, 24- and 32-bit PCM and 32-bit float, any channel
+// Reads WAV files for the measured-instrument analysis: 16-, 24- and 32-bit PCM and 32-bit float, any channel
 // count, mixed down to mono. Dev-only; the library writes WAV with src/audio/wav.ts.
 
 export interface MonoAudio {

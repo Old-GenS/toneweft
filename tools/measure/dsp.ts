@@ -1,4 +1,4 @@
-// Small DSP helpers for the piano analysis: an in-place radix-2 FFT and a Hann window.
+// Small DSP helpers for the measured-instrument analysis: an in-place radix-2 FFT and a Hann window.
 
 /** In-place complex FFT; `re` and `im` must be the same power-of-two length. */
 export function fft(re: Float64Array, im: Float64Array): void {
