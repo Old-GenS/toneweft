@@ -102,12 +102,13 @@ function patchNote(midi: number, velocity: number, at: number, seconds: number):
   playing.push({ stop: (when?: number) => voice.stop(when ?? ctx.currentTime) } as unknown as AudioScheduledSourceNode);
 }
 
-function draw(original: Float32Array, rebuilt: Float32Array, midi: number, cents: number, inharmonicity: number): void {
+/** Plots each partial's level at two moments; `ratios` places a bar's or bell's measured modes. */
+function draw(original: Float32Array, rebuilt: Float32Array, midi: number, cents: number, inharmonicity: number, ratios?: number[]): void {
   const rate = analysis.sampleRate;
   const f0 = noteHz(midi) * 2 ** (cents / 1200);
   const times = [0.1, 1.5];
-  const a = partialLevels(original, rate, f0, inharmonicity, times);
-  const b = partialLevels(rebuilt, rate, f0, inharmonicity, times);
+  const a = partialLevels(original, rate, f0, inharmonicity, times, 24, ratios);
+  const b = partialLevels(rebuilt, rate, f0, inharmonicity, times, 24, ratios);
   const g = canvas.getContext('2d')!;
   const { width, height } = canvas;
   g.clearRect(0, 0, width, height);
@@ -169,7 +170,7 @@ function render(): void {
         rows.querySelectorAll('tr.selected').forEach((r) => r.classList.remove('selected'));
         tr.classList.add('selected');
         const rec = original();
-        draw(rec, rebuild(model, note.midi, layer.velocity, rec), note.midi, note.cents, anchor?.inharmonicity ?? note.inharmonicity);
+        draw(rec, rebuild(model, note.midi, layer.velocity, rec), note.midi, note.cents, anchor?.inharmonicity ?? note.inharmonicity, anchor?.ratios);
       });
       rows.append(tr);
     }

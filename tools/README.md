@@ -10,7 +10,7 @@ tests do not ship.
 | `check/` | Parses every song and reports note clashes and off-chord notes |
 | `analysis/` | Reports one song's density, register, dynamics and energy |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
-| `piano/` | Measures recordings of struck and plucked instruments (piano, mallets, guitar, harp, bells) into model tables, with a listening page (see docs/measured-instruments.md) |
+| `measure/` | Measures recordings of struck and plucked instruments (piano, mallets, guitar, harp, bells, plucked strings) into model tables, with a listening page (see docs/measured-instruments.md) |
 | `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
 
 A game project runs the installed package with `npx toneweft check <dir>`,

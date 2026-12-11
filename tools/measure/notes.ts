@@ -41,6 +41,7 @@ export function noteRange(range: string): string[] {
   if (!match) throw new Error(`bad range: ${range}`);
   const first = parseNote(match[1]);
   const last = match[2] ? parseNote(match[2]) : first;
+  if (last < first) throw new Error(`bad range: ${range} (its second note is below its first)`);
   return Array.from({ length: last - first + 1 }, (_, i) => noteName(first + i));
 }
 

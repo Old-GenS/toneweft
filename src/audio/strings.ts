@@ -1,5 +1,7 @@
 // Plucked-string (Karplus-Strong) synthesis. Pure: no DOM, no audio.
 
+import { seededNoise } from './noise';
+
 export interface StringSpec {
   decay: number;
   brightness: number;
@@ -10,15 +12,6 @@ export interface StringSpec {
 export const STRING_SECONDS = 2.5;
 
 const SEED = 11;
-
-// Fixed seed, so a string's excitation is the same every time. Copied from voices.ts.
-function seededNoise(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

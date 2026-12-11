@@ -4,6 +4,7 @@ import { kitClap, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredSamples, measuredVelocityStep } from './measured';
+import { seededNoise } from './noise';
 
 export interface Voice {
   end: number;
@@ -19,21 +20,12 @@ export interface VoiceKit {
   driveCurves: Map<number, Float32Array<ArrayBuffer>>;
   /** Rendered plucked-string buffers, keyed by sample rate, pitch, and string spec. */
   strings: Map<string, AudioBuffer>;
-  /** Rendered measured notes, keyed by sample rate, model, pitch and velocity step. */
+  /** Rendered measured notes, keyed by sample rate, model (by identity), pitch and velocity step. */
   measured: Map<string, AudioBuffer>;
 }
 
 const CHIP_NOISE_HOLD = 14;
 const METAL_HZ = [80, 120, 166.4, 217.2, 271.6, 328.4];
-
-// Fixed seed, so the generated buffers never consume Math.random.
-function seededNoise(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
 
 export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
   const length = Math.max(1, Math.floor(ctx.sampleRate));
@@ -485,12 +477,24 @@ export function playSynth(
   return makeVoice(end, env, collected, time);
 }
 
+/** A number per model object, so two models that share a name never share rendered notes. */
+const MODEL_IDS = new WeakMap<object, number>();
+let nextModelId = 0;
+function modelId(model: object): number {
+  let id = MODEL_IDS.get(model);
+  if (id === undefined) {
+    id = nextModelId++;
+    MODEL_IDS.set(model, id);
+  }
+  return id;
+}
+
 /** A measured note's buffer, rendered the first time its pitch and velocity step play, then cached. */
 function measuredBuffer(kit: VoiceKit, part: MeasuredPart, midi: number, velocity: number): AudioBuffer {
   const { ctx } = kit;
   const model = part.model ?? DEFAULT_PIANO;
   const step = measuredVelocityStep(velocity);
-  const key = `${ctx.sampleRate}:${model.name}:${midi}:${step}`;
+  const key = `${ctx.sampleRate}:${modelId(model)}:${midi}:${step}`;
   let buffer = kit.measured.get(key);
   if (!buffer) {
     const samples = measuredSamples(ctx.sampleRate, midi, step, model);

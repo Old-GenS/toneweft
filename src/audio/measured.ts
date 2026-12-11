@@ -1,9 +1,12 @@
-// Modelled piano: additive synthesis from a table of measured (or hand-set) numbers. Pure: no DOM,
-// no audio. A note is a sum of sine partials that sit slightly sharp of whole multiples (string
-// stiffness), each fading in two stages at its own rate, played on one to three slightly detuned
-// strings, with a short hammer knock at the start. The numbers come from a MeasuredModel: anchor notes
+// Measured instruments: additive synthesis from a table of measured (or hand-set) numbers. Pure: no
+// DOM, no audio. A note is a sum of sine partials, each fading in two stages at its own rate: for a
+// string, slightly sharp of whole multiples (string stiffness), on one to three slightly detuned
+// strings (a piano's unison) or one; for a bar, tube or bell, at measured mode ratios. A short
+// hammer or mallet knock starts it. The numbers come from a MeasuredModel: anchor notes
 // at a few velocities, interpolated for every other note and velocity. `tools/measure/` measures a
 // model from recordings; DEFAULT_PIANO is set by hand from piano acoustics.
+
+import { seededNoise } from './noise';
 
 /** One partial of an anchor note. */
 export interface MeasuredPartial {
@@ -137,7 +140,7 @@ function bracket<T>(items: T[], x: number, key: (item: T) => number): [T, T, num
  * numbering, so partial n of a note is blended with partial n of its neighbours.
  */
 export function measuredAnchorAt(model: MeasuredModel, midi: number, velocity: number): MeasuredAnchor {
-  if (model.anchors.length === 0) throw new Error(`piano model ${model.name} has no anchors`);
+  if (model.anchors.length === 0) throw new Error(`measured model ${model.name} has no anchors`);
   const velocities = [...new Set(model.anchors.map((a) => a.velocity))].sort((x, y) => x - y);
   const atVelocity = (v: number): MeasuredAnchor => {
     const row = model.anchors.filter((a) => a.velocity === v).sort((x, y) => x.midi - y.midi);
@@ -147,15 +150,6 @@ export function measuredAnchorAt(model: MeasuredModel, midi: number, velocity: n
   const [vLo, vHi, vt] = bracket(velocities, velocity, (v) => v);
   const blended = blendAnchors(atVelocity(vLo), atVelocity(vHi), vt);
   return { ...blended, midi, velocity };
-}
-
-// Fixed seed, so the hammer noise is the same every time. Copied from strings.ts.
-function seededNoise(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
 }
 
 /** How loud the outer unison strings are against the middle (or first) one. Equal strings that
@@ -196,7 +190,7 @@ function ringSeconds(anchor: MeasuredAnchor): number {
 }
 
 /**
- * One piano note at `midi` and `velocity`, peak-normalised to 1 (the engine sets loudness from
+ * One measured note at `midi` and `velocity`, peak-normalised to 1 (the engine sets loudness from
  * velocity; the model sets only the tone). Deterministic: the same inputs give the same samples.
  */
 export function measuredSamples(

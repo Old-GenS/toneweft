@@ -28,7 +28,9 @@ export function partialLevels(samples: Float32Array, sampleRate: number, f0: num
     const spread = Math.min(0.2, 0.15 * t);
     const centres = [t - spread, t, t + spread].map((c) => Math.round(c * sampleRate) - size / 2);
     if (centres[2] + size > samples.length) break;
-    const spectra = centres.map((start) => spectrum(samples, Math.max(0, start), size));
+    // A window reaching before the note reads silence there (spectrum pads with zeros), so each
+    // frame stays centred on its moment.
+    const spectra = centres.map((start) => spectrum(samples, start, size));
     const row: number[] = [];
     for (let n = 1; n <= partialCount; n += 1) {
       const hz = ratios ? f0 * ratios[n - 1] : partialHz(f0, n, b);

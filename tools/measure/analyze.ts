@@ -1,7 +1,7 @@
-// Measures one recorded piano note into the numbers a MeasuredAnchor holds: tuning, string stiffness
-// (inharmonicity), each partial's starting level and two-stage decay, and the beating between
-// unison strings. The hammer knock comes from the hand-set model. Dev-only; nothing here ships in
-// the package.
+// Measures one recorded note (piano, plucked string, bar or bell) into the numbers a MeasuredAnchor
+// holds: tuning, string stiffness (inharmonicity) or measured mode ratios, each partial's starting
+// level and two-stage decay, and the beating between unison strings. The hammer knock comes from
+// the hand-set model. Dev-only; nothing here ships in the package.
 
 import type { MeasuredAnchor, MeasuredPartial } from '../../src/audio/measured.ts';
 import { DEFAULT_PIANO, partialHz, measuredAnchorAt, pianoStrings, stringShare } from '../../src/audio/measured.ts';
@@ -132,7 +132,7 @@ export function fitDecay(times: number[], db: number[]): DecayFit | null {
     const l1 = fitLine(times, db, 0, k);
     const l2 = fitLine(times, db, k, n);
     // The early stage must fall faster than the late one, and the late line must start below the early one.
-    if (!(l1.b < l2.b)) continue;
+    if (!(l1.b < l2.b && l2.a < l1.a)) continue;
     const err = l1.mse * k + l2.mse * (n - k);
     if (err < best.err) best = { k, err, l1, l2 };
   }
@@ -213,6 +213,7 @@ function beatHz(times: number[], residual: number[]): number | null {
  * the same way.
  */
 export function beatDepth(hz: number, beat: number, strings: number, t: number): number {
+  if (strings <= 1) return 1; // one string has nothing to beat against
   let re = 0;
   let im = 0;
   for (let s = 0; s < strings; s += 1) {

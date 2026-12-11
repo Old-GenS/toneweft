@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { MeasuredAnchor } from '../src/audio/measured';
-import { noteLength, trackWindow } from '../tools/measure/analyze';
+import { beatDepth, noteLength, trackWindow } from '../tools/measure/analyze';
+import { partialLevels } from '../tools/measure/match';
 import { leaveOut, smoothDecays, thinAnchors } from '../tools/measure/model';
 import { noteRange, parseNote } from '../tools/measure/notes';
 import { splitByGroups, splitBySilence, splitGuided } from '../tools/measure/split';
@@ -156,5 +157,34 @@ describe('names from before 0.4.0', () => {
     expect(measuredPart({ measured: part, piano: { level: 0 } })).toBe(part);
     expect(api.MARIMBA_PIANO).toBe(api.MARIMBA_MODEL);
     expect(api.pianoSamples).toBe(api.measuredSamples);
+  });
+});
+
+describe('fixes from the second review', () => {
+  it('keeps a valid silence split when the guided split cannot find a quiet strike', () => {
+    const tone = (seconds: number, amp: number) => Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => {
+      const t = i / RATE;
+      return amp * Math.sin(2 * Math.PI * 440 * t) * Math.exp(-t / 0.3) * Math.min(1, i / 48);
+    });
+    // The second note is 40 dB quieter: the strike finder misses it, the silences do not.
+    const samples = lay(3.2, [[0.1, tone(0.8, 0.5)], [1.6, tone(0.8, 0.005)]]);
+    expect(() => splitGuided(samples, RATE, [60, 64])).toThrow(/found 1 strikes/);
+    expect(startsAt(splitByGroups(samples, RATE, [60, 64], [2], [0]))).toEqual([0.1, 1.6]);
+  });
+
+  it('centres early analysis windows on their moment', () => {
+    // A 100 Hz tone gone within a few tenths of a second, read with a 0.34 s window: the 0.05 s row
+    // must read the level around 0.05 s (about -12 dB), not a window shifted to start at 0 (-23 dB).
+    const samples = Float32Array.from({ length: RATE * 2 }, (_, i) => Math.sin(2 * Math.PI * 100 * (i / RATE)) * Math.exp(-(i / RATE) / 0.05));
+    const [row] = partialLevels(samples, RATE, 100, 0, [0.05], 1, undefined, 16384);
+    expect(row[0]).toBeGreaterThan(-16);
+  });
+
+  it('has nothing to beat on one string', () => {
+    expect([0, 0.1, 1].map((t) => beatDepth(440, 1, 1, t))).toEqual([1, 1, 1]);
+  });
+
+  it('rejects a range written high to low', () => {
+    expect(() => noteRange('C4B3')).toThrow(/second note is below its first/);
   });
 });

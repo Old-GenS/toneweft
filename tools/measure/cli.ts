@@ -154,7 +154,13 @@ function splitNotes(samples: Float32Array, sampleRate: number, notes: number[], 
     if (!starts) throw new Error(`takes.json has groups for ${take} but no starts (re-run the fetch script)`);
     options.push(splitByGroups(samples, sampleRate, notes, groups, starts, best));
   }
-  options.push(splitGuided(samples, sampleRate, notes));
+  // The guided split can fail (a quiet note's strike not found) where another way still fits, so
+  // it only throws when it is the only way left.
+  try {
+    options.push(splitGuided(samples, sampleRate, notes));
+  } catch (error) {
+    if (options.length === 0) throw error;
+  }
   return options.length === 1 ? options[0] : best(options, samples, notes);
 }
 

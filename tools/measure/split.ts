@@ -241,7 +241,15 @@ export function splitByGroups(
     const region = samples.subarray(from, to);
     const notes = midis.slice(first, first + count);
     const silent = splitBySilence(region, sampleRate, count);
-    const split = pick(silent ? [silent, splitGuided(region, sampleRate, notes)] : [splitGuided(region, sampleRate, notes)], region, notes);
+    // The guided split can fail (a quiet note's strike not found) where the silences still fit,
+    // so it only throws when there is no silence split to fall back on.
+    let guided: Segment[] | null = null;
+    try {
+      guided = splitGuided(region, sampleRate, notes);
+    } catch (error) {
+      if (!silent) throw error;
+    }
+    const split = pick([silent, guided].filter((s): s is Segment[] => s !== null), region, notes);
     for (const segment of split) {
       segments.push({ ...segment, index: first + segment.index, start: from + segment.start, end: from + segment.end });
     }
