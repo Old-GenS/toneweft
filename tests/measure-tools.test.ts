@@ -220,3 +220,17 @@ describe('deriving a model for an instrument that was not measured', () => {
     expect(base.anchors[0].ratios).toEqual([1, 2.7, 5.4, 8.9]);
   });
 });
+
+describe('the measuring tools run in plain Node', () => {
+  it('loads the synthesis module with no bundler (it must not import other src files)', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const out = execFileSync(process.execPath, ['-e', "import('./src/audio/measured.ts').then((m) => console.log(typeof m.measuredSamples))"], { encoding: 'utf8' });
+    expect(out.trim()).toBe('function');
+  });
+
+  it('keeps the synthesis module\'s noise the same as the shared one', async () => {
+    const shared = (await import('../src/audio/noise')).seededNoise(29);
+    const own = (await import('../src/audio/measured')).seededNoise(29);
+    expect(Array.from({ length: 5 }, own)).toEqual(Array.from({ length: 5 }, shared));
+  });
+});

@@ -6,7 +6,18 @@
 // at a few velocities, interpolated for every other note and velocity. `tools/measure/` measures a
 // model from recordings; DEFAULT_PIANO is set by hand from piano acoustics.
 
-import { seededNoise } from './noise';
+// No imports: the dev-only measuring tools (tools/measure/) load this file directly in Node, which
+// cannot resolve the extensionless relative imports the rest of src/ uses. Hence its own copy of
+// the seeded noise in src/audio/noise.ts (tests/measure-tools.test.ts checks both stay the same).
+
+/** Fixed seed, so the hammer noise is the same every time; the same generator as noise.ts. */
+export function seededNoise(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
 
 /** One partial of an anchor note. */
 export interface MeasuredPartial {
