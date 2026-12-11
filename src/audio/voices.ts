@@ -3,7 +3,7 @@ import { midiToFreq } from '../music/pitch';
 import { kitClap, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
-import { DEFAULT_PIANO, measuredSamples, measuredVelocityStep } from './measured';
+import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
 import { seededNoise } from './noise';
 
 export interface Voice {
@@ -20,8 +20,9 @@ export interface VoiceKit {
   driveCurves: Map<number, Float32Array<ArrayBuffer>>;
   /** Rendered plucked-string buffers, keyed by sample rate, pitch, and string spec. */
   strings: Map<string, AudioBuffer>;
-  /** Rendered measured notes, keyed by sample rate, model (by identity), pitch and velocity step. */
-  measured: Map<string, AudioBuffer>;
+  /** Live voice plans for measured notes (numbers, not audio), keyed by sample rate, model, pitch
+   *  and velocity step. */
+  measured: Map<string, MeasuredVoice>;
 }
 
 const CHIP_NOISE_HOLD = 14;
@@ -395,20 +396,53 @@ export function playSynth(
     detuneTargets.push(source.detune);
   }
 
-  // A measured instrument is voiced like the string: one rendered buffer per pitch and velocity step.
+  // A measured instrument plays live: an oscillator per partial straight from the model's numbers,
+  // each with an early and a late fading stage, plus the hammer or pluck knock. The audio thread
+  // generates it like the oscillators above, so nothing is rendered ahead and nothing can be late.
   const measured = measuredPart(patch);
   if (measured) {
-    const buffer = measuredBuffer(kit, measured, midi + 12 * (measured.octave ?? 0), velocity);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const level = ctx.createGain();
-    level.gain.value = measured.level;
-    source.connect(level);
-    level.connect(oscTarget);
-    if (bends.length > 0) scheduleBends(source.detune, 0);
-    collected.nodes.push(source, level);
-    collected.sources.push({ node: source });
-    detuneTargets.push(source.detune);
+    const plan = measuredPlan(kit, measured, midi + 12 * (measured.octave ?? 0), velocity);
+    const sum = ctx.createGain();
+    sum.gain.value = measured.level;
+    sum.connect(oscTarget);
+    collected.nodes.push(sum);
+    const rise = time + 0.002;
+    for (const o of plan.oscillators) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = o.hz;
+      if (bends.length > 0) scheduleBends(osc.detune, 0);
+      detuneTargets.push(osc.detune);
+      collected.nodes.push(osc);
+      collected.sources.push({ node: osc });
+      for (const [level, decay] of [[o.early, o.earlyDecay], [o.late, o.lateDecay]] as const) {
+        if (level < 1e-5) continue;
+        const stage = ctx.createGain();
+        stage.gain.setValueAtTime(0, time);
+        stage.gain.linearRampToValueAtTime(level, rise);
+        // A decay time is the fall to -60 dB, a factor of 1000: time constant = decay / ln 1000.
+        stage.gain.setTargetAtTime(0, rise, decay / Math.log(1000));
+        osc.connect(stage);
+        stage.connect(sum);
+        collected.nodes.push(stage);
+      }
+    }
+    const { level, hz, decay } = plan.hammer;
+    if (level > 0) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = kit.noise.white;
+      noise.loop = true;
+      // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
+      const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
+      const low = ctx.createIIRFilter([1 - a], [1, -a]);
+      const knock = ctx.createGain();
+      knock.gain.setValueAtTime(level, time);
+      knock.gain.setTargetAtTime(0, time, decay / Math.log(1000));
+      noise.connect(low);
+      low.connect(knock);
+      knock.connect(sum);
+      collected.nodes.push(noise, low, knock);
+      collected.sources.push({ node: noise });
+    }
   }
 
   // Breath: band-passed white noise mixed in with the oscillators and string, through the same
@@ -489,30 +523,28 @@ function modelId(model: object): number {
   return id;
 }
 
-/** A measured note's buffer, rendered the first time its pitch and velocity step play, then cached. */
-function measuredBuffer(kit: VoiceKit, part: MeasuredPart, midi: number, velocity: number): AudioBuffer {
+/** A measured note's live voice plan (small numbers, not audio), made once per pitch and velocity step. */
+function measuredPlan(kit: VoiceKit, part: MeasuredPart, midi: number, velocity: number): MeasuredVoice {
   const { ctx } = kit;
   const model = part.model ?? DEFAULT_PIANO;
   const step = measuredVelocityStep(velocity);
   const key = `${ctx.sampleRate}:${modelId(model)}:${midi}:${step}`;
-  let buffer = kit.measured.get(key);
-  if (!buffer) {
-    const samples = measuredSamples(ctx.sampleRate, midi, step, model);
-    buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-    buffer.copyToChannel(samples, 0);
-    kit.measured.set(key, buffer);
+  let plan = kit.measured.get(key);
+  if (!plan) {
+    plan = measuredVoice(ctx.sampleRate, midi, step, model);
+    kit.measured.set(key, plan);
   }
-  return buffer;
+  return plan;
 }
 
 /**
- * Renders a measured patch's note ahead of time, so playing it later costs nothing. Returns false
- * for a patch without a measured instrument. Rendering a bass note takes up to about 0.1 s.
+ * Prepares a measured patch's note (its small live voice plan) ahead of time. Returns false
+ * for a patch without a measured instrument. It takes well under a millisecond.
  */
 export function warmMeasuredNote(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): boolean {
   const part = measuredPart(patch);
   if (!part) return false;
-  measuredBuffer(kit, part, midi + 12 * (part.octave ?? 0), velocity);
+  measuredPlan(kit, part, midi + 12 * (part.octave ?? 0), velocity);
   return true;
 }
 

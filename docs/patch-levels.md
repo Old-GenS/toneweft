@@ -38,24 +38,24 @@ one into the `vol` for a target loudness.
 | pulse-lead | leads | -34 | chiptune, studio |
 | crunch-guitar | keys | -25 | altrock, studio |
 | crunch-guitar-measured | keys | -25 | studio |
-| xylophone | keys | -26 | studio |
 | clean-electric | keys | -27 | altrock, studio |
 | fm-bells | keys | -27 | orchestral, ambient, studio |
+| xylophone | keys | -27 | studio |
+| grand-piano | keys | -28 | cinematic, ambient, studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
 | fm-rhodes-measured | keys | -28 | studio |
-| grand-piano | keys | -29 | cinematic, ambient, studio |
 | marimba | keys | -29 | studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
 | acoustic-guitar-measured | keys | -30 | studio |
-| vibraphone | keys | -30 | studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
 | music-box | keys | -31 | ambient, studio |
-| music-box-measured | keys | -31 | studio |
-| celesta | keys | -31 | studio |
+| vibraphone | keys | -31 | studio |
+| music-box-measured | keys | -32 | studio |
+| celesta | keys | -32 | studio |
+| nylon-guitar | keys | -32 | studio |
 | shimmer-guitar | keys | -33 | altrock, studio |
 | shimmer-guitar-measured | keys | -33 | studio |
 | glockenspiel | keys | -33 | orchestral, studio |
-| nylon-guitar | keys | -33 | studio |
 | fm-pluck | keys | -34 | techno, studio |
 | fm-pluck-bright | keys | -34 | studio |
 | power-chords | keys | -34 | altrock, studio |
@@ -91,8 +91,8 @@ one into the `vol` for a target loudness.
 | techno-sub | basses | -20 | techno, studio |
 | round-bass | basses | -20 | lofi, studio |
 | pick-bass | basses | -20 | altrock, studio |
-| pick-bass-measured | basses | -20 | studio |
 | sub-bass | basses | -21 | synthwave, studio |
+| pick-bass-measured | basses | -21 | studio |
 | warm-bass | basses | -22 | cinematic, studio |
 | string-bass | basses | -24 | lofi, studio |
 | dx-bass | basses | -25 | studio |
@@ -104,5 +104,5 @@ one into the `vol` for a target loudness.
 | studio-kit | kits | -25 | cinematic, studio |
 | 909-kit | kits | -26 | techno, studio |
 | dusty-kit | kits | -27 | lofi, ambient, studio |
+| chip-kit | kits | -28 | chiptune, studio |
 | electro-kit | kits | -28 | studio |
-| chip-kit | kits | -29 | chiptune, studio |

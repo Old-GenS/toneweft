@@ -82,10 +82,14 @@ interpolated. In a patch, `measured: { level: 1, model }` plays a model (`measur
 the hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
 (`xylophone` and `glockenspiel` +1, `nylon-guitar` −1).
 
-Notes are rendered once per pitch and velocity step (at most 5 s long; the release ends held notes)
-and cached, like the plucked string. Rendering takes about 10–100 ms a note (most in the bass), so
-`Engine.load()` and `setStyle()` render the song's measured notes in the background, a few ms at a
-time, earliest first; a note that plays before its turn renders when it is scheduled.
+Notes play live, like the engine's other synth voices: one oscillator per partial (the strongest
+24, `LIVE_PARTIALS`), each with an early and a late fading stage set from the model, detuned unison
+oscillators on the strongest few partials of a piano note, and the knock as filtered noise. Nothing
+is rendered ahead in JavaScript and no audio is cached; per pitch and velocity step the engine keeps
+only the small list of oscillator settings (`measuredVoice`). Live notes match the rendered ones
+(`measuredSamples`, still used by the measuring tools) within about 0–2 dB of partial level on most
+notes. Until 2026-12-11 notes were rendered to buffers in JavaScript, which could make notes late at
+the start of a song or on slow devices and kept every rendered note in memory.
 
 ## The instruments
 

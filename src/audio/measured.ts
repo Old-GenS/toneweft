@@ -406,3 +406,86 @@ export function packMeasuredModel(model: MeasuredModel): PackedMeasuredModel {
     })),
   };
 }
+
+/** The most partials a live measured voice plays: the strongest ones carry nearly all the sound. */
+export const LIVE_PARTIALS = 24;
+/** Partials (strongest first) that get the piano's detuned unison strings when the note has them. */
+export const LIVE_UNISON_PARTIALS = 6;
+
+/** One oscillator of a live measured voice: its pitch and its two fading stages. */
+export interface LiveOscillator {
+  hz: number;
+  /** Starting levels of the early and late stage (already scaled by `MeasuredVoice.scale`). */
+  early: number;
+  late: number;
+  /** Seconds each stage takes to fall 60 dB. */
+  earlyDecay: number;
+  lateDecay: number;
+}
+
+/**
+ * How a measured note plays live: oscillators straight from the model's numbers, each with two
+ * fading stages, plus the hammer or pluck knock. The audio thread generates it like any other
+ * synth voice, so nothing is rendered ahead in JavaScript and nothing is cached as audio. Levels
+ * are scaled so the note peaks where its rendered version (`measuredSamples`) does.
+ */
+export interface MeasuredVoice {
+  oscillators: LiveOscillator[];
+  hammer: { level: number; hz: number; decay: number };
+}
+
+export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
+  const anchor = measuredAnchorAt(model, midi, velocity);
+  const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
+  const strings = model.unison === false ? 1 : pianoStrings(midi);
+  const nyquist = Math.min(TOP_HZ, sampleRate * 0.45);
+  const audible = anchor.partials
+    .map((p, i) => ({ p, n: i + 1, hz: f0 * partialRatio(anchor, i + 1) }))
+    .filter(({ p, hz }) => p.amp > 0.0005 && hz < nyquist)
+    .sort((a, b) => b.p.amp - a.p.amp)
+    .slice(0, LIVE_PARTIALS);
+  const oscillators: LiveOscillator[] = [];
+  audible.forEach(({ p, hz }, rank) => {
+    const detuned = strings > 1 && rank < LIVE_UNISON_PARTIALS && p.amp * OUTER_STRING_LEVEL > 0.003;
+    const count = detuned ? strings : 1;
+    for (let s = 0; s < count; s += 1) {
+      const offset = count === 1 ? 0 : (s / (count - 1) - 0.5) * anchor.beat;
+      const share = detuned ? stringShare(strings, s) : 1;
+      oscillators.push({
+        hz: hz * 2 ** (offset / 1200),
+        early: p.amp * (1 - p.mix) * share,
+        late: p.amp * p.mix * share,
+        earlyDecay: Math.max(0.01, p.decay1),
+        lateDecay: Math.max(0.01, p.decay2),
+      });
+    }
+  });
+  // Peak-normalise like measuredSamples: render only the first 50 ms (a struck or plucked note
+  // peaks at once) with the same phases, which costs a fraction of a millisecond.
+  const random = seededNoise(29 + midi);
+  const length = Math.ceil(0.05 * sampleRate);
+  const out = new Float64Array(length);
+  const rise = Math.max(1, Math.round(0.002 * sampleRate));
+  for (const o of oscillators) {
+    const phase = random() * 2 * Math.PI;
+    const w = (2 * Math.PI * o.hz) / sampleRate;
+    const k1 = Math.exp(-LN1000 / (o.earlyDecay * sampleRate));
+    const k2 = Math.exp(-LN1000 / (o.lateDecay * sampleRate));
+    let e1 = o.early;
+    let e2 = o.late;
+    for (let i = 0; i < length; i += 1) {
+      out[i] += Math.sin(phase + w * i) * (e1 + e2) * (i < rise ? i / rise : 1);
+      e1 *= k1;
+      e2 *= k2;
+    }
+  }
+  const knock = anchor.hammer.level * 4;
+  let peak = 0;
+  for (let i = 0; i < length; i += 1) peak = Math.max(peak, Math.abs(out[i]));
+  peak = Math.max(peak, 1e-9) + knock * 0.5;
+  const scale = 1 / peak;
+  return {
+    oscillators: oscillators.map((o) => ({ ...o, early: o.early * scale, late: o.late * scale })),
+    hammer: { level: knock * scale, hz: Math.min(anchor.hammer.hz, nyquist), decay: Math.max(0.002, anchor.hammer.decay) },
+  };
+}

@@ -50,7 +50,7 @@ const STOP_FADE = 0.03;
 /** How long old track channels stay connected after a station change, so fading voices finish. */
 const CHANNEL_GRACE_MS = 200;
 /** How far ahead playback starts after play, a seek, or a station change. */
-const START_LEAD = 0.05;
+const START_LEAD = 0.3;
 /** Extra time rendered after the song, so reverb and delay tails finish. */
 const RENDER_TAIL = 3;
 const RENDER_RATE = 44100;

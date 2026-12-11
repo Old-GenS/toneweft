@@ -220,8 +220,13 @@ command and that its example song parses.
 - `EngineOptions.reverbMaxSeconds` caps the convolution impulse (default `Infinity`, no cap), and
   `EngineOptions.meters: false` skips the splitter and analysers, making `levels()` return `[0, 0]`.
 - Layer fades must be smooth and must not leave hidden voices running forever.
-- `load()` and `setStyle()` render the song's measured-instrument notes in the background (8 ms slices);
-  `dispose()` must stop that timer. Do not render them synchronously in `load()`.
+- Measured instruments play live with oscillators (one per partial, `measuredVoice` in
+  `src/audio/measured.ts`); never render their notes to buffers in JavaScript at playback time,
+  which made notes late and grew memory. `load()` and `setStyle()` still prepare each note's small
+  oscillator plan in the background (8 ms slices); `dispose()` must stop that timer.
+- Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
+  are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
+  must report 0 late; it watches oscillators and buffer sources.
 - Browser autoplay requires a user gesture. Do not try to start audio before the host resumes the
   context.
 - Avoid adding a second compressor/limiter by default when the host has its own master chain.
