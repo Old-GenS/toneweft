@@ -1,0 +1,21 @@
+# Listening test: Crunch guitar: palm-muted power chords. Bars 1-8 play the current `crunch-guitar` patch, bars 9-16 the measured
+# `crunch-guitar-measured` one, each soft then loud.
+title: crunch-guitar - current, then measured
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: E minor
+tempo: 110
+time: 4/4
+
+track current role=chords inst=bank:crunch-guitar
+| v=55 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/8 [E3 B3]/8 [G3 D4]/4 | v=55 [A3 E4]/8 [A3 E4]/8 [A3 E4]/8 r/8 [A3 E4]/8 [A3 E4]/8 [G3 D4]/4 | v=55 [C4 G4]/8 [C4 G4]/8 [C4 G4]/8 r/8 [B3 F#4]/8 [B3 F#4]/8 [A3 E4]/4 | v=55 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/2 |
+| v=100 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/8 [E3 B3]/8 [G3 D4]/4 | v=100 [A3 E4]/8 [A3 E4]/8 [A3 E4]/8 r/8 [A3 E4]/8 [A3 E4]/8 [G3 D4]/4 | v=100 [C4 G4]/8 [C4 G4]/8 [C4 G4]/8 r/8 [B3 F#4]/8 [B3 F#4]/8 [A3 E4]/4 | v=100 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/2 |
+| R*8 |
+
+track measured role=chords inst=bank:crunch-guitar-measured
+| R*8 |
+| v=55 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/8 [E3 B3]/8 [G3 D4]/4 | v=55 [A3 E4]/8 [A3 E4]/8 [A3 E4]/8 r/8 [A3 E4]/8 [A3 E4]/8 [G3 D4]/4 | v=55 [C4 G4]/8 [C4 G4]/8 [C4 G4]/8 r/8 [B3 F#4]/8 [B3 F#4]/8 [A3 E4]/4 | v=55 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/2 |
+| v=100 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/8 [E3 B3]/8 [G3 D4]/4 | v=100 [A3 E4]/8 [A3 E4]/8 [A3 E4]/8 r/8 [A3 E4]/8 [A3 E4]/8 [G3 D4]/4 | v=100 [C4 G4]/8 [C4 G4]/8 [C4 G4]/8 r/8 [B3 F#4]/8 [B3 F#4]/8 [A3 E4]/4 | v=100 [E3 B3]/8 [E3 B3]/8 [E3 B3]/8 r/8 [E3 B3]/2 |

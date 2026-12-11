@@ -130,6 +130,7 @@ npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
 npm run measure -- derive <model-file> --name <id> --as "<instrument>" [--tilt dB] [--decay x] ...
 npm run measure -- compare <dir>
 node tools/measure/fetch-standin.mjs <dir>
+node tools/measure/fetch-github.mjs <steel-guitar|electric-piano|clean-electric|electric-bass|celesta> <dir>
 node tools/measure/fetch-iowa-mallets.mjs <instrument> <dir>
 node tools/measure/fetch-iowa-guitar.mjs <dir>
 node tools/measure/fetch-salamander.mjs <dir>

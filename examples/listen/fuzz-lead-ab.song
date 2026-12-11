@@ -1,0 +1,21 @@
+# Listening test: Fuzz guitar lead. Bars 1-8 play the current `fuzz-lead` patch, bars 9-16 the measured
+# `fuzz-lead-measured` one, each soft then loud.
+title: fuzz-lead - current, then measured
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: E minor
+tempo: 80
+time: 4/4
+
+track current role=lead inst=bank:fuzz-lead
+| v=55 E4/4 G4/4 A4/2 | v=55 B4/4. A4/8 G4/4 E4/4 | v=55 D4/4 E4/4 G4/4 A4/4 | v=55 B4/1 |
+| v=100 E5/4 D5/4 B4/2 | v=100 A4/4. G4/8 A4/4 B4/4 | v=100 G4/4 A4/4 B4/4 D5/4 | v=100 E5/1 |
+| R*8 |
+
+track measured role=lead inst=bank:fuzz-lead-measured
+| R*8 |
+| v=55 E4/4 G4/4 A4/2 | v=55 B4/4. A4/8 G4/4 E4/4 | v=55 D4/4 E4/4 G4/4 A4/4 | v=55 B4/1 |
+| v=100 E5/4 D5/4 B4/2 | v=100 A4/4. G4/8 A4/4 B4/4 | v=100 G4/4 A4/4 B4/4 D5/4 | v=100 E5/1 |

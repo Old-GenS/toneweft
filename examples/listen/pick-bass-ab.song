@@ -1,0 +1,21 @@
+# Listening test: Electric bass: driving eighths. Bars 1-8 play the current `pick-bass` patch, bars 9-16 the measured
+# `pick-bass-measured` one, each soft then loud.
+title: pick-bass - current, then measured
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: E minor
+tempo: 110
+time: 4/4
+
+track current role=bass inst=bank:pick-bass
+| v=55 E2/8 E2/8 E2/8 E2/8 G2/8 G2/8 A2/8 A2/8 | v=55 C2/8 C2/8 C2/8 C2/8 D2/8 D2/8 D2/8 D2/8 | v=55 E2/8 E2/8 E2/8 E2/8 B1/8 B1/8 D2/8 D2/8 | v=55 E2/8 E2/8 E2/8 E2/8 E2/2 |
+| v=100 E2/8 E2/8 E2/8 E2/8 G2/8 G2/8 A2/8 A2/8 | v=100 C2/8 C2/8 C2/8 C2/8 D2/8 D2/8 D2/8 D2/8 | v=100 E2/8 E2/8 E2/8 E2/8 B1/8 B1/8 D2/8 D2/8 | v=100 E2/8 E2/8 E2/8 E2/8 E2/2 |
+| R*8 |
+
+track measured role=bass inst=bank:pick-bass-measured
+| R*8 |
+| v=55 E2/8 E2/8 E2/8 E2/8 G2/8 G2/8 A2/8 A2/8 | v=55 C2/8 C2/8 C2/8 C2/8 D2/8 D2/8 D2/8 D2/8 | v=55 E2/8 E2/8 E2/8 E2/8 B1/8 B1/8 D2/8 D2/8 | v=55 E2/8 E2/8 E2/8 E2/8 E2/2 |
+| v=100 E2/8 E2/8 E2/8 E2/8 G2/8 G2/8 A2/8 A2/8 | v=100 C2/8 C2/8 C2/8 C2/8 D2/8 D2/8 D2/8 D2/8 | v=100 E2/8 E2/8 E2/8 E2/8 B1/8 B1/8 D2/8 D2/8 | v=100 E2/8 E2/8 E2/8 E2/8 E2/2 |

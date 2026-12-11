@@ -1,0 +1,15 @@
+# Listening test: the new measured celesta (no earlier patch), soft then loud. It sounds an octave
+# above the written note.
+title: Celesta Check
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 76
+time: 4/4
+
+track celesta role=lead inst=bank:celesta
+| v=55 C5/8 E5/8 G5/8 C6/8 G5/8 E5/8 C5/4 | v=55 D5/8 F5/8 A5/8 D6/8 A5/8 F5/8 D5/4 | v=55 E5/8 G5/8 B5/8 E6/8 C6/8 A5/8 F5/4 | v=55 G5/8 B5/8 D6/8 G5/8 C6/2 |
+| v=100 C5/8 E5/8 G5/8 C6/8 G5/8 E5/8 C5/4 | v=100 D5/8 F5/8 A5/8 D6/8 A5/8 F5/8 D5/4 | v=100 E5/8 G5/8 B5/8 E6/8 C6/8 A5/8 F5/4 | v=100 G5/8 B5/8 D6/8 G5/8 C6/2 |

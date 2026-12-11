@@ -28,7 +28,24 @@ longer an FM sound.
 
 Listening songs for each are in `examples/listen/`.
 
-With all the models, the library bundle is about 338 KB (90 KB gzipped).
+Waiting for a listening test (2026-12-11), each next to the patch it may replace (`<id>-ab.song` in
+`examples/listen/` plays the current patch, then the measured one):
+
+| Comparison id | Instrument | Measured from | Licence | Match |
+|---|---|---|---|---|
+| `acoustic-guitar-measured` | Steel-string guitar (sounds an octave down) | Martin HD28 by Jeff Learman, Discord SFZ GM Bank | CC0 | 5.0 dB |
+| `clean-guitar-measured`, `shimmer-guitar-measured` | Clean electric guitar | Karoryfer Emilyguitar, recorded direct | CC0 | 6.8 dB |
+| `crunch-guitar-measured`, `guitar-measured`, `fuzz-lead-measured`, `guitar-wall-measured` | Distorted guitars: the measured clean electric through each patch's own drive and filter | as above | CC0 | |
+| `pick-bass-measured` | Electric bass | Karoryfer Growlybass, recorded direct | CC0 | 4.3 dB |
+| `fm-rhodes-measured` | Electric piano | jRhodes GM subset by Jeff Learman, Discord SFZ GM Bank | CC0 | 2.0 dB |
+| `music-box-measured` | Music box, derived from the glockenspiel (no usable recording) | `npm run measure -- derive` | | |
+| `celesta` (new) | Celesta (sounds an octave up) | stamperadam's celeste, via Sonatina Symphonic Orchestra | CC0 | 1.3 dB |
+
+Their loudness matches the patches they are compared with. `node tools/measure/fetch-github.mjs
+<instrument> <dir>` fetches the five recorded sets.
+
+With all the models, the library bundle is about 422 KB (110 KB gzipped) while the comparison models
+are in it.
 
 ## Names
 
@@ -266,7 +283,10 @@ free to use for any project, without restrictions. `grand-piano` is measured fro
 Grand Piano V3 (Yamaha C5) by Alexander Holm, licensed
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The harp and tubular bells are measured
 from the Versilian Community Sample Library by Versilian Studios, released as CC0 (public domain;
-credit not required, given here).
+credit not required, given here). The steel-string guitar and electric piano are measured from
+Jeff Learman's samples in the Discord SFZ GM Bank, the clean electric guitar and electric bass from
+Karoryfer Samples' Emilyguitar and Growlybass, and the celesta from stamperadam's celeste samples
+(Freesound, through the Sonatina Symphonic Orchestra), all released as CC0 (credit given here).
 
 ## Limits
 

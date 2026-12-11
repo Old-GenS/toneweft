@@ -96,7 +96,7 @@ function writeModel(out: string, name: string, source: string, packed: PackedMea
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, [
     `// ${made}`,
-    '// Do not edit by hand: re-run the analysis. See docs/measured-instruments.md.',
+    `// Do not edit by hand: re-run ${made.startsWith('Derived') ? 'the command above' : 'the analysis'}. See docs/measured-instruments.md.`,
     ...(step === undefined ? [] : [`// Thinned to every ${ordinal(step)} note by \`npm run measure -- thin\`.`]),
     '',
     `import { unpackMeasuredModel } from '${measuredModule}';`,

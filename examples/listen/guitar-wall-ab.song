@@ -1,0 +1,21 @@
+# Listening test: Guitar wall: held distorted chords. Bars 1-8 play the current `guitar-wall` patch, bars 9-16 the measured
+# `guitar-wall-measured` one, each soft then loud.
+title: guitar-wall - current, then measured
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: E minor
+tempo: 90
+time: 4/4
+
+track current role=pad inst=bank:guitar-wall
+| v=55 [E3 B3 E4]/1 | v=55 [C3 G3 C4]/1 | v=55 [D3 A3 D4]/1 | v=55 [A2 E3 A3]/1 |
+| v=100 [E3 B3 E4]/1 | v=100 [C3 G3 C4]/1 | v=100 [D3 A3 D4]/1 | v=100 [A2 E3 A3]/1 |
+| R*8 |
+
+track measured role=pad inst=bank:guitar-wall-measured
+| R*8 |
+| v=55 [E3 B3 E4]/1 | v=55 [C3 G3 C4]/1 | v=55 [D3 A3 D4]/1 | v=55 [A2 E3 A3]/1 |
+| v=100 [E3 B3 E4]/1 | v=100 [C3 G3 C4]/1 | v=100 [D3 A3 D4]/1 | v=100 [A2 E3 A3]/1 |
