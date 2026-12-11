@@ -237,13 +237,13 @@ export const KEYS: Record<string, Patch> = {
   'clean-guitar': synth({ name: 'Clean guitar', oscs: [],
     measured: { level: 1, model: BRIGHT_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.35), filter: { type: 'lowpass', hz: 4500, q: 0.7, envAmount: 1.2, envDecay: 0.15 },
-    gain: 0.354, sends: { reverb: 1, delay: 0.9 } }),
+    gain: 0.199, sends: { reverb: 1, delay: 0.9 } }),
   // The shimmer guitar on the measured clean electric, picked brighter (the derived bright-electric-guitar model: more top
   // end and a stronger pick click), at the written pitch, its filter opening on each pick.
   'shimmer-guitar': synth({ name: 'Shimmer guitar', oscs: [],
     measured: { level: 1, model: BRIGHT_ELECTRIC_GUITAR_MODEL },
     env: env(0.002, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 4000, q: 0.7, envAmount: 1.5, envDecay: 0.15 },
-    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.367, sends: { reverb: 1, delay: 1.8 } }),
+    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.232, sends: { reverb: 1, delay: 1.8 } }),
   // Alt rock: palm-muted power-chord chugs, short and crunchy.
   'power-chords': synth({ name: 'Power chords', oscs: [osc('sawtooth', 0, -6, 0.45), osc('sawtooth', 0, 6, 0.4), osc('square', -1, 0, 0.15)],
     env: env(0.003, 0.22, 0.25, 0.1), filter: { type: 'lowpass', hz: 1900, q: 1.5, envAmount: 2.5, envDecay: 0.1 },
@@ -272,7 +272,7 @@ export const KEYS: Record<string, Patch> = {
   'crunch-guitar': synth({ name: 'Crunch guitar', oscs: [],
     measured: { level: 1, model: BRIGHT_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.25), filter: { type: 'lowpass', hz: 2600, q: 1, envAmount: 1.5, envDecay: 0.15 },
-    drive: 0.6, gain: 0.267, sends: { reverb: 0.6, delay: 0.3 } }),
+    drive: 0.6, gain: 0.212, sends: { reverb: 0.6, delay: 0.3 } }),
   // An electric piano measured from the jRhodes GM samples by Jeff Learman (Discord SFZ
   // GM Bank, CC0), its tine's partials measured as modes.
   'fm-rhodes': synth({ name: 'Electric piano', oscs: [],
@@ -414,7 +414,7 @@ export const PADS: Record<string, Patch> = {
   'guitar-wall': synth({ name: 'Guitar wall', oscs: [],
     measured: { level: 1, model: BRIGHT_ELECTRIC_GUITAR_MODEL },
     env: env(0.01, 0.1, 1, 0.25), filter: { type: 'lowpass', hz: 2200, q: 0.8, envAmount: 1, envDecay: 0.3 },
-    drive: 0.75, gain: 0.212, sends: { reverb: 0.8, delay: 0 } }),
+    drive: 0.75, gain: 0.150, sends: { reverb: 0.8, delay: 0 } }),
   // A wordless choir singing "aah": detuned saws through the "ah" formants, with a slow swell.
   'choir-aah': synth({ name: 'Choir aah',
     oscs: [osc('sawtooth', 0, -9, 0.4), osc('sawtooth', 0, 9, 0.4), osc('sawtooth', 0, 0, 0.3)],

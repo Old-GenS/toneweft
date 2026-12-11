@@ -42,13 +42,21 @@ octave up). `node tools/measure/fetch-github.mjs <instrument> <dir>` fetches the
 The Emilyguitar has flatwound strings and was recorded direct, so it measures mellow: played as is,
 the clean and shimmer guitars kept their loudness but lost about 6-10 dB of peak (the pick's bite)
 and sounded close to an electric piano. `clean-guitar`, `shimmer-guitar`, `crunch-guitar` and
-`guitar-wall` therefore use `bright-electric-guitar`, derived from it (`--tilt 12 --decay-tilt 30`: a
-bright attack whose upper partials die fast; a stronger knock was tried and only added a click), and
+`guitar-wall` therefore use `bright-electric-guitar`, derived from it (`--tilt 6 --decay-tilt 8`: a
+brighter attack whose upper partials die sooner; `--tilt 12 --decay-tilt 30` put loud partials near
+16 kHz that ticked at note starts), and
 `pick-bass` uses `bright-electric-bass` (`--tilt 6 --decay-tilt 15 --hammer 1.5`) with the old pick
 bass's sine an octave below and its darkening filter, without which it sounded thin and high; the lead and fuzz guitars keep the
 plain model. `music-box` is derived with `--tilt -6 --partials 2 --hammer 0.3`: brighter versions had
 attacks 9-11 dB above the old patch. Each was compared with the patch it replaced in radio songs
-(per-track playing loudness and peak) and its gain set so its loudness matches.
+(per-track playing loudness and peak) and its gain set so its loudness matches. Their peaks sit about 5-7 dB
+below the old synth guitars at the same loudness: the old plucked string jumps loud and dies fast,
+the recorded guitar rings on.
+
+Live voices start every gain at 0. A Web Audio gain starts at 1, and when a note began between two
+samples the oscillators' first sample passed at that level: a one-sample spike, heard as a click on
+some notes of every measured instrument (2026-12-11). The knock also rises over 1.5 ms, and no
+partial falls faster than `LIVE_MIN_DECAY` (40 ms).
 
 ## Names
 

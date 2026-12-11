@@ -37,6 +37,7 @@ npm run balance -- examples/demo.song  # per-track offline balance check
 npm run check:sfx                    # browser check of the SFX player
 npm run sfx -- examples/demo.sfx     # per-sound length, peak, loudness and repeat check
 npm run check:late                   # scheduler late-note browser check
+npm run check:clicks                 # every measured patch across its range: no clicks
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
 npm run check:bake                   # game mode: baked cue seams, ending, baked sfx vs live
@@ -228,6 +229,7 @@ command and that its example song parses.
 - Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
   are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
   must report 0 late; it watches oscillators and buffer sources.
+- After changing measured voices or a measured patch, run `npm run check:clicks`; it must pass.
 - Browser autoplay requires a user gesture. Do not try to start audio before the host resumes the
   context.
 - Avoid adding a second compressor/limiter by default when the host has its own master chain.

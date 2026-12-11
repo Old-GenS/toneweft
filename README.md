@@ -374,6 +374,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:sfx` | Browser check of the `Sfx` player and limits. |
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
 | `npm run check:late` | Browser scheduler late-note check. |
+| `npm run check:clicks` | Browser check that every measured instrument starts and ends its notes without clicks. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |

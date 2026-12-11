@@ -411,6 +411,12 @@ export function packMeasuredModel(model: MeasuredModel): PackedMeasuredModel {
 export const LIVE_PARTIALS = 24;
 /** Partials (strongest first) that get the piano's detuned unison strings when the note has them. */
 export const LIVE_UNISON_PARTIALS = 6;
+/**
+ * The shortest fall to -60 dB a live partial may have. A loud partial that dies within a few
+ * milliseconds is a click, not a tone, so faster decays (a model's fastest, or a derived model's
+ * sharpened ones) are held to this.
+ */
+export const LIVE_MIN_DECAY = 0.04;
 
 /** One oscillator of a live measured voice: its pitch and its two fading stages. */
 export interface LiveOscillator {
@@ -455,8 +461,8 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
         hz: hz * 2 ** (offset / 1200),
         early: p.amp * (1 - p.mix) * share,
         late: p.amp * p.mix * share,
-        earlyDecay: Math.max(0.01, p.decay1),
-        lateDecay: Math.max(0.01, p.decay2),
+        earlyDecay: Math.max(LIVE_MIN_DECAY, p.decay1),
+        lateDecay: Math.max(LIVE_MIN_DECAY, p.decay2),
       });
     }
   });

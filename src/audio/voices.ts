@@ -417,6 +417,10 @@ export function playSynth(
       for (const [level, decay] of [[o.early, o.earlyDecay], [o.late, o.lateDecay]] as const) {
         if (level < 1e-5) continue;
         const stage = ctx.createGain();
+        // Silent from creation, not only from `time`: a gain starts at 1, and when the note starts
+        // between two samples the oscillator's first sample can pass at that level (a one-sample
+        // spike, heard as a click on some notes).
+        stage.gain.value = 0;
         stage.gain.setValueAtTime(0, time);
         stage.gain.linearRampToValueAtTime(level, rise);
         // A decay time is the fall to -60 dB, a factor of 1000: time constant = decay / ln 1000.
@@ -434,9 +438,14 @@ export function playSynth(
       // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
       const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
       const low = ctx.createIIRFilter([1 - a], [1, -a]);
+      // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
+      // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
       const knock = ctx.createGain();
-      knock.gain.setValueAtTime(level, time);
-      knock.gain.setTargetAtTime(0, time, decay / Math.log(1000));
+      const struck = time + 0.0015;
+      knock.gain.value = 0;
+      knock.gain.setValueAtTime(0, time);
+      knock.gain.linearRampToValueAtTime(level, struck);
+      knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
       noise.connect(low);
       low.connect(knock);
       knock.connect(sum);
