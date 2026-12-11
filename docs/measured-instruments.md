@@ -153,6 +153,7 @@ npm run measure -- analyze <dir> --name <id> --step 3       # keep every third m
 npm run measure -- analyze <dir> --name <id> --smooth-decays 6  # even out uneven ring times first
 npm run measure -- analyze <dir> --name <id> --in-tune     # equal temperament instead of measured tuning
 npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]  # thin a generated model
+npm run measure -- derive <model-file> --name <id> --as "<instrument>" [--tilt dB] [--decay x] [--decay-tilt dB] [--stiffness x] [--hammer x] [--partials n] [--ratios a,b,c]  # a related instrument from a measured one
 npm run measure -- compare <dir>                  # listen: recording vs rebuilt vs hand vs shipped patch
 npm run audition -- examples/listen             # the listening songs, one per instrument
 node tools/measure/fetch-standin.mjs <dir>        # Iowa piano as three takes (needs ffmpeg)
@@ -185,6 +186,15 @@ Keep recordings in `recordings/`, which is git-ignored.
    (`npm run levels`), and rerunning `npm run patch-levels -- --write`.
 
 Only the generated model files are committed; do not edit them by hand, re-run the analysis.
+
+**Derived models.** An instrument with no usable recording, but which works like one that was
+measured, can start from that model: `derive` keeps every note's measured shape (each partial's
+level and decay, across the range and velocities) and applies a few physical adjustments. `--tilt`
+adds dB per octave of partial number (brighter), `--decay` scales ring times, `--decay-tilt` makes
+upper partials die sooner, `--stiffness` scales inharmonicity, `--hammer` the knock, `--partials`
+keeps fewer partials, and `--ratios` replaces a bar's or bell's mode ratios. The settings go into
+the model's header and source. A real recording of the instrument beats a derived model; a derived
+model is for filling gaps, and it replaces a patch only after a listening test like any other.
 
 ## Recording your own (optional)
 

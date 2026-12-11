@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { MeasuredAnchor } from '../src/audio/measured';
 import { beatDepth, noteLength, trackWindow } from '../tools/measure/analyze';
 import { partialLevels } from '../tools/measure/match';
-import { leaveOut, smoothDecays, thinAnchors } from '../tools/measure/model';
+import { deriveModel, leaveOut, smoothDecays, thinAnchors } from '../tools/measure/model';
 import { noteRange, parseNote } from '../tools/measure/notes';
 import { splitByGroups, splitBySilence, splitGuided } from '../tools/measure/split';
 
@@ -186,5 +186,37 @@ describe('fixes from the second review', () => {
 
   it('rejects a range written high to low', () => {
     expect(() => noteRange('C4B3')).toThrow(/second note is below its first/);
+  });
+});
+
+describe('deriving a model for an instrument that was not measured', () => {
+  const base = {
+    name: 'base',
+    source: 'test',
+    unison: false,
+    anchors: [{
+      midi: 60, velocity: 80, inharmonicity: 1e-4, cents: 0, beat: 0,
+      hammer: { level: 0.2, hz: 2000, decay: 0.01 },
+      partials: [1, 2, 3, 4].map(() => ({ amp: 1, decay1: 2, decay2: 8, mix: 0.2 })),
+      ratios: [1, 2.7, 5.4, 8.9],
+    }],
+  };
+
+  it('tilts brightness and decay by partial octave, and scales stiffness and knock', () => {
+    const d = deriveModel(base, 'steel', 'derived', { tilt: 6, decay: 2, decayTilt: 6, stiffness: 3, hammer: 0.5 }).anchors[0];
+    expect(d.partials.map((p) => Number(p.amp.toFixed(3)))).toEqual([1, 1.995, 2.989, 3.981].map((x) => Number(x.toFixed(3))));
+    expect(d.partials[0].decay1).toBe(4); // partial 1: decay doubled, no tilt
+    expect(d.partials[1].decay1).toBeCloseTo(4 * 10 ** (-6 / 60), 6); // one octave up: 6 dB of the 60 dB fall sooner
+    expect(d.inharmonicity).toBeCloseTo(3e-4, 12);
+    expect(d.hammer.level).toBeCloseTo(0.1, 12);
+  });
+
+  it('keeps fewer partials and replaces mode ratios, leaving the base model alone', () => {
+    const d = deriveModel(base, 'celesta', 'derived', { partials: 2, ratios: [1, 3] });
+    expect(d.anchors[0].partials).toHaveLength(2);
+    expect(d.anchors[0].ratios).toEqual([1, 3]);
+    expect(d.name).toBe('celesta');
+    expect(base.anchors[0].partials).toHaveLength(4);
+    expect(base.anchors[0].ratios).toEqual([1, 2.7, 5.4, 8.9]);
   });
 });

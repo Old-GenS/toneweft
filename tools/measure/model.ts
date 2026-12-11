@@ -1,7 +1,7 @@
 // Turning measured anchors into a model: which notes to leave out, smoothing along the keyboard,
 // and thinning. Pure functions, used by the analyze and thin commands. Dev-only.
 
-import type { MeasuredAnchor } from '../../src/audio/measured.ts';
+import type { MeasuredAnchor, MeasuredModel } from '../../src/audio/measured.ts';
 import type { NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 
@@ -79,4 +79,54 @@ export function thinAnchors<T extends { midi: number; velocity: number }>(anchor
     keep.add(high);
   }
   return anchors.filter((a) => keep.has(a));
+}
+
+/** How `deriveModel` moves a measured model toward a related instrument. Every field is optional. */
+export interface DeriveOptions {
+  /** Brightness: dB added per octave of partial number (partial 2 gets this, partial 4 twice it). */
+  tilt?: number;
+  /** Multiplies every partial's two decay times: above 1 rings longer. */
+  decay?: number;
+  /** dB per octave of partial number by which higher partials decay faster (positive) or slower. */
+  decayTilt?: number;
+  /** Multiplies string stiffness (inharmonicity): above 1 stretches the partials sharper. */
+  stiffness?: number;
+  /** Multiplies the hammer or pluck knock's level. */
+  hammer?: number;
+  /** Keeps at most this many partials per anchor. */
+  partials?: number;
+  /** Replaces the mode ratios of a modal (bar, tube, bell) model, partial 1 first. */
+  ratios?: number[];
+}
+
+/**
+ * A new model made from a measured one by a few physical adjustments, for an instrument that works
+ * the same way but was not measured: a steel-string guitar from a nylon one (brighter, longer, a
+ * little stiffer), an electric bass from a double bass, a celesta from a glockenspiel (softer,
+ * upper modes down). The measured shape of each note (level and decay of every partial, across the
+ * range and velocities) is kept; only the adjustments change it.
+ */
+export function deriveModel(model: MeasuredModel, name: string, source: string, o: DeriveOptions): MeasuredModel {
+  const octaves = (n: number): number => Math.log2(n);
+  return {
+    ...model,
+    name,
+    source,
+    anchors: model.anchors.map((a) => {
+      const kept = o.partials === undefined ? a.partials : a.partials.slice(0, o.partials);
+      return {
+        ...a,
+        inharmonicity: a.inharmonicity * (o.stiffness ?? 1),
+        hammer: { ...a.hammer, level: a.hammer.level * (o.hammer ?? 1) },
+        ...(o.ratios && a.ratios ? { ratios: a.ratios.map((r, i) => o.ratios![i] ?? r).slice(0, kept.length) } : a.ratios ? { ratios: a.ratios.slice(0, kept.length) } : {}),
+        partials: kept.map((p, i) => {
+          const n = i + 1;
+          // A decay time is how long the partial takes to fall 60 dB; decayTilt shortens the
+          // upper partials' times by that many dB per octave of partial number, relative to 60 dB.
+          const ring = (o.decay ?? 1) * 10 ** (-((o.decayTilt ?? 0) * octaves(n)) / 60);
+          return { ...p, amp: p.amp * 10 ** (((o.tilt ?? 0) * octaves(n)) / 20), decay1: p.decay1 * ring, decay2: p.decay2 * ring };
+        }),
+      };
+    }),
+  };
 }

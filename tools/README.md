@@ -127,6 +127,7 @@ With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels
 npm run measure -- notes
 npm run measure -- analyze <dir> --name <id>
 npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
+npm run measure -- derive <model-file> --name <id> --as "<instrument>" [--tilt dB] [--decay x] ...
 npm run measure -- compare <dir>
 node tools/measure/fetch-standin.mjs <dir>
 node tools/measure/fetch-iowa-mallets.mjs <instrument> <dir>
