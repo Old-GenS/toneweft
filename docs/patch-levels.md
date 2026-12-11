@@ -18,9 +18,7 @@ one into the `vol` for a target loudness.
 | patch | family | LU at vol 1 | styles that list it |
 |---|---|---:|---|
 | fuzz-lead | leads | -24 | altrock, studio |
-| fuzz-lead-measured | leads | -24 | studio |
 | guitar | leads | -25 | cinematic, studio |
-| guitar-measured | leads | -25 | studio |
 | radio-lead | leads | -27 | lofi, studio |
 | oboe | leads | -27 | orchestral, studio |
 | woodwind | leads | -28 | lofi, studio |
@@ -37,30 +35,24 @@ one into the `vol` for a target loudness.
 | vox-chop | leads | -32 | studio |
 | pulse-lead | leads | -34 | chiptune, studio |
 | crunch-guitar | keys | -25 | altrock, studio |
-| crunch-guitar-measured | keys | -25 | studio |
+| grand-piano | keys | -27 | cinematic, ambient, studio |
 | clean-electric | keys | -27 | altrock, studio |
 | fm-bells | keys | -27 | orchestral, ambient, studio |
 | xylophone | keys | -27 | studio |
-| grand-piano | keys | -28 | cinematic, ambient, studio |
 | fm-rhodes | keys | -28 | lofi, ambient, studio |
-| fm-rhodes-measured | keys | -28 | studio |
 | marimba | keys | -29 | studio |
 | acoustic-guitar | keys | -30 | altrock, studio |
-| acoustic-guitar-measured | keys | -30 | studio |
 | plugged-acoustic | keys | -31 | altrock, studio |
 | music-box | keys | -31 | ambient, studio |
+| celesta | keys | -31 | studio |
 | vibraphone | keys | -31 | studio |
-| music-box-measured | keys | -32 | studio |
-| celesta | keys | -32 | studio |
 | nylon-guitar | keys | -32 | studio |
 | shimmer-guitar | keys | -33 | altrock, studio |
-| shimmer-guitar-measured | keys | -33 | studio |
 | glockenspiel | keys | -33 | orchestral, studio |
 | fm-pluck | keys | -34 | techno, studio |
 | fm-pluck-bright | keys | -34 | studio |
 | power-chords | keys | -34 | altrock, studio |
 | clean-guitar | keys | -35 | altrock, studio |
-| clean-guitar-measured | keys | -35 | studio |
 | concert-harp | keys | -35 | orchestral, studio |
 | poly-stab | keys | -38 | synthwave, studio |
 | square-stab | keys | -38 | techno, studio |
@@ -73,7 +65,6 @@ one into the `vol` for a target loudness.
 | pulse-chords | keys | -45 | chiptune, studio |
 | pulse-arp | keys | -50 | chiptune, studio |
 | guitar-wall | pads | -30 | altrock, studio |
-| guitar-wall-measured | pads | -30 | studio |
 | choir-ooh | pads | -30 | ambient, studio |
 | choir-aah | pads | -32 | studio |
 | warm-pad | pads | -33 | synthwave, studio |
@@ -90,9 +81,8 @@ one into the `vol` for a target loudness.
 | ambient-sub | basses | -20 | ambient, studio |
 | techno-sub | basses | -20 | techno, studio |
 | round-bass | basses | -20 | lofi, studio |
-| pick-bass | basses | -20 | altrock, studio |
 | sub-bass | basses | -21 | synthwave, studio |
-| pick-bass-measured | basses | -21 | studio |
+| pick-bass | basses | -21 | altrock, studio |
 | warm-bass | basses | -22 | cinematic, studio |
 | string-bass | basses | -24 | lofi, studio |
 | dx-bass | basses | -25 | studio |

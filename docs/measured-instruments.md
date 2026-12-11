@@ -29,24 +29,15 @@ longer an FM sound.
 `examples/listen/` holds only the listening tests still waiting for a verdict; a song is removed once
 its test is decided.
 
-Waiting for a listening test (2026-12-11), each next to the patch it may replace (`<id>-ab.song` in
-`examples/listen/` plays the current patch, then the measured one):
-
-| Comparison id | Instrument | Measured from | Licence | Match |
-|---|---|---|---|---|
-| `acoustic-guitar-measured` | Steel-string guitar (sounds an octave down) | Martin HD28 by Jeff Learman, Discord SFZ GM Bank | CC0 | 5.0 dB |
-| `clean-guitar-measured`, `shimmer-guitar-measured` | Clean electric guitar | Karoryfer Emilyguitar, recorded direct | CC0 | 6.8 dB |
-| `crunch-guitar-measured`, `guitar-measured`, `fuzz-lead-measured`, `guitar-wall-measured` | Distorted guitars: the measured clean electric through each patch's own drive and filter | as above | CC0 | |
-| `pick-bass-measured` | Electric bass | Karoryfer Growlybass, recorded direct | CC0 | 4.3 dB |
-| `fm-rhodes-measured` | Electric piano | jRhodes GM subset by Jeff Learman, Discord SFZ GM Bank | CC0 | 2.0 dB |
-| `music-box-measured` | Music box, derived from the glockenspiel (no usable recording) | `npm run measure -- derive` | | |
-| `celesta` (new) | Celesta (sounds an octave up) | stamperadam's celeste, via Sonatina Symphonic Orchestra | CC0 | 1.3 dB |
-
-Their loudness matches the patches they are compared with. `node tools/measure/fetch-github.mjs
-<instrument> <dir>` fetches the five recorded sets.
-
-With all the models, the library bundle is about 422 KB (110 KB gzipped) while the comparison models
-are in it.
+Added on 2026-12-11 without a side-by-side listening test, at the owner's call (they play the same
+live way as the instruments above): `acoustic-guitar` (Martin HD28 steel-string by Jeff Learman,
+Discord SFZ GM Bank, CC0, 5.0 dB), `clean-guitar` and `shimmer-guitar` (Karoryfer Emilyguitar,
+recorded direct, CC0, 6.8 dB), `crunch-guitar`, `guitar`, `fuzz-lead` and `guitar-wall` (that clean
+electric through each patch's own drive and filter), `pick-bass` (Karoryfer Growlybass, CC0,
+4.3 dB), `fm-rhodes` (jRhodes GM subset by Jeff Learman, CC0, 2.0 dB; it keeps its id like
+`fm-bells`), `music-box` (derived from the glockenspiel with `npm run measure -- derive`; no usable
+recording), and the new `celesta` (stamperadam's celeste via Sonatina, CC0, 1.3 dB; sounds an
+octave up). `node tools/measure/fetch-github.mjs <instrument> <dir>` fetches the recorded sets.
 
 ## Names
 

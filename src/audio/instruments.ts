@@ -92,22 +92,14 @@ export const LEADS: Record<string, Patch> = {
   'dusty-sample': synth({ name: 'Dusty sample', oscs: [osc('sawtooth', 0, -5, 0.55), osc('triangle', 0, 5, 0.45)],
     env: env(0.004, 0.32, 0.14, 0.16), filter: { type: 'lowpass', hz: 1150, q: 1.4, envAmount: 2.4, envDecay: 0.13 },
     drive: 0.35, gain: 0.3, sends: { reverb: 0.2, delay: 0.1 } }),
-  // Cinematic lead: an overdriven electric lead guitar.
-  guitar: synth({ name: 'Lead guitar', oscs: [osc('sawtooth', 0, 0, 0.6), osc('square', 0, 4, 0.25), osc('sine', -1, 0, 0.15)],
-    env: env(0.008, 0.8, 0.7, 0.6), filter: { type: 'lowpass', hz: 2600, q: 1.2, envAmount: 1.6, envDecay: 0.25 },
-    vibrato: { rate: 5.2, cents: 22, delay: 0.45 }, drive: 0.6, gain: 0.2, sends: { reverb: 1, delay: 1.5 } }),
-  // Comparison (listening test): the lead guitar on the measured clean electric (Karoryfer
+  // The lead guitar on the measured clean electric (Karoryfer
   // Emilyguitar, recorded direct) through the same drive, filter and vibrato.
-  'guitar-measured': synth({ name: 'Lead guitar (measured)', oscs: [],
+  guitar: synth({ name: 'Lead guitar', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
     env: env(0.008, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 2600, q: 1.2, envAmount: 1.6, envDecay: 0.25 },
     vibrato: { rate: 5.2, cents: 22, delay: 0.45 }, drive: 0.6, gain: 0.159, sends: { reverb: 1, delay: 1.5 } }),
-  // Alt rock: a fuzz guitar lead, driven hard, that holds and sings.
-  'fuzz-lead': synth({ name: 'Fuzz guitar', oscs: [osc('sawtooth', 0, 0, 0.6), osc('square', 0, 6, 0.3), osc('sawtooth', -1, 0, 0.1)],
-    env: env(0.005, 0.6, 0.75, 0.3), filter: { type: 'lowpass', hz: 2800, q: 1, envAmount: 1.4, envDecay: 0.2 },
-    vibrato: { rate: 5.5, cents: 15, delay: 0.5 }, drive: 0.85, gain: 0.2, sends: { reverb: 0.7, delay: 0.6 } }),
-  // Comparison: the fuzz lead on the measured clean electric, driven hard.
-  'fuzz-lead-measured': synth({ name: 'Fuzz guitar (measured)', oscs: [],
+  // The fuzz lead on the measured clean electric, driven hard.
+  'fuzz-lead': synth({ name: 'Fuzz guitar', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
     env: env(0.005, 0.1, 1, 0.3), filter: { type: 'lowpass', hz: 2800, q: 1, envAmount: 1.4, envDecay: 0.2 },
     vibrato: { rate: 5.5, cents: 15, delay: 0.5 }, drive: 0.85, gain: 0.178, sends: { reverb: 0.7, delay: 0.6 } }),
@@ -237,29 +229,15 @@ export const KEYS: Record<string, Patch> = {
   'analog-synth': synth({ name: 'Analog synth', oscs: [osc('sawtooth', 0, -6, 0.5), osc('pulse25', 0, 6, 0.5)],
     env: env(0.005, 0.35, 0.2, 0.3), filter: { type: 'lowpass', hz: 1400, q: 3, envAmount: 3, envDecay: 0.18 },
     gain: 0.16, sends: { reverb: 1, delay: 1.2 } }),
-  // Alt rock: a clean, jangly guitar for arpeggios and counter-lines, built on a plucked string
-  // (Karplus-Strong) so each note is picked, rings, and fades. It sounds an octave below the written
-  // note, like a real guitar.
-  'clean-guitar': synth({ name: 'Clean guitar', oscs: [],
-    string: { octave: -1, level: 1, decay: 1.8, brightness: 0.35, pick: 0.28 },
-    env: env(0.003, 1.2, 0.25, 0.35), filter: { type: 'lowpass', hz: 2600, q: 0.8, envAmount: 1.3, envDecay: 0.2 },
-    gain: 0.5, sends: { reverb: 1, delay: 0.9 } }),
-  // Comparison: a clean electric guitar measured from Karoryfer Emilyguitar (an Epiphone recorded
+  // A clean electric guitar measured from Karoryfer Emilyguitar (an Epiphone recorded
   // direct, CC0), an octave below the written note like the other guitars, through a gentle
   // amp-like roll-off.
-  'clean-guitar-measured': synth({ name: 'Clean guitar (measured)', oscs: [],
+  'clean-guitar': synth({ name: 'Clean guitar', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.35), filter: { type: 'lowpass', hz: 4500, q: 0.5, envAmount: 0, envDecay: 0.2 },
     gain: 0.158, sends: { reverb: 1, delay: 0.9 } }),
-  // Alt rock: a shimmering clean guitar for echoing indie arpeggios: a warm, darkly filtered plucked
-  // string with a deep, slow chorus wobble and moderate reverb and delay sends. It stays at the
-  // written pitch, so its arpeggios sit above a low lead and stay clear of the bass.
+  // The shimmer guitar on the measured clean electric, at the written pitch.
   'shimmer-guitar': synth({ name: 'Shimmer guitar', oscs: [],
-    string: { octave: 0, level: 1, decay: 2.4, brightness: 0.22, pick: 0.35 },
-    env: env(0.003, 1.8, 0.3, 0.6), filter: { type: 'lowpass', hz: 2000, q: 0.6, envAmount: 1.1, envDecay: 0.2 },
-    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.82, sends: { reverb: 1, delay: 1.8 } }),
-  // Comparison: the shimmer guitar on the measured clean electric, at the written pitch.
-  'shimmer-guitar-measured': synth({ name: 'Shimmer guitar (measured)', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
     env: env(0.002, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 3000, q: 0.5, envAmount: 0, envDecay: 0.2 },
     vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.184, sends: { reverb: 1, delay: 1.8 } }),
@@ -267,16 +245,9 @@ export const KEYS: Record<string, Patch> = {
   'power-chords': synth({ name: 'Power chords', oscs: [osc('sawtooth', 0, -6, 0.45), osc('sawtooth', 0, 6, 0.4), osc('square', -1, 0, 0.15)],
     env: env(0.003, 0.22, 0.25, 0.1), filter: { type: 'lowpass', hz: 1900, q: 1.5, envAmount: 2.5, envDecay: 0.1 },
     drive: 0.7, gain: 0.16, sends: { reverb: 0.5, delay: 0 } }),
-  // Alt rock: a plucked acoustic guitar: an open string with a soft pick attack (a 12 ms rise and a
-  // gentle filter snap, so the strike isn't heavy), and a moderate ring that fades before the next
-  // phrase.
-  'acoustic-guitar': synth({ name: 'Acoustic guitar', oscs: [],
-    string: { octave: -1, level: 1, decay: 1.6, brightness: 0.42, pick: 0.28 },
-    env: env(0.012, 1.2, 0.2, 0.3), filter: { type: 'lowpass', hz: 4000, q: 0.6, envAmount: 1.05, envDecay: 0.2 },
-    gain: 1, sends: { reverb: 0.9, delay: 0.3 } }),
-  // Comparison: a steel-string acoustic guitar measured from the Martin HD28 samples by Jeff Learman
+  // A steel-string acoustic guitar measured from the Martin HD28 samples by Jeff Learman
   // (Discord SFZ GM Bank, CC0), an octave below the written note.
-  'acoustic-guitar-measured': synth({ name: 'Acoustic guitar (measured)', oscs: [],
+  'acoustic-guitar': synth({ name: 'Acoustic guitar', oscs: [],
     measured: { level: 1, model: STEEL_GUITAR_MODEL, octave: -1 },
     env: env(0.001, 0.1, 1, 0.3), gain: 0.316, sends: { reverb: 0.9, delay: 0.3 } }),
   // Alt rock: an acoustic guitar through its pickup and an amp: a wide band-pass keeps the direct,
@@ -294,23 +265,14 @@ export const KEYS: Record<string, Patch> = {
   'clean-electric': synth({ name: 'Clean electric', oscs: [osc('sawtooth', -1, 0, 0.35), osc('triangle', -1, 4, 0.5), osc('sine', -2, 0, 0.15)],
     env: env(0.008, 0.8, 0.5, 0.5), filter: { type: 'lowpass', hz: 2000, q: 0.7, envAmount: 1.4, envDecay: 0.25 },
     vibrato: { rate: 5.2, cents: 10, delay: 0.45 }, gain: 0.5, sends: { reverb: 0.6, delay: 0.8 } }),
-  // Alt rock: a driven plucked electric guitar for crunchy parts.
+  // The crunch guitar on the measured clean electric through the same drive and filter.
   'crunch-guitar': synth({ name: 'Crunch guitar', oscs: [],
-    string: { octave: -1, level: 1, decay: 2, brightness: 0.7, pick: 0.12 },
-    env: env(0.002, 1.2, 0.5, 0.25), filter: { type: 'lowpass', hz: 2600, q: 1, envAmount: 1.5, envDecay: 0.15 },
-    drive: 0.6, gain: 0.3, sends: { reverb: 0.6, delay: 0.3 } }),
-  // Comparison: the crunch guitar on the measured clean electric through the same drive and filter.
-  'crunch-guitar-measured': synth({ name: 'Crunch guitar (measured)', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.25), filter: { type: 'lowpass', hz: 2600, q: 1, envAmount: 1.5, envDecay: 0.15 },
     drive: 0.6, gain: 0.189, sends: { reverb: 0.6, delay: 0.3 } }),
-  // An electric piano: FM with velocity, so soft notes are mellow and hard ones bark, like a DX7.
-  'fm-rhodes': synth({ name: 'FM Rhodes', oscs: [osc('sine', 0, 0, 1), osc('sine', 0, 7, 0.35)],
-    fm: { ratio: 1, index: 2.2, decay: 1.2, sustain: 0.15, velocity: 0.8, targets: [0] },
-    env: env(0.003, 2.5, 0.12, 0.6), gain: 0.25, sends: { reverb: 0.8, delay: 0.4 } }),
-  // Comparison: an electric piano measured from the jRhodes GM samples by Jeff Learman (Discord SFZ
+  // An electric piano measured from the jRhodes GM samples by Jeff Learman (Discord SFZ
   // GM Bank, CC0), its tine's partials measured as modes.
-  'fm-rhodes-measured': synth({ name: 'Electric piano (measured)', oscs: [],
+  'fm-rhodes': synth({ name: 'Electric piano', oscs: [],
     measured: { level: 1, model: ELECTRIC_PIANO_MODEL },
     env: env(0.001, 0.1, 1, 0.6), gain: 0.25, sends: { reverb: 0.8, delay: 0.4 } }),
   // Tubular bells: measured from the VCSL tubular bells (Versilian Community Sample Library, CC0),
@@ -319,12 +281,9 @@ export const KEYS: Record<string, Patch> = {
   'fm-bells': synth({ name: 'Tubular bells', oscs: [],
     measured: { level: 1, model: TUBULAR_BELLS_MODEL },
     env: env(0.001, 0.1, 1, 2), gain: 0.46 }),
-  // Ambient: a music box. A sine with a soft fourth-harmonic tine that rings out and fades, no sustain.
-  'music-box': synth({ name: 'Music box', oscs: [osc('sine', 0, 0, 0.8), osc('sine', 2, 0, 0.18)],
-    env: env(0.002, 2.2, 0, 1.6), gain: 0.2, sends: { reverb: 1.4, delay: 0.5 } }),
-  // Comparison: a music box derived from the measured glockenspiel (see its model's header): a
+  // A music box derived from the measured glockenspiel (see its model's header): a
   // clamped metal tooth's mode ratios, a shorter ring and a softer knock. No usable recording found.
-  'music-box-measured': synth({ name: 'Music box (measured, derived)', oscs: [],
+  'music-box': synth({ name: 'Music box', oscs: [],
     measured: { level: 1, model: MUSIC_BOX_MODEL },
     env: env(0.001, 0.1, 1, 1.6), gain: 0.632, sends: { reverb: 1.4, delay: 0.5 } }),
   // A celesta: measured from stamperadam's celeste samples (CC0), soft and hard. It sounds an
@@ -448,12 +407,8 @@ export const PADS: Record<string, Patch> = {
     fm: { ratio: 3, index: 2, attack: 1.2, decay: 2.5, sustain: 0.5, targets: [0, 1] },
     env: env(1.2, 1.5, 0.85, 2), vibrato: { rate: 0.4, cents: 6, delay: 0 },
     gain: 0.1, sends: { reverb: 1.5, delay: 0.4 } }),
-  // Alt rock: a held wall of distorted rhythm guitar for the chorus.
-  'guitar-wall': synth({ name: 'Guitar wall', oscs: [osc('sawtooth', 0, -10, 0.4), osc('sawtooth', 0, 10, 0.4), osc('square', -1, 0, 0.2)],
-    env: env(0.01, 0.5, 0.8, 0.25), filter: { type: 'lowpass', hz: 2200, q: 0.8, envAmount: 1, envDecay: 0.3 },
-    drive: 0.75, gain: 0.13, sends: { reverb: 0.8, delay: 0 } }),
-  // Comparison: the guitar wall on the measured clean electric through the same drive and filter.
-  'guitar-wall-measured': synth({ name: 'Guitar wall (measured)', oscs: [],
+  // The guitar wall on the measured clean electric through the same drive and filter.
+  'guitar-wall': synth({ name: 'Guitar wall', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
     env: env(0.01, 0.1, 1, 0.25), filter: { type: 'lowpass', hz: 2200, q: 0.8, envAmount: 1, envDecay: 0.3 },
     drive: 0.75, gain: 0.119, sends: { reverb: 0.8, delay: 0 } }),
@@ -533,13 +488,9 @@ export const BASSES: Record<string, Patch> = {
   'warm-bass': synth({ name: 'Warm bass', oscs: [osc('sine', 0, 0, 0.6), osc('sawtooth', 0, 0, 0.4)],
     env: env(0.01, 0.4, 0.75, 0.2), filter: { type: 'lowpass', hz: 650, q: 0.8, envAmount: 1.8, envDecay: 0.12 },
     gain: 0.45, sends: { reverb: 0.15, delay: 0 } }),
-  // Alt rock: a picked electric bass with a little grit, for driving eighth notes.
-  'pick-bass': synth({ name: 'Pick bass', oscs: [osc('sawtooth', 0, 0, 0.5), osc('square', 0, 0, 0.2), osc('sine', -1, 0, 0.3)],
-    env: env(0.003, 0.3, 0.6, 0.08), filter: { type: 'lowpass', hz: 950, q: 1.2, envAmount: 2.2, envDecay: 0.08 },
-    drive: 0.3, gain: 0.42, sends: { reverb: 0.1, delay: 0 } }),
-  // Comparison: an electric bass measured from Karoryfer Growlybass (a Squier Jazz Bass recorded
+  // An electric bass measured from Karoryfer Growlybass (a Squier Jazz Bass recorded
   // direct, CC0), at the written pitch like the pick bass's main voice.
-  'pick-bass-measured': synth({ name: 'Pick bass (measured)', oscs: [],
+  'pick-bass': synth({ name: 'Pick bass', oscs: [],
     measured: { level: 1, model: ELECTRIC_BASS_MODEL },
     env: env(0.002, 0.1, 1, 0.08), drive: 0.3, gain: 0.374, sends: { reverb: 0.1, delay: 0 } }),
   // A DX-style synth bass: FM with a fast index decay, for a punchy, bright attack.

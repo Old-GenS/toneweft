@@ -61,6 +61,12 @@ export { TUBULAR_BELLS_MODEL } from './audio/measured-models/tubular-bells';
 export { SALAMANDER_MODEL } from './audio/measured-models/salamander';
 export { PIZZICATO_MODEL } from './audio/measured-models/pizzicato';
 export { DOUBLE_BASS_MODEL } from './audio/measured-models/double-bass';
+export { STEEL_GUITAR_MODEL } from './audio/measured-models/steel-guitar';
+export { CLEAN_ELECTRIC_GUITAR_MODEL } from './audio/measured-models/clean-electric-guitar';
+export { ELECTRIC_BASS_MODEL } from './audio/measured-models/electric-bass';
+export { ELECTRIC_PIANO_MODEL } from './audio/measured-models/electric-piano';
+export { CELESTA_MODEL } from './audio/measured-models/celesta';
+export { MUSIC_BOX_MODEL } from './audio/measured-models/music-box';
 // Names from before 0.4.0, when the measured models were all called pianos. Deprecated: use the
 // Measured* names above.
 export {
