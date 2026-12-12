@@ -201,7 +201,12 @@ command and that its example song parses.
   not samples. A measured patch replaces an existing one only after it wins a listening test. Measured models in `src/audio/measured-models/` are generated; do not
   edit them by hand, re-run `npm run measure -- analyze` (each generated model's first line holds
   the exact command that made it). `tests/measured-models.test.ts` fails on a lone partial far above
-  its neighbours, a measuring error: fix the tool and re-measure, never loosen the test. After a
+  its neighbours, a measuring error: fix the tool and re-measure, never loosen the test.
+  When someone reports a specific note sounding wrong (a tick, a ring, a buzz), look at that note's
+  numbers before any listening test: print its live partials with
+  `measuredVoice(48000, midi, velocity, MODEL).oscillators` (from `src/audio/measured.ts`; note the
+  patch's `octave`) and compare each partial's level with the recording at that note. A partial far
+  louder than the recording has it is the bug; do not tune patches, filters or derived models around it. After a
   re-measure, run `check:clicks` and `patch-levels`, and set back the gain of any patch whose
   loudness moved. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
 
