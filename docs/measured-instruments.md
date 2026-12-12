@@ -97,22 +97,46 @@ interpolated. In a patch, `measured: { level: 1, model }` plays a model (`measur
 the hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
 (`xylophone` and `glockenspiel` +1, `nylon-guitar` −1).
 
-Notes play live through one `toneweft-measured-note` AudioWorklet node per note: the node sums the
-strongest 24 partials (`LIVE_PARTIALS`), each with an early and a late fading stage set from the
-model, plays the detuned unison strings on the strongest few partials of a piano note, and adds the
-knock as seeded noise through a one-pole low-pass, all on the audio thread. Nothing is rendered
-ahead in JavaScript and no audio is cached; per pitch and velocity step the engine keeps only the
-small list of oscillator settings (`measuredVoice`) that becomes the node's `processorOptions`.
-Live notes match the rendered ones (`measuredSamples`, still used by the measuring tools) within
-about 0–2 dB of partial level on most notes. Contexts without `audioWorklet`, and notes booked
-before its module has loaded, keep the oscillator fallback: one oscillator per partial with two gain
-stages, plus filtered noise for the knock. The worklet needs a secure page (HTTPS or `localhost`).
-Every synth note, measured or not, counts against a shared budget of 200 sounding sources
-(`OSCILLATOR_BUDGET` in `src/audio/voices.ts`): past it the quietest older notes fade out first, so
-a slow pedalled piece (Clair de Lune once stacked 621 oscillators) stays within a phone's audio
-thread. Until 2026-12-11 notes were rendered to buffers in
-JavaScript, which could make notes late at the start of a song or on slow devices and kept every
-rendered note in memory.
+## How a note plays: the AudioWorklet
+
+Each measured note plays live through one AudioWorklet node, `toneweft-measured-note`
+(`src/audio/measured-worklet.ts`). The node runs on the browser's audio thread and builds the note
+from the model's numbers:
+
+- the strongest 24 partials (`LIVE_PARTIALS`), each a sine with an early and a late fading stage,
+  after a 2 ms rise;
+- the detuned unison strings on the strongest few partials of a piano note;
+- the knock: seeded noise through a one-pole low-pass, rising over 1.5 ms.
+
+Per pitch and velocity step the engine keeps only the small list of partial settings
+(`measuredVoice`), which becomes the node's `processorOptions`. Nothing is rendered ahead in
+JavaScript and no audio is cached. Bends and vibrato move the node's `detune` parameter. Live notes
+match the rendered ones (`measuredSamples`, still used by the measuring tools) within about 0–2 dB of
+partial level on most notes.
+
+**Secure pages only.** Browsers offer `audioWorklet` only on HTTPS or `localhost`. Without it (a
+dev server opened over plain `http://` on the LAN, an old browser), and for notes booked before the
+worklet module has loaded, notes fall back to the oscillator path: one oscillator per partial with
+two gain stages, plus filtered noise for the knock. It sounds the same and costs far more CPU.
+`await engine.ready()` before `play()` so the first notes use the worklet; `renderSong()` and
+`bakeCue()` await it.
+
+**Why.** The oscillator path made about 70 Web Audio nodes per note. A slow pedalled piece stacked
+hundreds of them (Clair de Lune: 621 oscillators at once), more than a phone's audio thread renders
+in time, heard as crackles on Android. One node per note renders a dense piano score 7.6 times
+faster with the same sound (levels within 0.02 dB, difference 53 dB down).
+
+**Budget.** Every synth note, measured or not, counts against a shared budget of 200 sounding
+sources (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`). Past it the quietest older notes fade out
+first; notes that start together are never cut, and drums are not counted.
+
+**Checks.** `npm run check:measured-cpu` renders a dense piano score both ways and fails unless the
+worklet is at least 3 times faster and matches the oscillator path. `npm run check:clicks` plays
+every measured patch through the worklet and fails on any click.
+
+**History.** Until 2026-12-11 notes were rendered to buffers in JavaScript, which could make notes
+late at the start of a song or on slow devices and kept every rendered note in memory. From then to
+2026-12-12 (0.6.3) they played through the oscillator path.
 
 ## The instruments
 
