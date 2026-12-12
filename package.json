@@ -31,6 +31,7 @@
     "docs/sfx-format.md",
     "docs/workflow.md",
     "docs/patch-levels.md",
+    "docs/measured-instruments.md",
     "skills"
   ],
   "main": "./dist/toneweft.js",
