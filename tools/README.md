@@ -150,7 +150,11 @@ Grand Piano V3 (about 742 MB, CC BY 3.0) and does the same. The fetch scripts sh
 download, convert and join steps in `tools/measure/fetch.ts`, and note names in `notes.ts`. `thin` reduces a generated model to
 every third measured note (keeping each velocity's range ends) for the models that measured every
 semitone. These run in Node (24+, which runs the TypeScript directly) and do not ship in the
-package. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
+package. `analyze` writes its exact command into the first line of the generated model, so a
+re-measure repeats it. `tests/measured-models.test.ts` fails on a lone partial more than 20 dB above
+its neighbours, a measuring error: fix the tool and re-measure, never edit the model. After a
+re-measure, run `npm run check:clicks` and `npm run patch-levels`, and set back the gain of any patch
+whose loudness moved. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
 
 ## Browser checks
 
@@ -211,6 +215,13 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
   repeat limits, variation, disposal and replacement on load. It prints one JSON line per
   sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.
+- **clicks:** plays every measured patch across its range (every third semitone, soft and loud),
+  alone and dry, through the AudioWorklet, and fails on any sample-to-sample jump far above its
+  neighbourhood: `npm run check:clicks`.
+- **measured-cpu:** renders a dense measured-piano score offline through the AudioWorklet and
+  through the oscillator fallback, and single notes of three measured patches both ways; fails
+  unless the worklet is at least 3× faster, levels match within 0.5 dB and the difference is 30 dB
+  down: `npm run check:measured-cpu`.
 - **levels:** renders the same four-note phrase on each bank patch offline and prints its RMS and
   peak, to level-match a new patch to the one it replaces before a style swaps it in. Match RMS
   within about 1 dB; for a plucked or struck patch that rings out, split the difference with the

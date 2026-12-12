@@ -106,7 +106,11 @@ small list of oscillator settings (`measuredVoice`) that becomes the node's `pro
 Live notes match the rendered ones (`measuredSamples`, still used by the measuring tools) within
 about 0–2 dB of partial level on most notes. Contexts without `audioWorklet`, and notes booked
 before its module has loaded, keep the oscillator fallback: one oscillator per partial with two gain
-stages, plus filtered noise for the knock. Until 2026-12-11 notes were rendered to buffers in
+stages, plus filtered noise for the knock. The worklet needs a secure page (HTTPS or `localhost`).
+Every synth note, measured or not, counts against a shared budget of 200 sounding sources
+(`OSCILLATOR_BUDGET` in `src/audio/voices.ts`): past it the quietest older notes fade out first, so
+a slow pedalled piece (Clair de Lune once stacked 621 oscillators) stays within a phone's audio
+thread. Until 2026-12-11 notes were rendered to buffers in
 JavaScript, which could make notes late at the start of a song or on slow devices and kept every
 rendered note in memory.
 

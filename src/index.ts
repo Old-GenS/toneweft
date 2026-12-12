@@ -24,7 +24,7 @@ export { volumeForLoudness } from './audio/loudness';
 export { Sfx } from './audio/sfx';
 export type { SfxBakeOptions, SfxOptions, SfxPlayOptions } from './audio/sfx';
 export type { EngineOptions } from './audio/engine';
-export { createVoiceKit, playDrum, playSynth } from './audio/voices';
+export { createVoiceKit, OSCILLATOR_BUDGET, playDrum, playSynth } from './audio/voices';
 export type { Voice, VoiceKit } from './audio/voices';
 export {
   BASSES,
