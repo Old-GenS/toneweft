@@ -215,9 +215,12 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
   repeat limits, variation, disposal and replacement on load. It prints one JSON line per
   sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.
-- **clicks:** plays every measured patch across its range (every third semitone, soft and loud),
-  alone and dry, through the AudioWorklet, and fails on any sample-to-sample jump far above its
-  neighbourhood: `npm run check:clicks`.
+- **clicks:** plays every measured patch alone and dry through the AudioWorklet, and fails on any
+  sample-to-sample jump far above its neighbourhood: `npm run check:clicks` (every third semitone,
+  soft and loud) or `npm run check:clicks -- --all [patch ...]` (every note from MIDI 28 to 100 at
+  all six velocity steps, a minute or two per patch). Each patch prints as it finishes, with each
+  hit's note and its time into the note. Bright, loud notes can show the waveform's own sharp peaks
+  (they repeat at the pitch period): check where the jump falls before calling it a click.
 - **measured-cpu:** renders a dense measured-piano score offline through the AudioWorklet and
   through the oscillator fallback, and single notes of three measured patches both ways; fails
   unless the worklet is at least 3× faster, levels match within 0.5 dB and the difference is 30 dB

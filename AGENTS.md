@@ -207,8 +207,9 @@ command and that its example song parses.
   `measuredVoice(48000, midi, velocity, MODEL).oscillators` (from `src/audio/measured.ts`; note the
   patch's `octave`) and compare each partial's level with the recording at that note. A partial far
   louder than the recording has it is the bug; do not tune patches, filters or derived models around it. After a
-  re-measure, run `check:clicks` and `patch-levels`, and set back the gain of any patch whose
-  loudness moved. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
+  re-measure, run `check:clicks -- --all` (every note at every velocity step; the quick
+  `check:clicks` skips most notes) and `patch-levels`, and set back the gain of any patch whose
+  loudness moved. A new measured instrument ships only after `check:clicks -- --all <patch>` passes. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
 
 ## Audio changes
 
