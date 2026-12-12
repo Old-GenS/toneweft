@@ -141,7 +141,7 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix):
+The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, 0.6.3 on 2026-12-12 with the oscillator budget):
 
 ```bash
 npm install --save-exact toneweft
