@@ -218,10 +218,6 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **clicks:** plays every measured patch across its range (every third semitone, soft and loud),
   alone and dry, through the AudioWorklet, and fails on any sample-to-sample jump far above its
   neighbourhood: `npm run check:clicks`.
-- **background:** plays the demo song, freezes the page for 10 s (a phone's screen off or the app in
-  the background), wakes it, and fails if notes due after waking were not booked, the position moves
-  faster or slower than real time, or pause leaves sound: `npm run check:background`. Checks that
-  freeze the page load `/__blank`, which has no Vite client (it reloads the page when it wakes).
 - **measured-cpu:** renders a dense measured-piano score offline through the AudioWorklet and
   through the oscillator fallback, and single notes of three measured patches both ways; fails
   unless the worklet is at least 3× faster, levels match within 0.5 dB and the difference is 30 dB

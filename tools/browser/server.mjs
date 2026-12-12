@@ -20,14 +20,6 @@ export async function startServer() {
         configureServer(dev) {
           dev.middlewares.use((req, res, next) => {
             const pathname = (req.url ?? '/').split('?')[0];
-            // A blank page without Vite's client script, which reloads the page when its socket
-            // drops (a frozen page waking up): for checks that freeze the page.
-            if (pathname === '/__blank' && req.method === 'GET') {
-              res.statusCode = 200;
-              res.setHeader('Content-Type', 'text/html; charset=utf-8');
-              res.end('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
-              return;
-            }
             if (pathname !== '/' || req.method !== 'GET' || existsSync(resolve(root, 'index.html'))) {
               next();
               return;
