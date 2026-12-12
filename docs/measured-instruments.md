@@ -42,14 +42,21 @@ octave up). `node tools/measure/fetch-github.mjs <instrument> <dir>` fetches the
 The Emilyguitar has flatwound strings and was recorded direct, so it measures mellow. Brightened
 derived versions (`--tilt 12 --decay-tilt 30`, then `--tilt 6 --decay-tilt 8`) gave the clean,
 shimmer, crunch and wall guitars more bite but put an audible tick on held notes (Exit Sign's third
-note) that neither `check:clicks` nor a high-frequency burst search detected; found by ear,
-comparing renders with the knock removed, the plain model and the old synth. The four guitars use
+note). The tick was a measuring error, not the brightening: the old `analyze` stored a partial's
+level as its decay line extrapolated back to the strike, and with the noise floor at zero (the take
+is padded with digital silence) partial 29 of the soft Eb4, hiss at about -116 dB in the recording,
+was stored at 0.275 of the loudest partial: a 9 kHz tone at each strike, faint in the plain model
+and loud once brightened. The same fault put stray partials in the electric bass (louder than the
+fundamental on some notes), pizzicato, double bass, nylon guitar, harp and piano. Every model was
+re-measured after the fix (2026-12-11; see "Measuring" below), and `tests/measured-models.test.ts`
+fails on a partial more than 20 dB above its neighbours. The four guitars use
 the plain `clean-electric-guitar` model again, with filters that open on each pick. `pick-bass` uses
 `bright-electric-bass` (`--tilt 6 --decay-tilt 15 --hammer 1.5`) with the old pick bass's sine an
 octave below and its darkening filter. `music-box` is derived with `--tilt -6 --partials 2 --hammer
 0.3`: brighter versions had attacks 9-11 dB above the old patch. Each was compared with the patch it
 replaced in radio songs (per-track playing loudness and peak) and its gain set so its loudness
-matches. A measurable check for that tick is still to do.
+matches. After the re-measure, patches whose loudness moved 2 LU or more (clean and shimmer guitar,
+celesta, xylophone, harp) had their gains set back to their earlier loudness.
 
 Live voices start every gain at 0. A Web Audio gain starts at 1, and when a note began between two
 samples the oscillators' first sample passed at that level: a one-sample spike, heard as a click on
@@ -209,7 +216,11 @@ Keep recordings in `recordings/`, which is git-ignored.
    overall tuning offset, smooths stiffness and tuning along the range, leaves out any note that
    sounds like another pitch or rebuilds more than 10 dB off (its neighbours stand in), and writes
    the model and `<dir>/analysis.json`. It prints a table per note: tuning, stiffness, partials
-   measured, decay and match, with warnings.
+   measured, decay and match, with warnings. A partial's stored level is its fitted decay at the
+   strike, but never more than its loudest measured level. The noise floor is at least 80 dB under
+   the note's loudest partial, so digital silence in a take cannot switch it off.
+   `tests/measured-models.test.ts` fails on a lone partial more than 20 dB above its neighbours, and
+   a generated model's header holds the exact `analyze` command that made it.
 3. **Listen.** `compare` plays each recording against its rebuild; a listening song in
    `examples/listen/` plays the instrument in music, next to the patch it would replace.
 4. **Ship** by pointing a bank patch at the model in `src/audio/instruments.ts`, matching its level

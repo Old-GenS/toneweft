@@ -199,8 +199,11 @@ command and that its example song parses.
   `pizzicato`, `string-bass`, the steel, clean and distorted guitars, `pick-bass`, `fm-rhodes`,
   `music-box`, `celesta`; the `measured:` field in a patch, `src/audio/measured.ts`) are synthesized from tables of measured numbers,
   not samples. A measured patch replaces an existing one only after it wins a listening test. Measured models in `src/audio/measured-models/` are generated; do not
-  edit them by hand, re-run `npm run measure -- analyze`. Recordings and `analysis.json` never go in
-  the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
+  edit them by hand, re-run `npm run measure -- analyze` (each generated model's first line holds
+  the exact command that made it). `tests/measured-models.test.ts` fails on a lone partial far above
+  its neighbours, a measuring error: fix the tool and re-measure, never loosen the test. After a
+  re-measure, run `check:clicks` and `patch-levels`, and set back the gain of any patch whose
+  loudness moved. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
 
 ## Audio changes
 

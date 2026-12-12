@@ -91,9 +91,9 @@ describe('piano measured ratios and single-body models', () => {
       { model: DEFAULT_PIANO, midi: 30, sum: 8973.460608, s1000: 0.21935667, s30000: -0.00568887 },
       { model: DEFAULT_PIANO, midi: 60, sum: 8702.590347, s1000: 0.68514013, s30000: 0.10862201 },
       { model: DEFAULT_PIANO, midi: 90, sum: 3155.339789, s1000: 0.22422853, s30000: 0.00077887 },
-      { model: SALAMANDER_MODEL, midi: 30, sum: 11409.760524, s1000: -0.05314182, s30000: 0.12096024 },
-      { model: SALAMANDER_MODEL, midi: 60, sum: 6685.864769, s1000: 0.86247915, s30000: 0.10056053 },
-      { model: SALAMANDER_MODEL, midi: 90, sum: 4320.066853, s1000: 0.31945512, s30000: -0.02609030 },
+      { model: SALAMANDER_MODEL, midi: 30, sum: 11987.068626, s1000: -0.09542473, s30000: -0.04699215 },
+      { model: SALAMANDER_MODEL, midi: 60, sum: 7456.040942, s1000: 0.82810605, s30000: 0.19467057 },
+      { model: SALAMANDER_MODEL, midi: 90, sum: 5058.219781, s1000: 0.22792946, s30000: 0.02593776 },
     ];
     for (const { model, midi, sum, s1000, s30000 } of cases) {
       const samples = measuredSamples(44100, midi, 80, model, 1);

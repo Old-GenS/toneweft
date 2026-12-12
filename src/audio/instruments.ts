@@ -236,13 +236,13 @@ export const KEYS: Record<string, Patch> = {
   'clean-guitar': synth({ name: 'Clean guitar', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL, octave: -1 },
     env: env(0.002, 0.1, 1, 0.35), filter: { type: 'lowpass', hz: 4500, q: 0.7, envAmount: 1.2, envDecay: 0.15 },
-    gain: 0.158, sends: { reverb: 1, delay: 0.9 } }),
+    gain: 0.223, sends: { reverb: 1, delay: 0.9 } }),
   // The shimmer guitar on the measured clean electric, at the written pitch, its filter opening on
   // each pick.
   'shimmer-guitar': synth({ name: 'Shimmer guitar', oscs: [],
     measured: { level: 1, model: CLEAN_ELECTRIC_GUITAR_MODEL },
     env: env(0.002, 0.1, 1, 0.6), filter: { type: 'lowpass', hz: 4000, q: 0.7, envAmount: 1.5, envDecay: 0.15 },
-    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.184, sends: { reverb: 1, delay: 1.8 } }),
+    vibrato: { rate: 0.9, cents: 8, delay: 0 }, gain: 0.232, sends: { reverb: 1, delay: 1.8 } }),
   // Alt rock: palm-muted power-chord chugs, short and crunchy.
   'power-chords': synth({ name: 'Power chords', oscs: [osc('sawtooth', 0, -6, 0.45), osc('sawtooth', 0, 6, 0.4), osc('square', -1, 0, 0.15)],
     env: env(0.003, 0.22, 0.25, 0.1), filter: { type: 'lowpass', hz: 1900, q: 1.5, envAmount: 2.5, envDecay: 0.1 },
@@ -292,7 +292,7 @@ export const KEYS: Record<string, Patch> = {
   // octave above the written note, as a celesta part is written.
   'celesta': synth({ name: 'Celesta', oscs: [],
     measured: { level: 1, model: CELESTA_MODEL, octave: 1 },
-    env: env(0.001, 0.1, 1, 0.8), gain: 0.212, sends: { reverb: 1, delay: 0.3 } }),
+    env: env(0.001, 0.1, 1, 0.8), gain: 0.168, sends: { reverb: 1, delay: 0.3 } }),
   // A glockenspiel: measured from the Iowa recordings with plastic mallets. It sounds an octave
   // above the written note, like the FM patch it replaces.
   'glockenspiel': synth({ name: 'Glockenspiel', oscs: [],
@@ -309,12 +309,12 @@ export const KEYS: Record<string, Patch> = {
   // A xylophone: measured from the Iowa recordings with hard rubber mallets, an octave above written.
   'xylophone': synth({ name: 'Xylophone', oscs: [],
     measured: { level: 1, model: XYLOPHONE_MODEL, octave: 1 },
-    env: env(0.001, 0.1, 1, 0.3), gain: 0.87 }),
+    env: env(0.001, 0.1, 1, 0.3), gain: 0.691 }),
   // A concert harp: measured from the VCSL concert harp (Versilian Community Sample Library, CC0),
   // at the written pitch.
   'concert-harp': synth({ name: 'Concert harp', oscs: [],
     measured: { level: 1, model: CONCERT_HARP_MODEL },
-    env: env(0.001, 0.1, 1, 0.8), gain: 0.21, sends: { reverb: 1, delay: 0.3 } }),
+    env: env(0.001, 0.1, 1, 0.8), gain: 0.167, sends: { reverb: 1, delay: 0.3 } }),
   // Pizzicato strings: measured from the University of Iowa cello (low) and violin (from D4)
   // pizzicato recordings, anechoic, at the written pitch.
   'pizzicato': synth({ name: 'Pizzicato strings', oscs: [],

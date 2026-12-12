@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { MeasuredAnchor } from '../src/audio/measured';
-import { beatDepth, noteLength, trackWindow } from '../tools/measure/analyze';
+import { analyzeNote, beatDepth, noteLength, trackWindow } from '../tools/measure/analyze';
 import { partialLevels } from '../tools/measure/match';
 import { deriveModel, leaveOut, smoothDecays, thinAnchors } from '../tools/measure/model';
 import { noteRange, parseNote } from '../tools/measure/notes';
@@ -40,6 +40,46 @@ function lay(seconds: number, parts: [number, Float32Array][], noise = 0): Float
 }
 
 const startsAt = (segments: { start: number }[]): number[] => segments.map((s) => Math.round((s.start / RATE) * 10) / 10);
+
+/**
+ * A harmonic note like a sample-library file: faint hiss under the note, then cut at 4 s and padded
+ * with exact digital silence to 7 s (which made the old noise floor zero). `blip` adds a late, quiet
+ * tone at partial 29, so that partial's loudest frame is late, as with the clean guitar's soft Eb4.
+ */
+function decayingHarmonics({ blip = false } = {}): Float32Array {
+  const f0 = 311.127;
+  const samples = new Float32Array(7 * RATE);
+  let seed = 7;
+  for (let i = 0; i < 4 * RATE; i += 1) {
+    const t = i / RATE;
+    let v = 0;
+    for (let n = 1; n <= 12; n += 1) v += (0.3 / n) * Math.sin(2 * Math.PI * n * f0 * t) * Math.exp(-t / 0.6);
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    v += (seed / 4294967296 - 0.5) * 3e-6;
+    if (blip && t >= 2.8) v += 1e-4 * Math.sin(2 * Math.PI * 29 * f0 * t);
+    samples[i] = v;
+  }
+  return samples;
+}
+
+describe('measured levels', () => {
+  it('never stores a partial louder than the recording had it', () => {
+    // The old tool extrapolated partial 29's late curve back to the strike and stored it as the
+    // loudest partial (amp 1), which also crushed the real partials (partial 12 at 0.0002).
+    const { anchor } = analyzeNote(decayingHarmonics({ blip: true }), RATE, 63, 40, 'string');
+    const partial29 = anchor.partials[28];
+    expect(partial29 === undefined || partial29.amp < 0.001).toBe(true);
+    expect(anchor.partials[0].amp).toBe(1);
+    expect(Math.abs(20 * Math.log10(anchor.partials[11].amp * 12))).toBeLessThan(3);
+  });
+
+  it("keeps the real partials' levels", () => {
+    const { anchor } = analyzeNote(decayingHarmonics(), RATE, 63, 40, 'string');
+    const ratio = (a: number, b: number) => 20 * Math.log10(anchor.partials[a].amp / anchor.partials[b].amp);
+    expect(Math.abs(ratio(1, 0) - 20 * Math.log10(0.5))).toBeLessThan(3);
+    expect(Math.abs(ratio(3, 0) - 20 * Math.log10(0.25))).toBeLessThan(3);
+  });
+});
 
 describe('note names', () => {
   it('parses flats and sharps', () => {

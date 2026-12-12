@@ -396,11 +396,11 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   }
   // Room noise: the quiet half of the last frame's bins.
   const last = frames[frames.length - 1] ?? steady;
-  const noise = median(Array.from(last));
+  const measuredNoise = median(Array.from(last));
 
   // Each partial's level curve, from its loudest frame on. A beating dip can sink below the room
   // noise for a moment, so a quiet frame is skipped and the curve ends only after half a second of them.
-  const curves: { n: number; hz: number; ts: number[]; db: number[] }[] = [];
+  const curves: { n: number; hz: number; ts: number[]; db: number[]; peakMag: number }[] = [];
   const quietLimit = Math.max(2, Math.round((0.5 * sampleRate) / hop));
   const targets: { n: number; hz: number; lo: number; hi: number }[] = [];
   if (mode === 'modal') {
@@ -415,14 +415,17 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       targets.push({ n, hz, lo: (hz - 0.08 * f0) / trackBinHz - 1, hi: (hz + 0.08 * f0) / trackBinHz + 1 });
     }
   }
-  for (const { n, hz, lo, hi } of targets) {
-    const mags = frames.map((frame) => peakIn(frame, lo, hi).mag);
+  const targetMags = targets.map(({ lo, hi }) => frames.map((frame) => peakIn(frame, lo, hi).mag));
+  const loudestPeak = Math.max(0, ...targetMags.map((mags) => Math.max(0, ...mags)));
+  // Digital silence makes the measured floor zero, so never trust a floor more than 80 dB under the note.
+  const noise = Math.max(measuredNoise, loudestPeak * 1e-4);
+  const levelCurve = (mags: number[], gate: number): { ts: number[]; db: number[] } => {
     const peakIndex = mags.reduce((best, mag, i) => (mag > mags[best] ? i : best), 0);
     const ts: number[] = [];
     const db: number[] = [];
     let quiet = 0;
     for (let i = peakIndex; i < frames.length && quiet < quietLimit; i += 1) {
-      if (mags[i] < noise * 4) {
+      if (mags[i] < gate * 4) {
         quiet += 1;
         continue;
       }
@@ -430,14 +433,23 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       ts.push(times[i]);
       db.push(20 * Math.log10(mags[i]));
     }
-    curves.push({ n, hz, ts, db });
-  }
+    return { ts, db };
+  };
+  const beatCurves: { n: number; hz: number; ts: number[]; db: number[] }[] = [];
+  targets.forEach(({ n, hz }, targetIndex) => {
+    const mags = targetMags[targetIndex];
+    const peakIndex = mags.reduce((best, mag, i) => (mag > mags[best] ? i : best), 0);
+    const peakMag = mags[peakIndex];
+    curves.push({ n, hz, ...levelCurve(mags, noise), peakMag });
+    // The noise floor is for stored levels; keep the pre-floor curves as a fallback for beating.
+    if (mode === 'piano') beatCurves.push({ n, hz, ...levelCurve(mags, measuredNoise) });
+  });
 
   // Pass 1: plain fits, and the beat rate from what they leave over. A struck bar or a single
   // string is one body, so it has no unison beating to estimate.
-  const beats: number[] = [];
-  if (mode === 'piano') {
-    for (const curve of curves) {
+  const estimateBeat = (candidates: { n: number; hz: number; ts: number[]; db: number[] }[]): number => {
+    const beats: number[] = [];
+    for (const curve of candidates) {
       if (curve.n > 12 || curve.ts.length < 20) continue;
       const fit = fitDecay(curve.ts, curve.db);
       const rate = fit && beatHz(fit.times, fit.residual);
@@ -445,8 +457,11 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       // three strings the strongest beat is between neighbours, half the outer spread.
       if (rate) beats.push(1200 * Math.log2(1 + rate / curve.hz) * Math.max(1, pianoStrings(midi) - 1));
     }
-  }
-  const beat = mode === 'piano' ? (beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN) : 0;
+    return beats.length ? Math.min(2, Math.max(0.2, median(beats))) : NaN;
+  };
+  let beat = mode === 'piano' ? estimateBeat(curves) : 0;
+  // A high floor can hide the quiet tail the beat is read from; fall back to the pre-floor curves then.
+  if (mode === 'piano' && !Number.isFinite(beat)) beat = estimateBeat(beatCurves);
 
   // Pass 2: fit each partial's smoothed curve two ways, as it is and with the beating pattern that
   // `beat` predicts divided out, and keep whichever explains the raw curve better. Real strings do
@@ -479,7 +494,9 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
       continue;
     }
     fitted += 1;
-    partials.push({ amp: fit.amp, decay1: fit.decay1, decay2: fit.decay2, mix: fit.mix });
+    // The fitted line is extrapolated back to t = 0; never let it claim a level the recording did not have.
+    const amp = fit.amp > curve.peakMag ? curve.peakMag : fit.amp;
+    partials.push({ amp, decay1: fit.decay1, decay2: fit.decay2, mix: fit.mix });
   }
   if (fitted < 3) warnings.push(`only ${fitted} partials measured: too quiet, too short, or a noisy room?`);
 

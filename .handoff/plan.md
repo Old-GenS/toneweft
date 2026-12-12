@@ -1,60 +1,103 @@
 ## Goal
 
-An independent code review of Toneweft's measured-instrument code: the synthesis in
-`src/audio/measured.ts` and how patches use it, and the dev-only measuring tools in `tools/measure/`.
-Write the findings to `.handoff/results/review.md`. Change no file outside `.handoff/`.
+Fix the measuring tool (`tools/measure/`) so it can never store a partial louder than the recording
+had it, and so its noise floor works when a recording contains digital silence. Today
+`analyzeNote` in `tools/measure/analyze.ts` stores each partial's level as the fitted decay line
+extrapolated back to t = 0 (`fitDecay`'s `amp`), never checked against the measured level, and
+its noise floor is the median of the last frame's bins, which is 0 (-Infinity dB) when the take
+was padded with digital silence. Together these turn noise into loud high partials: in the clean
+electric guitar's soft Eb4 note, partial 29 is about -116 dB in the recording (fundamental about
+-31 dB) but is stored at amp 0.275 of the loudest partial, because its "loudest frame" was a noise
+blip at 2.88 s and the line fitted from there was extrapolated back 2.88 s. The same pattern is in
+the electric bass, pizzicato, double bass, classical guitar, harp and piano models.
+
+Also: record the exact analyze command in each generated model's header, and add tests that catch
+both the analysis fault and stray partials in any shipped model.
+
+The recordings are not in the clone. Do not re-measure any model; the models are regenerated
+outside this run.
 
 ## Files to touch
 
-- `.handoff/results/review.md` (new: the review)
-- `.handoff/results/*` (optional: small scripts or outputs that back a finding)
+- `tools/measure/analyze.ts` (level cap, noise floor)
+- `tools/measure/cli.ts` (command in the generated header)
+- `tests/measure-tools.test.ts` (synthetic-note tests)
+- `tests/measured-models.test.ts` (new: stray-partial check over every model)
+- `docs/measured-instruments.md` (one short paragraph)
 - `.handoff/report.md`
-
-Files to review (read every one in full; do not edit them):
-
-- `src/audio/measured.ts`, `src/audio/patches.ts` (the `measured` / `piano` fields and `measuredPart`),
-  `src/audio/voices.ts` (`measuredBuffer`, `warmMeasuredNote` and the measured part of `playSynth`),
-  `src/audio/engine.ts` (`warmMeasured`, `warmStep`), `src/index.ts` (measured exports and the
-  deprecated aliases)
-- `tools/measure/cli.ts`, `analyze.ts`, `split.ts`, `match.ts`, `model.ts`, `dsp.ts`, `notes.ts`,
-  `wav.ts`, `fetch.ts`, `compare.ts`, `compare-server.ts`, `compare.html`, and the six
-  `tools/measure/fetch-*.mjs` scripts
-- `tests/piano.test.ts`, `tests/measure-tools.test.ts`
-- Context only: `docs/measured-instruments.md`, `AGENTS.md`, `tools/README.md`
 
 ## Steps
 
 1. Run `npm ci`. Append the outcome to `.handoff/report.md`.
-2. Run `npm test`. Append the result (pass/fail counts) to `.handoff/report.md`.
-3. Read every file under "Files to review" in full.
-4. Look for, in this order of importance:
-   1. Correctness bugs: wrong conditions, off-by-one, wrong units (samples vs seconds, cents vs
-      ratios, dB vs linear), NaN/Infinity paths, division by zero, empty-array cases, state that
-      leaks between calls, cache keys that miss an input, mismatches between `packMeasuredModel`
-      and `unpackMeasuredModel`, a doc comment that says something the code does not do.
-   2. Naming: names that say "piano" for something generic, or names that mislead about what a
-      function does or returns. (`DEFAULT_PIANO`, `pianoStrings`, the `piano` analysis mode and the
-      deprecated `piano` patch field and aliases are intentional; do not report those.)
-   3. Modularity: code duplicated across files, functions doing several unrelated jobs, a helper
-      in the wrong module, dead code (exported or internal, never used: check with `grep -rn`).
-   4. Test gaps for behaviour that a plausible change could break without any test failing.
-5. For each correctness finding, try to prove it: write a small script under `.handoff/results/`
-   (run with `node`; Node 24 runs `.ts` directly, e.g. `node .handoff/results/check-1.ts`) that
-   shows the wrong output, and quote its output in the review. If it cannot be shown, mark the
-   finding "unproven" and say why.
-6. Write `.handoff/results/review.md`: one section per finding, most severe first, at most 20
-   findings. Each finding has: `file:line`, category (correctness, naming, modularity,
-   test-gap), severity (high, medium, low), what is wrong, a concrete failure (input → wrong
-   result), the evidence (script output or the exact lines), and the smallest fix in one or two
-   sentences. End with a short "Looked at and fine" list of the areas checked that had no
-   findings. Do not pad: if there are few real findings, write few.
-7. Append a one-line summary (finding counts by severity) to `.handoff/report.md`.
+
+2. In `tests/measure-tools.test.ts`, add a `describe('measured levels', ...)` block with two tests
+   that use `analyzeNote` (import it from `../tools/measure/analyze`). Build the signal in a helper
+   in the test file:
+   - 48000 Hz, 7 s long, `Float32Array`. A harmonic tone at f0 = 311.127 Hz (MIDI 63): partials
+     n = 1..12, each `(0.3 / n) * sin(2π·n·f0·t) * exp(-t / 0.6)` for t < 4 s, and exact zeros from
+     4 s to 7 s (digital-silence padding).
+   - Test A, "never stores a partial louder than the recording had it": additionally add a tone at
+     29·f0 with amplitude 1e-5 from 2.8 s to 4.0 s only (a late hiss blip). Run
+     `analyzeNote(samples, 48000, 63, 40, 'string')`. Expect partial 29
+     (`anchor.partials[28]`) to be absent or to have `amp < 0.001`.
+   - Test B, "keeps the real partials' levels": on the signal without the blip, expect
+     `anchor.partials[1].amp / anchor.partials[0].amp` (partial 2 vs 1) to be within 3 dB of 0.5,
+     and partial 4 vs 1 within 3 dB of 0.25.
+   Run `npx vitest run tests/measure-tools.test.ts` now, before changing the tool, and append to
+   `.handoff/report.md` which of the two new tests fail (Test A is expected to fail).
+
+3. In `tools/measure/analyze.ts`, `analyzeNote`:
+   1. Noise floor. Keep the current estimate (median of the last frame's bins) as `measuredNoise`.
+      Before the curves are built, compute every target's per-frame magnitudes first (the
+      `frames.map((frame) => peakIn(frame, lo, hi).mag)` arrays), then
+      `loudestPeak` = the largest magnitude over all targets and frames. Set
+      `noise = Math.max(measuredNoise, loudestPeak * 1e-4)` (a floor 80 dB below the note's
+      loudest partial), and use that `noise` for the existing `mags[i] < noise * 4` gate. Add a
+      one-line comment saying why (digital silence makes the measured floor zero).
+   2. Level cap. For each curve keep `peakMag` = `mags[peakIndex]` (the partial's loudest measured
+      magnitude). After the fit for that curve is chosen (after the plain/corrected choice), if
+      `fit.amp > peakMag`, store `amp: peakMag` instead of `fit.amp`; keep `decay1`, `decay2` and
+      `mix` unchanged (`mix` is a fraction of `amp`). Add a one-line comment: the extrapolated line
+      must never claim a level the recording did not have.
+   3. Do not change `fitDecay`, `findPartials`, `findModes`, or anything else. The two changes
+      apply to all three modes (`piano`, `string`, `modal`).
+
+4. In `tools/measure/cli.ts`, make `analyze` write the exact command into the generated file's
+   first header line: `// Generated by \`npm run measure -- analyze <args>\` from <source>.`
+   where `<args>` is the analyze arguments as given, minus `--out <value>` and minus
+   `--source <value>` (the source is already named after "from"), each value that contains a space
+   wrapped in double quotes. `thin` and `derive` keep their current headers. Do not change the
+   generated JSON.
+
+5. Create `tests/measured-models.test.ts`. For every `.ts` file in `src/audio/measured-models/`,
+   import it dynamically and take each exported value whose name ends in `_MODEL`. For every anchor
+   that has no `ratios` field (modal anchors are skipped: their modes are not a harmonic series),
+   and every partial index `i >= 5` with `amp > 0.02`: let `ref` be the largest `amp` among
+   indexes `i-3..i+3` excluding `i` (only indexes that exist). Collect a failure when
+   `amp > 10 * ref` (more than 20 dB above its neighbours), formatted as
+   `<file> midi<m> v<v> partial <i+1>: <dB> dB over its neighbours`. One test per model file,
+   named after the file, that expects the failure list to equal `[]`. Add a header comment: a
+   string's partials form a smooth series, so a lone partial far above its neighbours is a
+   measuring error; re-measure with `npm run measure -- analyze`, never edit the model.
+
+6. In `docs/measured-instruments.md`, in the section that describes how a note is analysed, add a
+   short paragraph: a partial's level is its fitted decay at the strike but never more than its
+   loudest measured level; the noise floor is at least 80 dB under the note's loudest partial, so
+   digital silence in a take cannot switch it off; `tests/measured-models.test.ts` fails on a lone
+   partial more than 20 dB above its neighbours. Also state that a generated model's header holds
+   the analyze command that made it.
+
+7. Run the Acceptance commands. Append each result to `.handoff/report.md`, including the list of
+   model files `tests/measured-models.test.ts` reports.
 
 ## Acceptance
 
-- `test -s .handoff/results/review.md && echo ok` prints `ok`.
-- `git status --porcelain -- . ':(exclude).handoff'` prints nothing.
-- `npm test` exits 0.
+- `npm run typecheck` exits 0.
+- `npx vitest run tests/measure-tools.test.ts` exits 0 (both new tests pass).
+- `npx vitest run --exclude tests/measured-models.test.ts` exits 0.
+- `npx vitest run tests/measured-models.test.ts` exits non-zero, and its output names
+  `clean-electric-guitar.ts` and `electric-bass.ts` (the shipped models are not re-measured yet).
+- `git status --porcelain -- . ':(exclude).handoff'` lists only the files under "Files to touch".
 
 ## Parallel work
 
@@ -63,24 +106,24 @@ None — do it sequentially.
 ## Constraints
 
 - Do not commit, push, or switch branches.
-- Review only: do not edit, format, rename or delete any file outside `.handoff/`. Fixes are
-  described in the review, never applied.
-- The audio recordings (`recordings/`) are git-ignored and not in the clone; do not try to
-  download them or run `npm run measure -- analyze`. Use synthetic signals in scripts instead.
-- The only checks to run are the Acceptance commands and your own small scripts under
-  `.handoff/results/`. Don't write or run extra end-to-end tests, browsers or servers.
+- Do not edit, regenerate or delete any file in `src/audio/measured-models/`. Do not run
+  `npm run measure -- analyze`, `thin` or `derive`; the recordings are not in the clone and must
+  not be downloaded.
+- A step may touch a file outside **Files to touch** when it has to; list every such file in the
+  report under "outside the plan", one line each saying why.
+- The only checks to run are the Acceptance commands and the one test run in step 2. Don't write
+  or run extra end-to-end tests, browsers or servers. If something outside Acceptance fails, note
+  it in the report and finish.
 - Write every output the report needs under `.handoff/results/` in the repo clone, never under
   `/tmp`. Append each step's outcome to `.handoff/report.md` as soon as the step finishes.
-- If a file outside the plan has to be touched, list it in the report under "outside the plan"
-  with the reason.
+- Keep `src/audio/measured.ts` import-free and unchanged.
 
 ## Out of scope
 
-- Song, style, sfx, CLI (`src/cli/`) and other engine code not listed above.
-- Performance tuning, formatting and style preferences.
-- Changing any code.
+- Re-measuring or re-deriving models (done afterwards, outside this run).
+- The synthesis (`src/audio/measured.ts`, `src/audio/voices.ts`), patches, and the browser checks.
+- Any other change to the fitting, the splitting or the matching code.
 
 ## If blocked
 
-Write what you have to `.handoff/results/review.md`, note in `.handoff/report.md` what blocked
-you, and stop.
+Write what you have to `.handoff/report.md`, say what blocked you and at which step, and stop.
