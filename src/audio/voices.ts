@@ -4,6 +4,7 @@ import { kitClap, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
+import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
 import { seededNoise } from './noise';
 
 export interface Voice {
@@ -27,6 +28,10 @@ export interface VoiceKit {
   live: LiveNote[];
   /** The most synth sources (oscillators, noise) sounding at once; OSCILLATOR_BUDGET unless changed. */
   oscillatorBudget: number;
+  /** Whether the measured-note AudioWorklet is loaded and usable; false until it is. */
+  measuredWorklet: boolean;
+  /** Resolves once the worklet has loaded, or false if this context cannot use it. */
+  measuredWorkletLoad: Promise<boolean>;
 }
 
 /**
@@ -100,7 +105,7 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
   const first = pulseCoefficients(0.125, 32);
   const second = pulseCoefficients(0.25, 32);
 
-  return {
+  const kit: VoiceKit = {
     ctx,
     noise: { white, chip, metal },
     pulse12: ctx.createPeriodicWave(first.real, first.imag),
@@ -110,7 +115,14 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     measured: new Map(),
     live: [],
     oscillatorBudget: OSCILLATOR_BUDGET,
+    measuredWorklet: false,
+    measuredWorkletLoad: Promise.resolve(false),
   };
+  kit.measuredWorkletLoad = loadMeasuredWorklet(ctx).then((loaded) => {
+    kit.measuredWorklet = loaded;
+    return loaded;
+  });
+  return kit;
 }
 
 function setWave(kit: VoiceKit, osc: OscillatorNode, wave: Wave): void {
@@ -129,10 +141,12 @@ interface SourceSpec {
 interface Part {
   nodes: AudioNode[];
   sources: SourceSpec[];
+  /** Nodes that stop without an `ended` event, such as the measured-note worklet; called with a stop time. */
+  stoppers: ((at: number) => void)[];
 }
 
 function part(): Part {
-  return { nodes: [], sources: [] };
+  return { nodes: [], sources: [], stoppers: [] };
 }
 
 /** How long a voice cut short (by a seek, pause or station change) takes to fade out. */
@@ -167,6 +181,9 @@ function makeVoice(
       // A voice booked ahead that hasn't started yet just never sounds.
       if (at >= stopAt) {
         for (const source of collected.sources) source.node.stop(at);
+        // The worklet's stopper adds the voice's fade; undo that here, because this voice was
+        // never meant to sound at all.
+        for (const stopper of collected.stoppers) stopper(stopAt - STOP_FADE - 0.02);
         return;
       }
       // A sounding voice fades from wherever its envelope is: hold the envelope's current value
@@ -181,6 +198,7 @@ function makeVoice(
         gain.linearRampToValueAtTime(0, stopAt + STOP_FADE);
       }
       for (const source of collected.sources) source.node.stop(stopAt + STOP_FADE + 0.02);
+      for (const stopper of collected.stoppers) stopper(stopAt);
     },
   };
 }
@@ -441,11 +459,14 @@ export function playSynth(
     detuneTargets.push(source.detune);
   }
 
-  // A measured instrument plays live: an oscillator per partial straight from the model's numbers,
-  // each with an early and a late fading stage, plus the hammer or pluck knock. The audio thread
-  // generates it like the oscillators above, so nothing is rendered ahead and nothing can be late.
+  // A measured instrument plays live: one AudioWorkletNode per note when the module is loaded
+  // (all partials and the knock inside it), or an oscillator per partial with an early and a late
+  // fading stage as the fallback. The audio thread generates it, so nothing is rendered ahead and
+  // nothing can be late.
   const measured = measuredPart(patch);
   let measuredPlanned: MeasuredVoice | null = null;
+  let measuredWorkletNode: AudioWorkletNode | null = null;
+  const end = relStart + release * 2 + 0.05;
   if (measured) {
     const plan = measuredPlan(kit, measured, midi + 12 * (measured.octave ?? 0), velocity);
     measuredPlanned = plan;
@@ -453,51 +474,76 @@ export function playSynth(
     sum.gain.value = measured.level;
     sum.connect(oscTarget);
     collected.nodes.push(sum);
-    const rise = time + 0.002;
-    for (const o of plan.oscillators) {
-      const osc = ctx.createOscillator();
-      osc.frequency.value = o.hz;
-      if (bends.length > 0) scheduleBends(osc.detune, 0);
-      detuneTargets.push(osc.detune);
-      collected.nodes.push(osc);
-      collected.sources.push({ node: osc });
-      for (const [level, decay] of [[o.early, o.earlyDecay], [o.late, o.lateDecay]] as const) {
-        if (level < 1e-5) continue;
-        const stage = ctx.createGain();
-        // Silent from creation, not only from `time`: a gain starts at 1, and when the note starts
-        // between two samples the oscillator's first sample can pass at that level (a one-sample
-        // spike, heard as a click on some notes).
-        stage.gain.value = 0;
-        stage.gain.setValueAtTime(0, time);
-        stage.gain.linearRampToValueAtTime(level, rise);
-        // A decay time is the fall to -60 dB, a factor of 1000: time constant = decay / ln 1000.
-        stage.gain.setTargetAtTime(0, rise, decay / Math.log(1000));
-        osc.connect(stage);
-        stage.connect(sum);
-        collected.nodes.push(stage);
+    if (kit.measuredWorklet) {
+      const { level, hz, decay } = plan.hammer;
+      const node = new AudioWorkletNode(ctx, MEASURED_PROCESSOR, {
+        numberOfInputs: 0,
+        outputChannelCount: [1],
+        processorOptions: {
+          start: time,
+          end,
+          rise: 0.002,
+          partials: plan.oscillators,
+          knock: level > 0 ? { level, hz, decay, seed: midi } : null,
+          sampleRate: ctx.sampleRate,
+        },
+      });
+      node.connect(sum);
+      collected.nodes.push(node);
+      const detune = node.parameters.get('detune');
+      if (detune) {
+        scheduleBends(detune, 0);
+        detuneTargets.push(detune);
       }
-    }
-    const { level, hz, decay } = plan.hammer;
-    if (level > 0) {
-      const noise = ctx.createBufferSource();
-      noise.buffer = kit.noise.white;
-      noise.loop = true;
-      // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
-      const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
-      const low = ctx.createIIRFilter([1 - a], [1, -a]);
-      // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
-      // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
-      const knock = ctx.createGain();
-      const struck = time + 0.0015;
-      knock.gain.value = 0;
-      knock.gain.setValueAtTime(0, time);
-      knock.gain.linearRampToValueAtTime(level, struck);
-      knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
-      noise.connect(low);
-      low.connect(knock);
-      knock.connect(sum);
-      collected.nodes.push(noise, low, knock);
-      collected.sources.push({ node: noise });
+      collected.stoppers.push((at) => node.port.postMessage({ stop: at + STOP_FADE + 0.02 }));
+      measuredWorkletNode = node;
+    } else {
+      const rise = time + 0.002;
+      for (const o of plan.oscillators) {
+        const osc = ctx.createOscillator();
+        osc.frequency.value = o.hz;
+        if (bends.length > 0) scheduleBends(osc.detune, 0);
+        detuneTargets.push(osc.detune);
+        collected.nodes.push(osc);
+        collected.sources.push({ node: osc });
+        for (const [level, decay] of [[o.early, o.earlyDecay], [o.late, o.lateDecay]] as const) {
+          if (level < 1e-5) continue;
+          const stage = ctx.createGain();
+          // Silent from creation, not only from `time`: a gain starts at 1, and when the note starts
+          // between two samples the oscillator's first sample can pass at that level (a one-sample
+          // spike, heard as a click on some notes).
+          stage.gain.value = 0;
+          stage.gain.setValueAtTime(0, time);
+          stage.gain.linearRampToValueAtTime(level, rise);
+          // A decay time is the fall to -60 dB, a factor of 1000: time constant = decay / ln 1000.
+          stage.gain.setTargetAtTime(0, rise, decay / Math.log(1000));
+          osc.connect(stage);
+          stage.connect(sum);
+          collected.nodes.push(stage);
+        }
+      }
+      const { level, hz, decay } = plan.hammer;
+      if (level > 0) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = kit.noise.white;
+        noise.loop = true;
+        // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
+        const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
+        const low = ctx.createIIRFilter([1 - a], [1, -a]);
+        // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
+        // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
+        const knock = ctx.createGain();
+        const struck = time + 0.0015;
+        knock.gain.value = 0;
+        knock.gain.setValueAtTime(0, time);
+        knock.gain.linearRampToValueAtTime(level, struck);
+        knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
+        noise.connect(low);
+        low.connect(knock);
+        knock.connect(sum);
+        collected.nodes.push(noise, low, knock);
+        collected.sources.push({ node: noise });
+      }
     }
   }
 
@@ -563,13 +609,25 @@ export function playSynth(
     collected.sources.push({ node: modulator });
   }
 
-  const end = relStart + release * 2 + 0.05;
+  // The worklet node is not a scheduled source, so a voice with nothing else sounding keeps a
+  // silent ConstantSourceNode running to the same end: its `ended` event runs the usual cleanup.
+  if (measuredWorkletNode && collected.sources.length === 0) {
+    const keep = ctx.createConstantSource();
+    keep.offset.value = 0;
+    keep.connect(oscTarget);
+    collected.nodes.push(keep);
+    collected.sources.push({ node: keep });
+  }
+
   const voice = makeVoice(end, env, collected, time);
 
   // Book the note against the oscillator budget, fading the quietest older notes if it would not
   // fit. Its level at t is an estimate, enough to rank notes: a measured note's from its four
-  // strongest partials' fades, any other note's from its envelope; both fall with the release.
-  for (const note of makeRoom(kit.live, time, collected.sources.length, kit.oscillatorBudget)) note.stop(time);
+  // strongest partials' fades, any other note's from its envelope; both fall with the release. A
+  // measured note counts its plan's oscillators on both paths, so switching paths does not change
+  // what the budget does.
+  const count = measuredPlanned ? measuredPlanned.oscillators.length : collected.sources.length;
+  for (const note of makeRoom(kit.live, time, count, kit.oscillatorBudget)) note.stop(time);
   const strongest = measuredPlanned
     ? [...measuredPlanned.oscillators].sort((a, b) => b.early + b.late - (a.early + a.late)).slice(0, 4)
     : [];
@@ -588,7 +646,7 @@ export function playSynth(
   const booked: LiveNote = {
     start: time,
     end,
-    count: collected.sources.length,
+    count,
     level(t: number): number {
       if (t <= relStart) return held(t);
       return held(relStart) * Math.exp(-(t - relStart) / Math.max(0.001, release / 4));

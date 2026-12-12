@@ -1,0 +1,175 @@
+// The measured-instrument note as one AudioWorkletNode: a bank of sine partials with two fading
+// stages each, plus the hammer or pluck knock. One node per note instead of an oscillator per
+// partial, so the audio thread does far less work; the oscillator path in voices.ts stays as the
+// fallback for contexts without `audioWorklet` and for notes booked before the module has loaded.
+
+/** The processor name the worklet source registers. */
+export const MEASURED_PROCESSOR = 'toneweft-measured-note';
+
+/**
+ * The processor's full source, as plain JavaScript with no imports: it is loaded from a Blob URL
+ * into the AudioWorkletGlobalScope. Keep it ES2020 and free of TypeScript syntax.
+ */
+export const MEASURED_WORKLET_SOURCE = `
+const LN1000 = Math.log(1000);
+
+class ToneweftMeasuredNote extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{
+      name: 'detune',
+      defaultValue: 0,
+      minValue: -12000,
+      maxValue: 12000,
+      // One value per 128-sample block; bends and vibrato move at most that often.
+      automationRate: 'k-rate',
+    }];
+  }
+
+  constructor(options) {
+    super(options);
+    const opts = (options && options.processorOptions) || {};
+    const rate = opts.sampleRate || sampleRate;
+    this.rate = rate;
+    this.startSample = Math.round((typeof opts.start === 'number' ? opts.start : 0) * rate);
+    this.end = typeof opts.end === 'number' ? opts.end : Infinity;
+    this.riseSamples = Math.max(1, Math.round((typeof opts.rise === 'number' ? opts.rise : 0.002) * rate));
+    this.partials = (opts.partials || []).map((p) => ({
+      hz: p.hz,
+      w0: (2 * Math.PI * p.hz) / rate,
+      w: NaN,
+      c: 1,
+      s: 0,
+      re: 1,
+      im: 0,
+      early: p.early,
+      late: p.late,
+      // A decay is the fall to -60 dB: k = exp(-ln 1000 / (decay * sampleRate)).
+      k1: Math.exp(-LN1000 / (Math.max(0.001, p.earlyDecay) * rate)),
+      k2: Math.exp(-LN1000 / (Math.max(0.001, p.lateDecay) * rate)),
+      e1: 1,
+      e2: 1,
+    }));
+    this.knockRiseSamples = Math.max(1, Math.round(0.0015 * rate));
+    this.knock = null;
+    const knock = opts.knock;
+    if (knock && knock.level > 0) {
+      const nyquist = rate * 0.45;
+      this.knock = {
+        level: knock.level,
+        k: Math.exp(-LN1000 / (Math.max(0.001, knock.decay) * rate)),
+        a: Math.exp((-2 * Math.PI * Math.min(knock.hz, nyquist)) / rate),
+        lp: 0,
+        env: 1,
+        state: (knock.seed >>> 0),
+      };
+    }
+    this.port.onmessage = (event) => {
+      const message = event.data;
+      if (message && typeof message.stop === 'number') this.end = Math.min(this.end, message.stop);
+    };
+  }
+
+  process(inputs, outputs, parameters) {
+    const channels = outputs[0];
+    const out = channels && channels[0];
+    if (!out) return false;
+    for (let i = 0; i < out.length; i += 1) out[i] = 0;
+    if (currentTime >= this.end) return false;
+
+    const rate = this.rate;
+    const params = parameters.detune;
+    const detune = params && params.length > 0 ? params[0] : 0;
+    const scale = 2 ** (detune / 1200);
+    const partials = this.partials;
+    // Refresh each partial's rotation only when its frequency moves, so a steady note runs on
+    // two multiplies and two adds per sample per partial, with no Math.sin in the inner loop.
+    for (let p = 0; p < partials.length; p += 1) {
+      const partial = partials[p];
+      const want = partial.w0 * scale;
+      if (partial.w !== want) {
+        partial.w = want;
+        partial.c = Math.cos(want);
+        partial.s = Math.sin(want);
+      }
+    }
+
+    const blockStart = Math.round(currentTime * rate);
+    const endSample = this.end * rate;
+    const knock = this.knock;
+    for (let i = 0; i < out.length; i += 1) {
+      const index = blockStart + i;
+      if (index < this.startSample) continue;
+      if (index >= endSample) break;
+      const local = index - this.startSample;
+      const rising = local < this.riseSamples;
+      const ramp = rising ? local / this.riseSamples : 1;
+      let sum = 0;
+      for (let p = 0; p < partials.length; p += 1) {
+        const partial = partials[p];
+        const amp = rising ? partial.early + partial.late : partial.early * partial.e1 + partial.late * partial.e2;
+        sum += partial.im * amp;
+        const re = partial.re * partial.c - partial.im * partial.s;
+        const im = partial.re * partial.s + partial.im * partial.c;
+        partial.re = re;
+        partial.im = im;
+        if (!rising) {
+          partial.e1 *= partial.k1;
+          partial.e2 *= partial.k2;
+        }
+      }
+      let value = sum * ramp;
+      if (knock) {
+        // The same LCG as src/audio/noise.ts, so a note's knock is deterministic.
+        knock.state = (knock.state * 1664525 + 1013904223) % 4294967296;
+        const noise = (knock.state / 4294967296) * 2 - 1;
+        knock.lp = (1 - knock.a) * noise + knock.a * knock.lp;
+        let env;
+        if (local < this.knockRiseSamples) env = (knock.level * local) / this.knockRiseSamples;
+        else {
+          env = knock.level * knock.env;
+          knock.env *= knock.k;
+        }
+        value += knock.lp * env;
+      }
+      out[i] = value;
+    }
+    return true;
+  }
+}
+
+registerProcessor('toneweft-measured-note', ToneweftMeasuredNote);
+`;
+
+/** One load per context: the module registers its processor once in that context's scope. */
+const MEASURED_WORKLET_LOADS = new WeakMap<BaseAudioContext, Promise<boolean>>();
+
+/**
+ * Loads the measured-note processor into `ctx`. Resolves false when the context has no
+ * `audioWorklet` or loading fails; the caller then keeps the oscillator path. Cached per context.
+ */
+export function loadMeasuredWorklet(ctx: BaseAudioContext): Promise<boolean> {
+  const cached = MEASURED_WORKLET_LOADS.get(ctx);
+  if (cached) return cached;
+  const audioWorklet = (ctx as BaseAudioContext & { audioWorklet?: AudioWorklet }).audioWorklet;
+  if (!audioWorklet) {
+    const missing = Promise.resolve(false);
+    MEASURED_WORKLET_LOADS.set(ctx, missing);
+    return missing;
+  }
+  const load = (async (): Promise<boolean> => {
+    if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return false;
+    }
+    const url = URL.createObjectURL(new Blob([MEASURED_WORKLET_SOURCE], { type: 'application/javascript' }));
+    try {
+      await audioWorklet.addModule(url);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  })();
+  MEASURED_WORKLET_LOADS.set(ctx, load);
+  return load;
+}

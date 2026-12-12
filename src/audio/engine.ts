@@ -311,6 +311,15 @@ export class Engine {
     return this.disposedValue;
   }
 
+  /**
+   * Resolves once the measured-note AudioWorklet has loaded, or once it is known this context cannot
+   * use it. Offline renders await it so their measured notes use the worklet; live playback stays
+   * synchronous and notes booked before the module loads use the oscillator path.
+   */
+  async ready(): Promise<void> {
+    await this.voiceKit.measuredWorkletLoad;
+  }
+
   get loop(): LoopRegion | null {
     return this.loopValue;
   }
@@ -930,6 +939,7 @@ export async function renderSong(
   const engine = new Engine(ctx);
   engine.load(song);
   engine.setStyle(style);
+  await engine.ready();
   engine.bookOffline(ctx, onProgress);
   const buffer = await ctx.startRendering();
   onProgress?.(1);

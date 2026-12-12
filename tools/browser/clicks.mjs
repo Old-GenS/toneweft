@@ -21,6 +21,8 @@ try {
       const rate = 48000, step = 0.5;
       const ctx = new OfflineAudioContext(1, Math.ceil(rate * (notes.length * step + 1)), rate);
       const kit = createVoiceKit(ctx);
+      // Wait for the measured-note worklet, so the check plays the path the engine uses.
+      if (!(await kit.measuredWorkletLoad)) throw new Error('the measured-note worklet did not load');
       notes.forEach(([m, v], k) => playSynth(kit, patch, m, 0.05 + k * step, 0.4, (v / 127) * patch.gain, ctx.destination, [], v));
       const x = (await ctx.startRendering()).getChannelData(0);
       let peak = 0; for (const s of x) peak = Math.max(peak, Math.abs(s));

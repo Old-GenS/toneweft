@@ -1,103 +1,126 @@
 ## Goal
 
-Fix the measuring tool (`tools/measure/`) so it can never store a partial louder than the recording
-had it, and so its noise floor works when a recording contains digital silence. Today
-`analyzeNote` in `tools/measure/analyze.ts` stores each partial's level as the fitted decay line
-extrapolated back to t = 0 (`fitDecay`'s `amp`), never checked against the measured level, and
-its noise floor is the median of the last frame's bins, which is 0 (-Infinity dB) when the take
-was padded with digital silence. Together these turn noise into loud high partials: in the clean
-electric guitar's soft Eb4 note, partial 29 is about -116 dB in the recording (fundamental about
--31 dB) but is stored at amp 0.275 of the loudest partial, because its "loudest frame" was a noise
-blip at 2.88 s and the line fitted from there was extrapolated back 2.88 s. The same pattern is in
-the electric bass, pizzicato, double bass, classical guitar, harp and piano models.
-
-Also: record the exact analyze command in each generated model's header, and add tests that catch
-both the analysis fault and stray partials in any shipped model.
-
-The recordings are not in the clone. Do not re-measure any model; the models are regenerated
-outside this run.
+Play each measured-instrument note through one AudioWorkletNode instead of an OscillatorNode per
+partial plus two GainNodes per partial plus a noise source, IIR filter and gain for the knock. The
+sound must stay the same (same partial frequencies, levels, two-stage fades, 2 ms rise, knock);
+the node count per measured note drops from about 70 to 1, so the audio thread does far less work.
+Contexts without `audioWorklet` (or before the module has loaded) keep the current oscillator path.
 
 ## Files to touch
 
-- `tools/measure/analyze.ts` (level cap, noise floor)
-- `tools/measure/cli.ts` (command in the generated header)
-- `tests/measure-tools.test.ts` (synthetic-note tests)
-- `tests/measured-models.test.ts` (new: stray-partial check over every model)
-- `docs/measured-instruments.md` (one short paragraph)
+- `src/audio/measured-worklet.ts` (new: the processor source as a string, and the loader)
+- `src/audio/voices.ts` (use the worklet node for measured notes when ready)
+- `src/audio/engine.ts` (`Engine.ready()`; `renderSong` and other offline renders await it)
+- `tools/browser/measured-cpu.mjs` (new: render time and sound comparison, worklet vs oscillators)
+- `package.json` (script `check:measured-cpu`)
+- `tests/measured-worklet.test.ts` (new)
+- `docs/measured-instruments.md`, `AGENTS.md` (short notes)
 - `.handoff/report.md`
 
 ## Steps
 
 1. Run `npm ci`. Append the outcome to `.handoff/report.md`.
 
-2. In `tests/measure-tools.test.ts`, add a `describe('measured levels', ...)` block with two tests
-   that use `analyzeNote` (import it from `../tools/measure/analyze`). Build the signal in a helper
-   in the test file:
-   - 48000 Hz, 7 s long, `Float32Array`. A harmonic tone at f0 = 311.127 Hz (MIDI 63): partials
-     n = 1..12, each `(0.3 / n) * sin(2π·n·f0·t) * exp(-t / 0.6)` for t < 4 s, and exact zeros from
-     4 s to 7 s (digital-silence padding).
-   - Test A, "never stores a partial louder than the recording had it": additionally add a tone at
-     29·f0 with amplitude 1e-5 from 2.8 s to 4.0 s only (a late hiss blip). Run
-     `analyzeNote(samples, 48000, 63, 40, 'string')`. Expect partial 29
-     (`anchor.partials[28]`) to be absent or to have `amp < 0.001`.
-   - Test B, "keeps the real partials' levels": on the signal without the blip, expect
-     `anchor.partials[1].amp / anchor.partials[0].amp` (partial 2 vs 1) to be within 3 dB of 0.5,
-     and partial 4 vs 1 within 3 dB of 0.25.
-   Run `npx vitest run tests/measure-tools.test.ts` now, before changing the tool, and append to
-   `.handoff/report.md` which of the two new tests fail (Test A is expected to fail).
+2. Create `src/audio/measured-worklet.ts`:
+   - Export `MEASURED_PROCESSOR = 'toneweft-measured-note'` and `MEASURED_WORKLET_SOURCE`, a string
+     holding the full JavaScript source of an `AudioWorkletProcessor` registered under that name.
+     It must be plain JavaScript (no imports), because it is loaded from a Blob URL.
+   - The processor receives in `processorOptions`: `start` (context seconds), `end` (context
+     seconds), `rise` (seconds, 0.002), `partials` (array of `{ hz, early, late, earlyDecay,
+     lateDecay }`, exactly the `MeasuredVoice.oscillators` entries), `knock` (`{ level, hz, decay,
+     seed }` or null), `sampleRate`.
+   - It has one AudioParam `detune` (cents, default 0, a-rate not required: k-rate per 128-sample
+     block is fine) applied to every partial's frequency, so bends and vibrato work as they do now
+     on `osc.detune`.
+   - Per sample, for each partial: a sine at `hz · 2^(detune/1200)` starting at phase 0 at `start`
+     (the oscillator path's phase), times `early·e1 + late·e2`, where e1 and e2 start at 1 after the
+     rise and each fall by `exp(-ln(1000) / (decay · sampleRate))` per sample (the same curve as
+     `setTargetAtTime(0, rise, decay / ln 1000)`), and the whole partial sum is multiplied by a
+     linear ramp 0→1 over `rise`. Use a per-sample phase accumulator with `Math.sin`, or a
+     recursive oscillator re-normalised each block; either is fine if the output matches.
+   - Knock: white noise from a seeded generator (the same LCG style as `src/audio/noise.ts`'s
+     `seededNoise`, seeded with `knock.seed`), through the one-pole low-pass
+     `y = (1 - a)·x + a·y[-1]` with `a = exp(-2π·hz / sampleRate)`, times a linear ramp 0→level over
+     1.5 ms from `start`, then falling like the partials with `knock.decay`.
+   - Output silence before `start`. Return `false` from `process` once `currentTime` is past `end`
+     (the node is then freed). A port message `{ stop: t }` sets `end = min(end, t)`.
+   - Export `loadMeasuredWorklet(ctx: BaseAudioContext): Promise<boolean>`: resolves `false` when
+     `ctx.audioWorklet` is missing; otherwise `addModule` on a Blob URL of the source (revoke the URL
+     after), resolving `true`, or `false` if loading throws. Cache the promise per context in a
+     WeakMap so it loads once.
 
-3. In `tools/measure/analyze.ts`, `analyzeNote`:
-   1. Noise floor. Keep the current estimate (median of the last frame's bins) as `measuredNoise`.
-      Before the curves are built, compute every target's per-frame magnitudes first (the
-      `frames.map((frame) => peakIn(frame, lo, hi).mag)` arrays), then
-      `loudestPeak` = the largest magnitude over all targets and frames. Set
-      `noise = Math.max(measuredNoise, loudestPeak * 1e-4)` (a floor 80 dB below the note's
-      loudest partial), and use that `noise` for the existing `mags[i] < noise * 4` gate. Add a
-      one-line comment saying why (digital silence makes the measured floor zero).
-   2. Level cap. For each curve keep `peakMag` = `mags[peakIndex]` (the partial's loudest measured
-      magnitude). After the fit for that curve is chosen (after the plain/corrected choice), if
-      `fit.amp > peakMag`, store `amp: peakMag` instead of `fit.amp`; keep `decay1`, `decay2` and
-      `mix` unchanged (`mix` is a fraction of `amp`). Add a one-line comment: the extrapolated line
-      must never claim a level the recording did not have.
-   3. Do not change `fitDecay`, `findPartials`, `findModes`, or anything else. The two changes
-      apply to all three modes (`piano`, `string`, `modal`).
+3. In `src/audio/voices.ts`:
+   - Add `measuredWorklet: boolean` to `VoiceKit` (false at creation). `createVoiceKit` calls
+     `loadMeasuredWorklet(ctx)` and sets `kit.measuredWorklet = true` when it resolves true; store
+     the promise as `kit.measuredWorkletLoad: Promise<boolean>`.
+   - In `playSynth`'s measured branch, when `kit.measuredWorklet` is true: create one
+     `AudioWorkletNode(ctx, MEASURED_PROCESSOR, { numberOfInputs: 0, outputChannelCount: [1],
+     processorOptions: {...} })` with the plan's oscillators, the plan's hammer as the knock
+     (`null` when its level is 0; `seed` = the midi note), `start` = `time`, `end` = the voice's end
+     (`relStart + release * 2 + 0.05`, computed before the node is made), and connect it to the
+     existing `sum` gain. Schedule bends on its `detune` param with `scheduleBends(node.parameters.get('detune'), 0)`
+     and push that param into `detuneTargets` (vibrato). Push the node into `collected.nodes`.
+   - The worklet node is not an AudioScheduledSourceNode, so it must not go in `collected.sources`.
+     Add `collected.stoppers: ((at: number) => void)[]` to the `Part` type (empty by default), push
+     `(at) => node.port.postMessage({ stop: at + STOP_FADE + 0.02 })`, and make `makeVoice`'s
+     `stop()` call every stopper. Make sure a voice whose only sounding part is the worklet still
+     disconnects its nodes when it ends: if `collected.sources` is empty, call the cleanup with a
+     `setTimeout` is not allowed (offline); instead keep a silent `ConstantSourceNode` source with
+     offset 0 started at `time` and stopped at `end` (and at a stop) so the existing `onended`
+     cleanup runs. Do this only for the worklet path.
+   - The oscillator budget (`makeRoom`) keeps counting the plan's oscillator count for a measured
+     note on both paths (so the budget behaves the same); compute `count` from the plan, not from
+     `collected.sources.length`, for measured notes.
+   - When `kit.measuredWorklet` is false, the current oscillator code runs unchanged.
 
-4. In `tools/measure/cli.ts`, make `analyze` write the exact command into the generated file's
-   first header line: `// Generated by \`npm run measure -- analyze <args>\` from <source>.`
-   where `<args>` is the analyze arguments as given, minus `--out <value>` and minus
-   `--source <value>` (the source is already named after "from"), each value that contains a space
-   wrapped in double quotes. `thin` and `derive` keep their current headers. Do not change the
-   generated JSON.
+4. In `src/audio/engine.ts`: add `ready(): Promise<void>` on `Engine` that awaits
+   `this.voiceKit.measuredWorkletLoad`. `renderSong` awaits `engine.ready()` before
+   `bookOffline`. Find every other offline render entry point in `src/` that creates an Engine or a
+   voice kit and books notes (search `bookOffline`, `bookOfflinePart`, `createVoiceKit`) and await
+   readiness there too, so offline renders always use the worklet when available. Live `play()`
+   stays synchronous: notes before the module loads use the oscillator path.
 
-5. Create `tests/measured-models.test.ts`. For every `.ts` file in `src/audio/measured-models/`,
-   import it dynamically and take each exported value whose name ends in `_MODEL`. For every anchor
-   that has no `ratios` field (modal anchors are skipped: their modes are not a harmonic series),
-   and every partial index `i >= 5` with `amp > 0.02`: let `ref` be the largest `amp` among
-   indexes `i-3..i+3` excluding `i` (only indexes that exist). Collect a failure when
-   `amp > 10 * ref` (more than 20 dB above its neighbours), formatted as
-   `<file> midi<m> v<v> partial <i+1>: <dB> dB over its neighbours`. One test per model file,
-   named after the file, that expects the failure list to equal `[]`. Add a header comment: a
-   string's partials form a smooth series, so a lone partial far above its neighbours is a
-   measuring error; re-measure with `npm run measure -- analyze`, never edit the model.
+5. Create `tests/measured-worklet.test.ts` (vitest runs in Node, without Web Audio): evaluate
+   `MEASURED_WORKLET_SOURCE` with a stub `AudioWorkletProcessor` base class, a stub
+   `registerProcessor`, and globals `sampleRate = 48000` and a settable `currentTime`; instantiate
+   the processor with two partials and a knock; call `process` for enough blocks to cover 1 s and
+   assert: silence before `start`; partial 1's level after 0.5 s within 0.5 dB of
+   `early·exp(-0.5·ln1000/earlyDecay) + late·exp(...)` (measure by correlating with the sine);
+   `process` returns false after `end`; a `{ stop }` message ends it early.
 
-6. In `docs/measured-instruments.md`, in the section that describes how a note is analysed, add a
-   short paragraph: a partial's level is its fitted decay at the strike but never more than its
-   loudest measured level; the noise floor is at least 80 dB under the note's loudest partial, so
-   digital silence in a take cannot switch it off; `tests/measured-models.test.ts` fails on a lone
-   partial more than 20 dB above its neighbours. Also state that a generated model's header holds
-   the analyze command that made it.
+6. Create `tools/browser/measured-cpu.mjs` (use `tools/browser/cdp.mjs` and
+   `tools/browser/server.mjs` like `tools/browser/clicks.mjs`), npm script `check:measured-cpu`:
+   - Build an inline dense piano song (style `cinematic`, tempo 60, 4/4, 16 bars, six tracks with
+     `inst=grand-piano`, each playing four-note chords every beat with `/1` whole-note durations,
+     velocities 60–90, pitches spread over C2–C6) so many measured notes overlap.
+   - Render it offline twice through `renderSong`'s path (an `Engine` on an `OfflineAudioContext`,
+     44.1 kHz), once with the worklet (after `engine.ready()`) and once with
+     `voiceKit.measuredWorklet = false`; time each `startRendering()` with `performance.now()`.
+   - Also render one note at a time for `grand-piano`, `clean-guitar` and `marimba` at MIDI
+     48, 60 and 72, velocity 90, 1.5 s, both paths, and compare per note: RMS level within 0.5 dB,
+     and the difference signal at least 30 dB under the note (the knock's noise differs between
+     paths, so measure the difference after the first 0.1 s).
+   - Print a JSON line `{ "oscillatorMs", "workletMs", "speedup", "worstLevelDb", "worstDiffDb", "ok" }`
+     and exit 1 unless `speedup >= 3`, `worstLevelDb <= 0.5` and `worstDiffDb <= -30`.
+   - Clean up the browser and server in `finally`.
 
-7. Run the Acceptance commands. Append each result to `.handoff/report.md`, including the list of
-   model files `tests/measured-models.test.ts` reports.
+7. Docs: in `docs/measured-instruments.md`, replace the description of live playback (an
+   oscillator per partial with two gain stages) with the worklet description, keeping one sentence
+   on the oscillator fallback. In `AGENTS.md`, next to the oscillator-budget line, add that measured
+   notes play through the `toneweft-measured-note` AudioWorklet (one node per note) and that
+   `npm run check:measured-cpu` must pass after changes to measured playback.
+
+8. Run the Acceptance commands and append each result to `.handoff/report.md`, with the JSON line
+   from `check:measured-cpu`.
 
 ## Acceptance
 
 - `npm run typecheck` exits 0.
-- `npx vitest run tests/measure-tools.test.ts` exits 0 (both new tests pass).
-- `npx vitest run --exclude tests/measured-models.test.ts` exits 0.
-- `npx vitest run tests/measured-models.test.ts` exits non-zero, and its output names
-  `clean-electric-guitar.ts` and `electric-bass.ts` (the shipped models are not re-measured yet).
-- `git status --porcelain -- . ':(exclude).handoff'` lists only the files under "Files to touch".
+- `npm test` exits 0.
+- `npm run check:measured-cpu` exits 0 and prints `"ok":true`.
+- `npm run check:clicks` exits 0 (prints `"ok":true`).
+- `npm run check:late` exits 0 and reports 0 late.
+- `npm run build` exits 0.
 
 ## Parallel work
 
@@ -106,23 +129,23 @@ None — do it sequentially.
 ## Constraints
 
 - Do not commit, push, or switch branches.
-- Do not edit, regenerate or delete any file in `src/audio/measured-models/`. Do not run
-  `npm run measure -- analyze`, `thin` or `derive`; the recordings are not in the clone and must
-  not be downloaded.
+- Keep `src/audio/measured.ts` import-free and unchanged. Do not edit any file in
+  `src/audio/measured-models/`.
+- No new runtime dependencies. The worklet source must work from a Blob URL in Chromium and
+  Firefox (plain ES2020, no imports, no TypeScript syntax inside the string).
 - A step may touch a file outside **Files to touch** when it has to; list every such file in the
   report under "outside the plan", one line each saying why.
-- The only checks to run are the Acceptance commands and the one test run in step 2. Don't write
-  or run extra end-to-end tests, browsers or servers. If something outside Acceptance fails, note
-  it in the report and finish.
+- The only checks to run are the Acceptance commands. Don't write or run extra end-to-end tests,
+  and don't run a script against a server the plan doesn't set up. If something outside
+  Acceptance fails, note it in the report and finish.
 - Write every output the report needs under `.handoff/results/` in the repo clone, never under
   `/tmp`. Append each step's outcome to `.handoff/report.md` as soon as the step finishes.
-- Keep `src/audio/measured.ts` import-free and unchanged.
+- Run one browser at a time.
 
 ## Out of scope
 
-- Re-measuring or re-deriving models (done afterwards, outside this run).
-- The synthesis (`src/audio/measured.ts`, `src/audio/voices.ts`), patches, and the browser checks.
-- Any other change to the fitting, the splitting or the matching code.
+- The oscillator budget's rules, patches, models, styles, and anything outside measured playback.
+- Releasing or bumping the version.
 
 ## If blocked
 

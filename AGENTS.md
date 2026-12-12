@@ -212,6 +212,9 @@ command and that its example song parses.
 - Offline rendering uses 44.1 kHz and a tail after the song.
 - Synth notes share an oscillator budget (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`, 200 sources):
   past it the quietest older notes fade out, so a dense or pedalled piece stays within what a phone renders.
+  Measured notes play through the `toneweft-measured-note` AudioWorklet (one node per note), with
+  the oscillator path only as the fallback; `npm run check:measured-cpu` must pass after changes to
+  measured playback.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
@@ -227,10 +230,10 @@ command and that its example song parses.
 - `EngineOptions.reverbMaxSeconds` caps the convolution impulse (default `Infinity`, no cap), and
   `EngineOptions.meters: false` skips the splitter and analysers, making `levels()` return `[0, 0]`.
 - Layer fades must be smooth and must not leave hidden voices running forever.
-- Measured instruments play live with oscillators (one per partial, `measuredVoice` in
-  `src/audio/measured.ts`); never render their notes to buffers in JavaScript at playback time,
-  which made notes late and grew memory. `load()` and `setStyle()` still prepare each note's small
-  oscillator plan in the background (8 ms slices); `dispose()` must stop that timer.
+- Measured instruments play live through one AudioWorklet node per note (the oscillator path in
+  `measuredVoice` is the fallback); never render their notes to buffers in JavaScript at playback
+  time, which made notes late and grew memory. `load()` and `setStyle()` still prepare each note's
+  small oscillator plan in the background (8 ms slices); `dispose()` must stop that timer.
 - Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
   are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
   must report 0 late; it watches oscillators and buffer sources.

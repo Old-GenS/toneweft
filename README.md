@@ -131,6 +131,7 @@ instead of one per note.
 | `play()` | Starts or resumes playback. |
 | `pause()` | Stops playback and keeps the position. |
 | `seek(seconds)` | Moves to a song position, clamped to `duration`; keeps playing if it was. |
+| `ready()` | Resolves once the measured-note AudioWorklet has loaded, or once it is known this context cannot use it; `renderSong()` awaits it. |
 | `setStyle(id)` | Switches to a style id and rebooks upcoming notes. |
 | `setVolume(value)` | Sets the engine output volume from 0 to 1. |
 | `volume` | The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. |
@@ -375,6 +376,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
 | `npm run check:late` | Browser scheduler late-note check. |
 | `npm run check:clicks` | Browser check that every measured instrument starts and ends its notes without clicks. |
+| `npm run check:measured-cpu` | Browser check that measured notes through the AudioWorklet match the oscillator path and render at least 3x faster. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |

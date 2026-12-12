@@ -97,14 +97,18 @@ interpolated. In a patch, `measured: { level: 1, model }` plays a model (`measur
 the hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
 (`xylophone` and `glockenspiel` +1, `nylon-guitar` −1).
 
-Notes play live, like the engine's other synth voices: one oscillator per partial (the strongest
-24, `LIVE_PARTIALS`), each with an early and a late fading stage set from the model, detuned unison
-oscillators on the strongest few partials of a piano note, and the knock as filtered noise. Nothing
-is rendered ahead in JavaScript and no audio is cached; per pitch and velocity step the engine keeps
-only the small list of oscillator settings (`measuredVoice`). Live notes match the rendered ones
-(`measuredSamples`, still used by the measuring tools) within about 0–2 dB of partial level on most
-notes. Until 2026-12-11 notes were rendered to buffers in JavaScript, which could make notes late at
-the start of a song or on slow devices and kept every rendered note in memory.
+Notes play live through one `toneweft-measured-note` AudioWorklet node per note: the node sums the
+strongest 24 partials (`LIVE_PARTIALS`), each with an early and a late fading stage set from the
+model, plays the detuned unison strings on the strongest few partials of a piano note, and adds the
+knock as seeded noise through a one-pole low-pass, all on the audio thread. Nothing is rendered
+ahead in JavaScript and no audio is cached; per pitch and velocity step the engine keeps only the
+small list of oscillator settings (`measuredVoice`) that becomes the node's `processorOptions`.
+Live notes match the rendered ones (`measuredSamples`, still used by the measuring tools) within
+about 0–2 dB of partial level on most notes. Contexts without `audioWorklet`, and notes booked
+before its module has loaded, keep the oscillator fallback: one oscillator per partial with two gain
+stages, plus filtered noise for the knock. Until 2026-12-11 notes were rendered to buffers in
+JavaScript, which could make notes late at the start of a song or on slow devices and kept every
+rendered note in memory.
 
 ## The instruments
 
