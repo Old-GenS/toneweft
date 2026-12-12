@@ -76,7 +76,7 @@ src/demo.ts   browser demo
 bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, song and sfx formats, workflow, measured instruments, patch levels
+docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels
 skills/       agent skill (SKILL.md + references), shipped in the package
 tools/        song and sfx checks, audition page, browser balance/scheduler checks, CLI bodies
 tools/cli/    check and report command bodies used by the CLI bundle

@@ -32,6 +32,7 @@
     "docs/workflow.md",
     "docs/patch-levels.md",
     "docs/measured-instruments.md",
+    "docs/overview.md",
     "skills"
   ],
   "main": "./dist/toneweft.js",

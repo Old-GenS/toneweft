@@ -4,6 +4,9 @@ A small browser-first Web Audio music engine for music apps, games and sound eff
 plain-text score: Toneweft parses it, builds a timeline and plays it through a synthesized instrument bank and a style, either
 live or offline to an `AudioBuffer`. It has no runtime dependencies and no audio assets.
 
+**New here?** [docs/overview.md](docs/overview.md) is a one-page map of how it works: the path of a
+song, the four ways to play, where each instrument's sound comes from, and where the detail lives.
+
 Toneweft started as the engine inside [Drumline Radio](https://github.com/stansz/drumline-radio),
 without the radio UI or song library. It now powers Drumline Radio, Tabweft (Guitar Pro playback),
 Emberfall and Emberswarm.
@@ -422,7 +425,7 @@ src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         plan, song and sfx formats, workflow, measured instruments, patch levels
+docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels
 skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies, measuring tools
 ```
