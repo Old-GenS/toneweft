@@ -234,6 +234,10 @@ command and that its example song parses.
   `measuredVoice` is the fallback); never render their notes to buffers in JavaScript at playback
   time, which made notes late and grew memory. `load()` and `setStyle()` still prepare each note's
   small oscillator plan in the background (8 ms slices); `dispose()` must stop that timer.
+- The engine does not try to keep playing while the page is hidden (screen off, background tab):
+  apps pause on `visibilitychange` (Drumline Radio does). An audio-thread booking clock and a longer
+  hidden lookahead were added in 0.6.5 and removed again; don't add background-playback work
+  unless the owner asks.
 - Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
   are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
   must report 0 late; it watches oscillators and buffer sources.
