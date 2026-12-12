@@ -402,6 +402,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
 | `npm run check:late` | Browser scheduler late-note check. |
 | `npm run check:clicks` | Browser check that every measured instrument starts and ends its notes without clicks. |
+| `npm run check:background` | Browser check that playback carries on after the page is frozen and woken (screen off, app in the background): no dropped notes, real-time speed, pause silences it. |
 | `npm run check:measured-cpu` | Browser check that measured notes through the AudioWorklet match the oscillator path and render at least 3x faster. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |

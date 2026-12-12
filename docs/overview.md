@@ -109,8 +109,9 @@ partial, which sounds the same and costs far more CPU. Details:
 - **Oscillator budget:** every synth note counts against a shared budget of 200 sounding sources.
   Past it, the quietest older notes fade out, so a dense or pedalled piece stays within what a phone
   renders.
-- **Booking ahead:** notes are booked 0.5 s ahead and playback starts 0.3 s after `play()`, so a busy
-  page does not make notes late.
+- **Booking ahead:** notes are booked 0.5 s ahead (4 s while the page is hidden) from a clock on the
+  audio thread, which browsers don't slow down in the background, and playback starts 0.3 s after
+  `play()`, so a busy page, a background tab or a phone's screen going off don't make notes late.
 - **Loudness table:** `PATCH_LOUDNESS` says how loud each instrument plays, so a song's track
   volumes can be set from numbers ([patch-levels.md](patch-levels.md)).
 
@@ -120,6 +121,7 @@ partial, which sounds the same and costs far more CPU. Details:
 | --- | --- |
 | `npm test` | parser, timing, styles, measuring tools, every measured model (no stray partials) |
 | `npm run check:late` / `check:stall` | notes booked ahead, even when the page stalls |
+| `npm run check:background` | playback carries on after the screen goes off and comes back |
 | `npm run check:clicks` | every measured instrument starts and ends its notes without clicks |
 | `npm run check:measured-cpu` | the AudioWorklet matches the oscillator path and is at least 3 times faster |
 | `npm run check:game-api` / `check:bake` / `check:sfx` | the game API, baked cues and sound effects |

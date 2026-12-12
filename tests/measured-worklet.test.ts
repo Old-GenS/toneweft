@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
+import { CLOCK_PROCESSOR, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
 
 const RATE = 48000;
 const BLOCK = 128;
@@ -29,8 +29,9 @@ function createProcessor(processorOptions: Record<string, unknown>): {
       constructor(_options?: unknown) {}
     },
     registerProcessor: (name: string, ctor: ProcessorConstructor) => {
-      expect(name).toBe(MEASURED_PROCESSOR);
-      registered = ctor;
+      // The module also registers the engine's booking clock; only the note processor is tested here.
+      expect([MEASURED_PROCESSOR, CLOCK_PROCESSOR]).toContain(name);
+      if (name === MEASURED_PROCESSOR) registered = ctor;
     },
     sampleRate: RATE,
     currentTime: 0,

@@ -6,6 +6,9 @@
 /** The processor name the worklet source registers. */
 export const MEASURED_PROCESSOR = 'toneweft-measured-note';
 
+/** The booking clock the same module registers (see `Engine`). */
+export const CLOCK_PROCESSOR = 'toneweft-clock';
+
 /**
  * The processor's full source, as plain JavaScript with no imports: it is loaded from a Blob URL
  * into the AudioWorkletGlobalScope. Keep it ES2020 and free of TypeScript syntax.
@@ -138,6 +141,32 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
 }
 
 registerProcessor('toneweft-measured-note', ToneweftMeasuredNote);
+
+// The engine's booking clock: posts a tick every 8 render blocks (about 20 ms) from the audio
+// thread. Browsers throttle page timers in background tabs and with the screen off, but not these
+// messages, so notes keep being booked while the audio plays. A { stop } message ends it.
+class ToneweftClock extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.blocks = 0;
+    this.stopped = false;
+    this.port.onmessage = (event) => {
+      if (event.data && event.data.stop) this.stopped = true;
+    };
+  }
+
+  process() {
+    if (this.stopped) return false;
+    this.blocks += 1;
+    if (this.blocks >= 8) {
+      this.blocks = 0;
+      this.port.postMessage(currentTime);
+    }
+    return true;
+  }
+}
+
+registerProcessor('toneweft-clock', ToneweftClock);
 `;
 
 /** One load per context: the module registers its processor once in that context's scope. */

@@ -14,6 +14,7 @@ import {
 } from '../music/timing';
 import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
 import { createChorus, createVoiceKit, playDrum, playSynth, warmMeasuredNote } from './voices';
+import { CLOCK_PROCESSOR } from './measured-worklet';
 import { measuredPart, type SynthPatch } from './patches';
 import type { Chorus, Voice, VoiceKit } from './voices';
 
@@ -41,6 +42,10 @@ const TICK_MS = 25;
 /** How far ahead notes are booked. Long enough to ride out the timer delays browsers add to windows
  * that aren't focused; changing style rebooks, so it never delays a switch. */
 const LOOKAHEAD = 0.5;
+/** How far ahead notes are booked while the page is hidden (a background tab, the screen off), where
+ * browsers slow page timers to once a second or less. Style changes are rare then, so a long
+ * lookahead costs nothing; on return the normal one applies from the next tick. */
+const HIDDEN_LOOKAHEAD = 4;
 /** A note missed by a late tick still plays if it is at most this late (inaudible in a song). Notes
  * missed by more, after a real freeze, are skipped, so they don't all start at once in a burst. */
 const LATE_OK = 0.3;
@@ -158,6 +163,8 @@ export class Engine {
   private startPos = 0;
   private scheduledUntil = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** The audio-thread booking clock while playing live; null offline or without the worklet. */
+  private clock: { node: AudioWorkletNode; sink: GainNode } | null = null;
   /** Piano notes still to render ahead of playback, earliest first, and the timer rendering them. */
   private warmQueue: { patch: SynthPatch; midi: number; velocity: number }[] = [];
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
@@ -587,6 +594,7 @@ export class Engine {
         this.beds.push({ source, fade });
       }
       this.timer = setInterval(() => this.tick(), TICK_MS);
+      this.startClock();
       this.tick();
     };
 
@@ -797,9 +805,10 @@ export class Engine {
     const position = loopedPosition(v, this.startPos, this.loopValue);
     const now = this.ctx.currentTime;
 
-    if (v + LOOKAHEAD > this.scheduledUntil) {
+    const lookahead = this.lookahead();
+    if (v + lookahead > this.scheduledUntil) {
       const from = Math.max(this.scheduledUntil, v - LATE_OK);
-      const to = v + LOOKAHEAD;
+      const to = v + lookahead;
       const segments = playSegments(from, to, this.startPos, this.loopValue, this.timelineValue.duration);
       for (const segment of segments) {
         // Book a pass's `vol@` curve once, when that pass starts, not on every tick inside it.
@@ -906,11 +915,49 @@ export class Engine {
     };
   }
 
+  /** How far ahead to book: longer while the page is hidden, where timers are throttled. */
+  private lookahead(): number {
+    return typeof document !== 'undefined' && document.hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD;
+  }
+
+  /**
+   * Starts the audio-thread clock that calls tick() about every 20 ms, so booking keeps up when the
+   * browser throttles setInterval (background tab, screen off). The interval stays as a fallback;
+   * extra ticks are cheap. Only for a live context with the worklet module loaded.
+   */
+  private startClock(): void {
+    if (this.clock || !this.voiceKit.measuredWorklet) return;
+    if (typeof (this.ctx as OfflineAudioContext).startRendering === 'function') return;
+    try {
+      const node = new AudioWorkletNode(this.ctx, CLOCK_PROCESSOR, { numberOfInputs: 0, numberOfOutputs: 1 });
+      // A silent path to the destination, so the audio thread keeps running the clock.
+      const sink = this.ctx.createGain();
+      sink.gain.value = 0;
+      node.connect(sink);
+      sink.connect(this.ctx.destination);
+      node.port.onmessage = () => this.tick();
+      this.clock = { node, sink };
+    } catch {
+      this.clock = null;
+    }
+  }
+
+  private stopClock(): void {
+    if (!this.clock) return;
+    const { node, sink } = this.clock;
+    node.port.onmessage = null;
+    node.port.postMessage({ stop: true });
+    node.disconnect();
+    sink.disconnect();
+    this.clock = null;
+  }
+
   private stopAll(): void {
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.stopClock();
     const now = this.ctx.currentTime;
     for (const { source, fade } of this.beds) {
       fade.gain.cancelScheduledValues(now);

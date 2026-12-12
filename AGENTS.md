@@ -234,6 +234,10 @@ command and that its example song parses.
   `measuredVoice` is the fallback); never render their notes to buffers in JavaScript at playback
   time, which made notes late and grew memory. `load()` and `setStyle()` still prepare each note's
   small oscillator plan in the background (8 ms slices); `dispose()` must stop that timer.
+- Live booking runs from an audio-thread clock (the `toneweft-clock` processor, about every 20 ms) as
+  well as `setInterval`, and books 4 s ahead while the page is hidden: browsers throttle page timers
+  in the background and with the screen off. `npm run check:background` must pass after changes to
+  booking or the engine's timers.
 - Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
   are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
   must report 0 late; it watches oscillators and buffer sources.

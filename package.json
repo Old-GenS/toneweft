@@ -57,6 +57,7 @@
     "sfx": "node tools/browser/sfx-levels.mjs",
     "check:late": "node tools/browser/late.mjs",
     "check:clicks": "node tools/browser/clicks.mjs",
+    "check:background": "node tools/browser/background.mjs",
     "check:measured-cpu": "node tools/browser/measured-cpu.mjs",
     "check:stall": "node tools/browser/stall.mjs",
     "levels": "node tools/browser/levels.mjs",
