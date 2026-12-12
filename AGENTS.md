@@ -210,6 +210,8 @@ command and that its example song parses.
 - Scheduling currently uses a 25 ms timer with 0.5 s lookahead; notes more than 0.3 s late are
   skipped. Preserve that behavior unless the change is deliberate and documented.
 - Offline rendering uses 44.1 kHz and a tail after the song.
+- Synth notes share an oscillator budget (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`, 200 sources):
+  past it the quietest older notes fade out, so a dense or pedalled piece stays within what a phone renders.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.

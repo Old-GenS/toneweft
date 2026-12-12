@@ -23,6 +23,49 @@ export interface VoiceKit {
   /** Live voice plans for measured notes (numbers, not audio), keyed by sample rate, model, pitch
    *  and velocity step. */
   measured: Map<string, MeasuredVoice>;
+  /** Synth notes booked so far that may still sound, in booking (time) order; see makeRoom. */
+  live: LiveNote[];
+  /** The most synth sources (oscillators, noise) sounding at once; OSCILLATOR_BUDGET unless changed. */
+  oscillatorBudget: number;
+}
+
+/**
+ * The most synth sources (oscillators and noise) that may sound at once, across every track. A
+ * measured note is an oscillator per partial (about 24 for a piano note), so a slow pedalled piece
+ * can stack 600 of them, more than a phone's audio thread renders in time (crackles); a dense synth
+ * arrangement can pile up too. Past the budget the quietest sounding notes fade out first: by then
+ * they are long-decayed tails under the new notes. Drum hits are short and not counted.
+ */
+export const OSCILLATOR_BUDGET = 200;
+
+/** A booked synth note: when it sounds, how many sources it holds, and how loud it is at t. */
+export interface LiveNote {
+  start: number;
+  end: number;
+  count: number;
+  level(t: number): number;
+  stop(at: number): void;
+}
+
+/**
+ * Which booked notes to fade at `time` so a new note of `need` oscillators fits the budget: the
+ * quietest first, never one starting at `time` itself (a chord stays whole). Notes that have
+ * ended are dropped from `live`. Returns the notes to stop; may leave the total over budget when
+ * only simultaneous notes remain.
+ */
+export function makeRoom(live: LiveNote[], time: number, need: number, budget = OSCILLATOR_BUDGET): LiveNote[] {
+  for (let i = live.length - 1; i >= 0; i -= 1) if (live[i].end <= time) live.splice(i, 1);
+  let sounding = 0;
+  for (const note of live) if (note.start <= time) sounding += note.count;
+  if (sounding + need <= budget) return [];
+  const older = live.filter((note) => note.start < time).sort((a, b) => a.level(time) - b.level(time));
+  const stopped: LiveNote[] = [];
+  for (const note of older) {
+    if (sounding + need <= budget) break;
+    stopped.push(note);
+    sounding -= note.count;
+  }
+  return stopped;
 }
 
 const CHIP_NOISE_HOLD = 14;
@@ -65,6 +108,8 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     driveCurves: new Map(),
     strings: new Map(),
     measured: new Map(),
+    live: [],
+    oscillatorBudget: OSCILLATOR_BUDGET,
   };
 }
 
@@ -400,8 +445,10 @@ export function playSynth(
   // each with an early and a late fading stage, plus the hammer or pluck knock. The audio thread
   // generates it like the oscillators above, so nothing is rendered ahead and nothing can be late.
   const measured = measuredPart(patch);
+  let measuredPlanned: MeasuredVoice | null = null;
   if (measured) {
     const plan = measuredPlan(kit, measured, midi + 12 * (measured.octave ?? 0), velocity);
+    measuredPlanned = plan;
     const sum = ctx.createGain();
     sum.gain.value = measured.level;
     sum.connect(oscTarget);
@@ -517,7 +564,42 @@ export function playSynth(
   }
 
   const end = relStart + release * 2 + 0.05;
-  return makeVoice(end, env, collected, time);
+  const voice = makeVoice(end, env, collected, time);
+
+  // Book the note against the oscillator budget, fading the quietest older notes if it would not
+  // fit. Its level at t is an estimate, enough to rank notes: a measured note's from its four
+  // strongest partials' fades, any other note's from its envelope; both fall with the release.
+  for (const note of makeRoom(kit.live, time, collected.sources.length, kit.oscillatorBudget)) note.stop(time);
+  const strongest = measuredPlanned
+    ? [...measuredPlanned.oscillators].sort((a, b) => b.early + b.late - (a.early + a.late)).slice(0, 4)
+    : [];
+  const scale = gain * (measured?.level ?? 1);
+  const ln1000 = Math.log(1000);
+  const held = (t: number): number => {
+    const age = Math.max(0, t - time);
+    if (measuredPlanned) {
+      let sum = 0;
+      for (const o of strongest) sum += o.early * Math.exp((-age * ln1000) / o.earlyDecay) + o.late * Math.exp((-age * ln1000) / o.lateDecay);
+      return scale * sustain * sum;
+    }
+    if (age < attack) return gain * (age / attack);
+    return gain * (sustain + (1 - sustain) * Math.exp(-(age - attack) / Math.max(0.001, decay / 3)));
+  };
+  const booked: LiveNote = {
+    start: time,
+    end,
+    count: collected.sources.length,
+    level(t: number): number {
+      if (t <= relStart) return held(t);
+      return held(relStart) * Math.exp(-(t - relStart) / Math.max(0.001, release / 4));
+    },
+    stop(at: number): void {
+      voice.stop(at);
+      booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+    },
+  };
+  kit.live.push(booked);
+  return { end, stop: booked.stop };
 }
 
 /** A number per model object, so two models that share a name never share rendered notes. */
