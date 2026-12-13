@@ -140,6 +140,8 @@ instead of one per note.
 | `ready()` | Resolves once the measured-note AudioWorklet has loaded, or once it is known this context cannot use it; `renderSong()` awaits it. |
 | `setStyle(id)` | Switches to a style id and rebooks upcoming notes. |
 | `setVolume(value)` | Sets the engine output volume from 0 to 1. |
+| `setTrim(db)` | Sets the song's level trim in dB (±24), before the master chain: hosts match loudness between songs with it, from a measured table. |
+| `trim` | The level trim last set with `setTrim()`, in dB; 0 before any call. |
 | `volume` | The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. |
 | `setLoop({ fromBar, toBar })` | Loops the numbered bars, inclusive; `null` clears it. Throws `RangeError` for an invalid range. |
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades one layer to a volume from 0 to 1. |

@@ -44,7 +44,7 @@ const LOOKAHEAD = 0.5;
 /** A note missed by a late tick still plays if it is at most this late (inaudible in a song). Notes
  * missed by more, after a real freeze, are skipped, so they don't all start at once in a burst. */
 const LATE_OK = 0.3;
-const MAKEUP_GAIN = 1.4;
+const MAKEUP_GAIN = 1;
 /** How long the vinyl bed fades when play starts or stops. */
 const STOP_FADE = 0.03;
 /** How long old track channels stay connected after a station change, so fading voices finish. */
@@ -71,23 +71,26 @@ export interface MasterChain {
 
 /** Builds the master chain `Engine` and `BakedPlayer` share, so both sound the same. */
 export function createMasterChain(ctx: BaseAudioContext): MasterChain {
+  // A gentle glue compressor: it only catches peaks (2:1 above -14 dBFS) and lets attacks through
+  // (20 ms), so songs keep their dynamics. Loudness between songs is matched before the master with
+  // Engine.setTrim(), not by squashing. (DynamicsCompressorNode also adds its own makeup gain.)
   const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -20;
+  compressor.threshold.value = -14;
   compressor.knee.value = 6;
-  compressor.ratio.value = 3;
-  compressor.attack.value = 0.01;
+  compressor.ratio.value = 2;
+  compressor.attack.value = 0.02;
   compressor.release.value = 0.25;
 
-  // Makeup gain after the compressor brings songs up to normal music loudness.
   const makeup = ctx.createGain();
   makeup.gain.value = MAKEUP_GAIN;
 
+  // The safety ceiling: catches what gets past the compressor at -1 dBFS.
   const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -3;
+  limiter.threshold.value = -1;
   limiter.knee.value = 0;
   limiter.ratio.value = 20;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.15;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.1;
 
   const clip = ctx.createWaveShaper();
   clip.curve = softClipCurve();
@@ -120,6 +123,9 @@ export class Engine {
   private readonly lowpass: BiquadFilterNode;
   private readonly compressor: DynamicsCompressorNode;
   private readonly makeup: GainNode;
+  /** A song's level trim before the master, from setTrim(): matches loudness between songs. */
+  private readonly trimGain: GainNode;
+  private trimValue = 0;
   private readonly limiter: DynamicsCompressorNode;
   private readonly clip: WaveShaperNode;
   private readonly master: GainNode;
@@ -252,11 +258,13 @@ export class Engine {
     this.mix.connect(this.crush);
     this.crush.connect(this.wetGain);
     this.wetGain.connect(this.lowpass);
+    this.trimGain = own(ctx.createGain());
+    this.lowpass.connect(this.trimGain);
     if (masterChain) {
-      this.lowpass.connect(this.compressor);
+      this.trimGain.connect(this.compressor);
       this.clip.connect(this.master);
     } else {
-      this.lowpass.connect(this.master);
+      this.trimGain.connect(this.master);
     }
     this.master.connect(destination);
     if (this.meters && this.splitter && this.leftAnalyser && this.rightAnalyser) {
@@ -301,6 +309,22 @@ export class Engine {
   /** The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. */
   get volume(): number {
     return this.volumeValue;
+  }
+
+  /** The level trim from setTrim(), in dB; 0 until set. */
+  get trim(): number {
+    return this.trimValue;
+  }
+
+  /**
+   * Sets the song's level trim in dB (clamped to ±24), applied before the master chain, so songs
+   * of different loudness play at the same level without being squashed. Hosts set it per song
+   * and style from a measured table; it glides over 50 ms.
+   */
+  setTrim(db: number): void {
+    if (this.disposedValue) return;
+    this.trimValue = Math.min(Math.max(Number.isFinite(db) ? db : 0, -24), 24);
+    this.trimGain.gain.setTargetAtTime(10 ** (this.trimValue / 20), this.ctx.currentTime, 0.05);
   }
 
   get duration(): number {

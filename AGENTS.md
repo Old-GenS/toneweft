@@ -225,6 +225,10 @@ command and that its example song parses.
   after the envelope, pinned at the stop time and ramped to zero over `STOP_FADE`; never
   cancel-and-hold the envelope, which could hold at 0 and click. `npm run check:cut` must pass
   after changes to voices or stopping.
+- The master chain is gentle on purpose: a glue compressor (2:1 above -14 dBFS, 20 ms attack), unity
+  makeup (DynamicsCompressorNode adds its own) and a limiter at -1 dBFS, then the soft clip. Hosts
+  match loudness between songs with `Engine.setTrim(db)` before the master, from a measured table
+  (Drumline Radio's `npm run song-levels`), not by compressing harder.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
