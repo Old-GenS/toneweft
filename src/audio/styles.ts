@@ -312,7 +312,9 @@ const RECIPES: StyleRecipe[] = [
     id: 'studio',
     name: 'Studio',
     blurb: 'Every instrument in the bank, through a clean, neutral mix.',
-    roles: { lead: 'saw-lead', lead2: 'grand-piano', counter: 'woodwind', pad: 'warm-pad', chords: 'grand-piano', bass: 'warm-bass', arp: 'pluck', drums: 'studio-kit' },
+    // The counter-line plays the concert flute: the breathy `woodwind` is the Lo-fi flute, and its
+    // breath noise hissed under a clean mix (same loudness, -28 LU).
+    roles: { lead: 'saw-lead', lead2: 'grand-piano', counter: 'concert-flute', pad: 'warm-pad', chords: 'grand-piano', bass: 'warm-bass', arp: 'pluck', drums: 'studio-kit' },
     // Every bank instrument under its own id, plus the names of patches that were replaced, so an old
     // inst= name still plays: it now reaches the replacement.
     instruments: {
