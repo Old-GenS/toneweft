@@ -309,10 +309,11 @@ music.stop({ ending: true });            // ending at the end of the current pas
 | `game-stereo` | 22 050 Hz | stereo | 1.5 s | about 11 MB |
 | `full` | 44 100 Hz | stereo | none | about 21 MB |
 
-`bakeCue(song, { style?, quality?, onProgress? })` returns `{ intro, loop, ending, layers, preroll,
+`bakeCue(song, { style?, quality?, onProgress?, trim? })` returns `{ intro, loop, ending, layers, preroll,
 quality, bytes }`; `intro` and `ending` are `null` when the song has none. A custom quality is
 `{ sampleRate, channels, reverbMaxSeconds, tailSeconds }`. Stems are rendered without the master
-chain, and the player runs one master chain over their sum. The crackle and air beds are not baked.
+chain, and the player runs one master chain over their sum. The crackle and air beds are not baked. `trim` (dB, like
+`Engine.setTrim`) is baked into every stem, so cues of different loudness play at the same level.
 
 | `BakedPlayer` member | What it does |
 | --- | --- |

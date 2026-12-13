@@ -52,6 +52,9 @@ export interface BakeOptions {
   quality?: BakeQuality;
   /** Called with 0 to 1 as each stem finishes. */
   onProgress?: (fraction: number) => void;
+  /** Level trim in dB (see `Engine.setTrim`), baked into every stem, so cues of different loudness
+   *  play at the same level; defaults to 0. */
+  trim?: number;
 }
 
 export function resolveBakeQuality(quality: BakeQuality = 'game'): BakeQualitySettings {
@@ -95,6 +98,7 @@ export async function bakeCue(song: Song, options: BakeOptions = {}): Promise<Ba
       });
       engine.load(song);
       engine.setStyle(style);
+      engine.setTrim(options.trim ?? 0);
       await engine.ready();
       engine.bookOfflinePart(ctx, part.fromBar, part.toBar, plan.preroll, layer);
       const buffer = await ctx.startRendering();
