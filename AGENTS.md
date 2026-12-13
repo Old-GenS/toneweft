@@ -221,6 +221,10 @@ command and that its example song parses.
   Measured notes play through the `toneweft-measured-note` AudioWorklet (one node per note), with
   the oscillator path only as the fallback; `npm run check:measured-cpu` must pass after changes to
   measured playback.
+- A cut note (pause, seek, style change, the oscillator budget) fades through its own `cut` gain
+  after the envelope, pinned at the stop time and ramped to zero over `STOP_FADE`; never
+  cancel-and-hold the envelope, which could hold at 0 and click. `npm run check:cut` must pass
+  after changes to voices or stopping.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.

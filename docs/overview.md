@@ -121,6 +121,7 @@ partial, which sounds the same and costs far more CPU. Details:
 | `npm test` | parser, timing, styles, measuring tools, every measured model (no stray partials) |
 | `npm run check:late` / `check:stall` | notes booked ahead, even when the page stalls |
 | `npm run check:clicks` | every measured instrument starts and ends its notes without clicks |
+| `npm run check:cut` | pausing or switching style fades notes out without a click |
 | `npm run check:measured-cpu` | the AudioWorklet matches the oscillator path and is at least 3 times faster |
 | `npm run check:game-api` / `check:bake` / `check:sfx` | the game API, baked cues and sound effects |
 | `npm run balance -- <song>` | no part buried under or louder than the lead |

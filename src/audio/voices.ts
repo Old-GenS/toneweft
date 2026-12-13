@@ -153,14 +153,17 @@ function part(): Part {
 const STOP_FADE = 0.03;
 
 // Starts every source at `at`, stops them at `end`, and disconnects the whole voice once the last
-// source has ended. `env` is the gain the voice fades through when it is stopped early.
+// source has ended. `fade` is the gain the voice fades through when it is stopped early.
 function makeVoice(
   end: number,
-  env: GainNode | null,
+  fade: GainNode | null,
   collected: Part,
   at: number,
 ): Voice {
   let remaining = collected.sources.length;
+  // The fade gain's plain value (it has no automation until a stop), and the start of its fade.
+  const level = fade ? fade.gain.value : 1;
+  let fadingFrom: number | null = null;
   const cleanup = () => {
     for (const node of collected.nodes) node.disconnect();
   };
@@ -186,16 +189,16 @@ function makeVoice(
         for (const stopper of collected.stoppers) stopper(stopAt - STOP_FADE - 0.02);
         return;
       }
-      // A sounding voice fades from wherever its envelope is: hold the envelope's current value
-      // (reading gain.value would give the value from before the automation) and ramp to zero.
-      if (env) {
-        const gain = env.gain;
-        if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(stopAt);
-        else {
-          gain.cancelScheduledValues(stopAt);
-          gain.setValueAtTime(gain.value, stopAt);
-        }
+      // A sounding voice fades through `fade`, a gain with no automation of its own (for a synth
+      // voice the cut gain after its envelope), so its value is plain: pin it at the stop and ramp
+      // to zero. Without the pinned point the ramp would run from the last event, or from the time
+      // of the call, so the note faded out long before the stop. An earlier stop wins.
+      if (fade && (fadingFrom === null || stopAt < fadingFrom)) {
+        const gain = fade.gain;
+        gain.cancelScheduledValues(stopAt);
+        gain.setValueAtTime(level, stopAt);
         gain.linearRampToValueAtTime(0, stopAt + STOP_FADE);
+        fadingFrom = stopAt;
       }
       for (const source of collected.sources) source.node.stop(stopAt + STOP_FADE + 0.02);
       for (const stopper of collected.stoppers) stopper(stopAt);
@@ -342,10 +345,16 @@ export function playSynth(
   env.gain.setTargetAtTime(0, relStart, Math.max(0.001, release / 4));
   // The chorus sits after the envelope, so the whole voice is widened, not just the raw source.
   // With a shared per-track chorus the voice feeds that instead of building its own.
-  if (patch.chorus && chorusIn) env.connect(chorusIn);
-  else if (patch.chorus) chorusStage(ctx, env, out, patch.chorus, collected);
-  else env.connect(out);
-  collected.nodes.push(env);
+  // A gain after the envelope used only to cut the note short (pause, seek, a style change, the
+  // oscillator budget). Holding and ramping the envelope itself is unreliable: after its
+  // setTargetAtTime curves, cancelAndHoldAtTime could hold at 0, so a cut note dropped to silence in
+  // one sample, a click. This gain has no other automation, so its fade is always clean.
+  const cut = ctx.createGain();
+  env.connect(cut);
+  if (patch.chorus && chorusIn) cut.connect(chorusIn);
+  else if (patch.chorus) chorusStage(ctx, cut, out, patch.chorus, collected);
+  else cut.connect(out);
+  collected.nodes.push(env, cut);
 
   let destination: AudioNode = env;
   if (patch.filter) {
@@ -619,7 +628,7 @@ export function playSynth(
     collected.sources.push({ node: keep });
   }
 
-  const voice = makeVoice(end, env, collected, time);
+  const voice = makeVoice(end, cut, collected, time);
 
   // Book the note against the oscillator budget, fading the quietest older notes if it would not
   // fit. Its level at t is an estimate, enough to rank notes: a measured note's from its four

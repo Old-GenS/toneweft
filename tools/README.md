@@ -221,6 +221,9 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   all six velocity steps, a minute or two per patch). Each patch prints as it finishes, with each
   hit's note and its time into the note. Bright, loud notes can show the waveform's own sharp peaks
   (they repeat at the pitch period): check where the jump falls before calling it a click.
+- **cut:** plays a chord on eight patches (measured and synth), cuts it mid-note the way pause,
+  seek, a style change or the oscillator budget does, and fails if the cut makes a jump larger than
+  any in the playing chord, or if booking the cut changes the sound before it: `npm run check:cut`.
 - **measured-cpu:** renders a dense measured-piano score offline through the AudioWorklet and
   through the oscillator fallback, and single notes of three measured patches both ways; fails
   unless the worklet is at least 3× faster, levels match within 0.5 dB and the difference is 30 dB
