@@ -229,6 +229,11 @@ command and that its example song parses.
   makeup (DynamicsCompressorNode adds its own) and a limiter at -1 dBFS, then the soft clip. Hosts
   match loudness between songs with `Engine.setTrim(db)` before the master, from a measured table
   (Drumline Radio's `npm run song-levels`), not by compressing harder.
+- Any tool or job that runs longer than a few minutes (renders over many songs or notes, scans,
+  measuring runs) saves and prints its result after every item, can restart where it stopped, and
+  is first run on two items, including the step from one item to the next, before the full run.
+  Start a new long tool from one that already does this (`tools/browser/clicks.mjs`), not from scratch: a job that
+  keeps its results until the end loses them all when it is stopped.
 - Keep `Engine` usable with both `AudioContext` and `OfflineAudioContext`.
 - `dispose()` must stop timers, voices, beds and owned nodes without closing the host context.
 - Loops must not stop reverb tails or held voices at the seam; schedule the next pass ahead.
