@@ -6,60 +6,73 @@ Branch `wip/noise-layer`. Not released, not on `main`.
 
 Measured instruments get a measured noise layer (hammer thump, mallet tap, pluck noise) in place
 of the hand-set knock, which today is the same for every instrument (it comes from the
-`DEFAULT_PIANO` model). A comparison with sms-tools (Spectral Modeling Synthesis) on 13 notes
-showed our partial measurements agree within about 2–4 dB, and that the recordings' noise differs
-a lot per instrument: piano a strong low thump (about 0.2–1.2 kHz, 10–16 dB under the note,
-about 100 ms), guitar bright pluck noise (1.2–5 kHz), marimba a mallet tap (1.5–3.4 kHz, gone in
-50 ms). The noise layer costs well under 1% extra CPU (a few filters for the first 100 ms of a note).
+`DEFAULT_PIANO` model). The starting point is the established sines-plus-noise decomposition of
+Spectral Modeling Synthesis (Serra & Smith 1990): a deterministic partial model plus a residual
+that is modelled as white noise through a time-varying filter; the ear hears the residual's
+spectral envelope, not its phase. Published descriptions of the attack noise it should carry:
+
+- Piano: the action's thump/knock in the first few milliseconds, with a dominant low peak around
+  90 Hz (the soundboard's fundamental mode; Cella, AES 2010), on top of a broadband hammer-contact
+  noise; hammer-string contact lasts 0.5–5 ms.
+- Marimba: a broadband mallet "thwack" across the spectrum at the strike before the bar's modes
+  dominate (Haaheim & Merkle 1999).
+- Guitar: bright, short broadband pick/pluck noise.
+
+The layer costs little CPU: a few band filters for the first tens of ms of a note.
 
 ## What is on this branch
 
 Playback, analysis and measurement are built and tested; nothing uses it yet: no model has
 `noise` data, so every instrument still plays the hand-set knock.
 
-- `src/audio/noise-layer.ts`: `NoiseLayer` (seven octave-band levels from 125 Hz to 8 kHz, attack,
-  decay), `noiseBands` (RBJ band-pass, Q √2, level norm from the filter's exact digital noise gain),
-  `noiseLayerSamples`, `noiseLayerPeak`, `seededNoise`.
-- `src/audio/measured.ts`: optional `noise` on anchors (interpolated, packed as
-  `[attack, decay, ...levels]`), played by `measuredSamples` and `measuredVoice` instead of the
-  hammer when present.
-- `src/audio/measured-worklet.ts`, `src/audio/voices.ts`: the noise in the worklet (one LCG stream
-  per band, the same as `noiseLayerSamples`, so it plays the same samples as the offline render) and
-  the oscillator fallback (the short noise layer is rendered once into a small buffer, one source
-  node, the same samples and level as `measuredSamples`).
-- `tools/measure/analyze.ts`: `measureNoise`. Each partial is tracked in short frames, its complex
-  amplitude smoothed with a local cubic and rebuilt with Hermite interpolation and subtracted from
-  the recording (tracking the partials from the recording, not the anchor's fitted decays, keeps
-  the subtraction error far below the noise — the anchor's decay fits are a few % off, tens of dB
-  above a quiet noise layer). The residual is run through the synth's own band filters; the
-  envelope (attack, decay) is fitted to the burst, and the band levels come from one pooled NNLS
-  solve against the calibrated band coupling matrix.
-- `tools/measure/model.ts`: `smoothNoise`, and `--hammer` in derive scales noise;
-  `tools/measure/cli.ts`: analyze smooths noise before thinning.
+- `src/audio/noise-layer.ts`: `NoiseLayer` (seven octave bands, 125 Hz to 8 kHz, each with its own
+  `level`, `attack` and `decay` — a mallet tap dies fast in the high bands while a low thump rings
+  longer), `noiseBands` (RBJ band-pass, Q √2, exact digital noise-gain normalisation),
+  `noiseLayerSamples`, `noiseLayerPeak`, `noiseLayerSeconds`, `seededNoise`.
+- `src/audio/measured.ts`: optional per-band `noise` on anchors, interpolated per band (levels
+  linear, attack/decay log) and packed as `[attack, decay, level] x 7`; old 9-number layers are
+  read as a shared attack/decay. Played by `measuredSamples` and `measuredVoice` instead of the
+  hammer knock when present.
+- `src/audio/measured-worklet.ts`, `src/audio/voices.ts`: the noise in the worklet (per-band
+  envelope, one LCG stream per band, sample-identical to `noiseLayerSamples`) and the oscillator
+  fallback (the short layer is rendered once into a buffer, the same samples and level as
+  `measuredSamples`).
+- `tools/measure/analyze.ts`: `measureNoise`. It finds the strike in the segment, tracks each
+  partial's complex amplitude in short frames (frame length adapts to the partial spacing), refines
+  each partial's frequency from its track's phase slope, smooths the track and subtracts the
+  partial in the time domain; the residual goes through the synth's own band filters. Attack and
+  decay per band are fitted by alternating fits on the measured band powers (mapped through the
+  calibrated band coupling matrix), with the per-band decay constrained to 2.5× the shared fit;
+  bands too quiet to fit take their level from neighbouring bands.
+- `tools/measure/model.ts`: `smoothNoise` (per-band median over neighbouring notes of the same
+  take), and `--hammer` in derive scales noise.
+- `tools/measure/cli.ts`: analyze smooths noise before thinning.
 
 Playback is sample-consistent across the three generators. `measuredVoice` renders the noise's real
 peak for the note's level.
 
 ## Accuracy and limits of the measurement
 
-Measured on rendered notes (see the `measureNoise` tests in `tests/noise-layer.test.ts`):
+Tested on rendered notes (`tests/noise-layer.test.ts`):
 
-- Decay: within about 5–15 % on clean noise bursts, within our ±30 % target in the modal round
-  trip; the envelope fit is the robust part.
-- Total noise energy: within 1.5–4 dB over the whole layer.
-- Individual band levels: **noisy on a single note**. A burst with a 0.08 s decay holds an
-  effective ~6 ms of energy, and the seven Q-√2 octave bands overlap, so a single realization only
-  supports a per-band estimate with several dB of spread (sometimes a small band clips to zero in
-  the NNLS solve and is filled from its neighbours). This is a sampling limit, not a bias: the
-  pooled estimate is unbiased (checked over 20 seeds with longer decays: mean error ≈ 0 dB, sd
-  1–4 dB). `smoothNoise` (median of neighbouring notes) is what keeps a finished model's band
-  levels stable; per-note tests hold to the accuracy a single burst supports.
+- Envelope: the shared fit recovers decay within about 10–15 % on clean bursts; per-band decays
+  are constrained around it.
+- Total noise energy: within ~1.5–4 dB for a rendered note, ~5 dB on a dense piano note.
+- Individual quiet bands are the documented single-burst limit: a short burst holds few
+  independent samples per band and the Q-√2 octave bands overlap, so a single note's per-band level
+  can be off by 10–15 dB where the band is quiet. `smoothNoise` over neighbouring notes is what
+  stabilises a finished model.
+
+Real recordings: the partial tracker can leave a small tonal residue on real takes (frequency
+drift, unmodelled modes/beating), which the measurement cannot always tell from noise; hence
+`smoothNoise` and the sanity checks are part of the pipeline, and the re-measure of marimba and
+Salamander has to be checked by ear.
 
 ## Next
 
-- Re-measure marimba and Salamander with the commands in their model headers, run
-  `check:clicks -- --all`, `check:cut` and `check:measured-cpu`, listen, then update the golden
-  values in `tests/piano.test.ts` and render old/new A/B WAVs.
+- Re-measure marimba and Salamander, run `check:clicks -- --all`, `check:cut` and
+  `check:measured-cpu`, listen, then update the golden values in `tests/piano.test.ts` and render
+  old/new A/B WAVs.
 - Update `docs/measured-instruments.md` (knock descriptions).
 
 The full handoff plan, with its amendment, is in `.handoff/plan.md` on this branch.

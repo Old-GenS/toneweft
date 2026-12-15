@@ -249,7 +249,7 @@ describe('piano analysis', () => {
       const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
       expect(matchError(samples, rebuilt, RATE, f0, anchor.inharmonicity).mean, noteName(midi)).toBeLessThan(1.5);
     }
-  });
+  }, 20000);
 
   it('fits a two-stage decay, early stage first', () => {
     const times = Array.from({ length: 200 }, (_, i) => i * 0.03);

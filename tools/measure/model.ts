@@ -4,6 +4,7 @@
 import type { MeasuredAnchor, MeasuredModel } from '../../src/audio/measured.ts';
 import type { NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
+import { NOISE_MAX_DECAY, NOISE_MIN_ATTACK, NOISE_MIN_DECAY } from '../../src/audio/noise-layer.ts';
 
 /** Anchors that rebuild worse than this many dB are left out of the model. */
 export const LEAVE_OUT_DB = 10;
@@ -79,18 +80,18 @@ export function smoothNoise(anchors: MeasuredAnchor[], semitones: number): Measu
       (other) => other.velocity === anchor.velocity && Math.abs(other.midi - anchor.midi) <= semitones && other.noise,
     );
     const noises = near.map((other) => other.noise!);
-    const levels = anchor.noise.levels.map((_, j) => {
-      const db = noises.map((n) => 20 * Math.log10(Math.max(n.levels[j] ?? 0, 1e-12)));
-      return 10 ** (median(db) / 20);
+    const bands = anchor.noise.bands.map((band, j) => {
+      const specs = noises.map((n) => n.bands[j]).filter((b): b is NonNullable<typeof b> => !!b);
+      const heard = specs.filter((b) => b.level > 0);
+      if (heard.length === 0) return band;
+      const db = heard.map((b) => 20 * Math.log10(Math.max(b.level, 1e-12)));
+      return {
+        level: 10 ** (median(db) / 20),
+        attack: Math.min(0.2, Math.max(NOISE_MIN_ATTACK, median(heard.map((b) => b.attack)))),
+        decay: Math.min(NOISE_MAX_DECAY, Math.max(NOISE_MIN_DECAY, median(heard.map((b) => b.decay)))),
+      };
     });
-    return {
-      ...anchor,
-      noise: {
-        levels,
-        attack: median(noises.map((n) => n.attack)),
-        decay: median(noises.map((n) => n.decay)),
-      },
-    };
+    return { ...anchor, noise: { bands } };
   });
 }
 
@@ -145,7 +146,9 @@ export function deriveModel(model: MeasuredModel, name: string, source: string, 
         ...a,
         inharmonicity: a.inharmonicity * (o.stiffness ?? 1),
         hammer: { ...a.hammer, level: a.hammer.level * (o.hammer ?? 1) },
-        ...(a.noise ? { noise: { ...a.noise, levels: a.noise.levels.map((level) => level * (o.hammer ?? 1)) } } : {}),
+        ...(a.noise
+          ? { noise: { bands: a.noise.bands.map((b) => ({ ...b, level: b.level * (o.hammer ?? 1) })) } }
+          : {}),
         ...(o.ratios && a.ratios ? { ratios: a.ratios.map((r, i) => o.ratios![i] ?? r).slice(0, kept.length) } : a.ratios ? { ratios: a.ratios.slice(0, kept.length) } : {}),
         partials: kept.map((p, i) => {
           const n = i + 1;

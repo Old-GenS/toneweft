@@ -5,7 +5,7 @@
 
 import type { MeasuredAnchor, MeasuredPartial } from '../../src/audio/measured.ts';
 import { DEFAULT_PIANO, partialHz, measuredAnchorAt, pianoStrings, stringShare } from '../../src/audio/measured.ts';
-import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, type NoiseLayer } from '../../src/audio/noise-layer.ts';
+import { NOISE_BANDS_HZ, NOISE_MAX_DECAY, NOISE_MIN_ATTACK, NOISE_MIN_DECAY, noiseBands, noiseLayerSamples, type NoiseBandLayer, type NoiseLayer } from '../../src/audio/noise-layer.ts';
 import { fft, fitLine, hann, median, nextPow2, peakIn, spectrum } from './dsp.ts';
 import { noteHz, noteName } from './notes.ts';
 
@@ -363,12 +363,10 @@ export function pitchCents(samples: Float32Array, sampleRate: number, midi: numb
 
 // ---------------------------------------------------------------------------------------------
 // Measured noise layer: the part of a note's attack that is not its partials. Each partial's
-// complex amplitude is tracked in short frames, smoothed over time and subtracted from the
-// recording; what is left is filtered through the synth's own band filters, and the noise layer's
-// band levels and envelope (attack, decay) are fitted to that. Tracking the partials this way,
-// instead of subtracting the anchor's fitted partial model, keeps the subtraction error far below
-// the noise: the anchor's fitted decays are a few percent off, which is tens of dB above a quiet
-// noise layer.
+// complex amplitude is tracked in short frames (with its frequency refined from the track's phase
+// slope), smoothed over time and subtracted from the recording; what is left is filtered through
+// the synth's own band filters, and each band's level and envelope (attack, decay) is fitted to
+// that. Per band, because a mallet tap dies away in the high bands while a low thump rings longer.
 
 /** A partial of the note to remove before measuring its noise, in the recording's amplitude units. */
 export interface NoisePartial {
@@ -393,7 +391,9 @@ const measureCache = new Map<number, (MeasureBand | null)[]>();
 function measureFilters(sampleRate: number): (MeasureBand | null)[] {
   const cached = measureCache.get(sampleRate);
   if (cached) return cached;
-  const levelOne: NoiseLayer = { levels: NOISE_BANDS_HZ.map(() => 1), attack: 0.0015, decay: 1e6 };
+  const levelOne: NoiseLayer = {
+    bands: NOISE_BANDS_HZ.map(() => ({ level: 1, attack: 0.0015, decay: 1e6 })),
+  };
   const built = noiseBands(levelOne, sampleRate);
   const out: (MeasureBand | null)[] = NOISE_BANDS_HZ.map(() => null);
   for (const band of built) {
@@ -407,9 +407,8 @@ function measureFilters(sampleRate: number): (MeasureBand | null)[] {
 const couplingCache = new Map<number, number[][]>();
 
 /**
- * C[i][j] is the steady power in measure band i from noise band j alone at level 1, measured by
- * running noiseLayerSamples through the same filters the synth uses. The noise bands are
- * independent streams, so a mix at levels L_k has band-i power Σ_k C[i][k]·L_k².
+ * C[i][j] is the steady power in measure band i from noise band j alone at level 1. The noise bands
+ * are independent streams, so a mix at levels L_k has band-i power Σ_k C[i][k]·L_k².
  */
 function noiseCoupling(sampleRate: number): number[][] {
   const cached = couplingCache.get(sampleRate);
@@ -420,8 +419,10 @@ function noiseCoupling(sampleRate: number): number[][] {
   const from = Math.round(0.2 * sampleRate);
   const matrix: number[][] = Array.from({ length: bands }, () => Array(bands).fill(0));
   for (let j = 0; j < bands; j += 1) {
-    const levels = NOISE_BANDS_HZ.map((_, k) => (k === j ? 1 : 0));
-    const signal = noiseLayerSamples({ levels, attack: 0.0015, decay: 1e6 }, sampleRate, 1 + j, length);
+    const layer: NoiseLayer = {
+      bands: NOISE_BANDS_HZ.map((_, k) => ({ level: k === j ? 1 : 0, attack: 0.0015, decay: 1e6 })),
+    };
+    const signal = noiseLayerSamples(layer, sampleRate, 1 + j, length);
     for (let i = 0; i < bands; i += 1) {
       const band = filters[i];
       if (!band) continue;
@@ -470,15 +471,9 @@ function solveLinear(a: number[][], b: number[]): number[] {
   return x;
 }
 
-/** Non-negative least squares (Lawson-Hanson): min ||M x − p||, x ≥ 0. */
-function nnlsMatrix(m: number[][], g: number[][], p: number[]): number[] {
-  const size = m.length;
-  const c = Array(size).fill(0);
-  for (let j = 0; j < size; j += 1) {
-    let sum = 0;
-    for (let i = 0; i < size; i += 1) sum += m[i][j] * p[i];
-    c[j] = sum;
-  }
+/** Non-negative least squares from the normal equations: min ½ xᵀg x − cᵀx, x ≥ 0. */
+function nnlsSolve(g: number[][], c: number[]): number[] {
+  const size = c.length;
   const x = Array(size).fill(0);
   const passive = Array(size).fill(false);
   for (let outer = 0; outer < 50; outer += 1) {
@@ -521,6 +516,18 @@ function nnlsMatrix(m: number[][], g: number[][], p: number[]): number[] {
     }
   }
   return x.map((v) => Math.max(0, v));
+}
+
+/** Non-negative least squares (Lawson-Hanson): min ||M x − p||, x ≥ 0. */
+function nnlsMatrix(m: number[][], g: number[][], p: number[]): number[] {
+  const size = m.length;
+  const c = Array(size).fill(0);
+  for (let j = 0; j < size; j += 1) {
+    let sum = 0;
+    for (let i = 0; i < size; i += 1) sum += m[i][j] * p[i];
+    c[j] = sum;
+  }
+  return nnlsSolve(g, c);
 }
 
 const gramCache = new Map<number, number[][]>();
@@ -569,11 +576,31 @@ const NOISE_SECONDS = 1.2;
 const NOISE_FRAME_SECONDS = 0.0107;
 const ENV_SUBS = 16;
 
+/** Index of the strike in a note segment, which starts a few ms before it (0 when unsure). */
+function estimateStrike(samples: Float32Array, sampleRate: number): number {
+  const win = Math.max(1, Math.round(0.002 * sampleRate));
+  const first = Math.max(1, Math.round(0.001 * sampleRate));
+  let maxHead = 0;
+  let maxAll = 0;
+  for (let i = 0; i < Math.min(samples.length, Math.round(0.05 * sampleRate)); i += 1) {
+    const a = Math.abs(samples[i]);
+    if (a > maxAll) maxAll = a;
+    if (i < first && a > maxHead) maxHead = a;
+  }
+  if (!(maxAll > 0)) return 0;
+  // No quiet lead-in: the note starts at the segment head (as the synthetic test renders do).
+  if (maxHead > maxAll * 0.02) return 0;
+  const threshold = maxAll * 0.02;
+  for (let i = 0; i < samples.length; i += 1) if (Math.abs(samples[i]) > threshold) return i;
+  return 0;
+}
+
 /**
- * Subtracts every partial from the start of the recording (up to NOISE_SECONDS): a per-frame
- * complex fit tracks each partial's amplitude and phase, a local quadratic smooths the track
- * (suppressing the noise the fit absorbs and following slow beating), and cubic Hermite
- * interpolation rebuilds the partial's waveform, which is then subtracted. Returns the residual.
+ * Subtracts every partial from the start of a note that begins at its strike (up to NOISE_SECONDS):
+ * a per-frame complex fit tracks each partial's amplitude and phase, refines its frequency from the
+ * slope of that phase, smooths the track with a local cubic (suppressing absorbed noise and
+ * following slow beating) and rebuilds the partial with cubic Hermite interpolation. Returns the
+ * residual.
  */
 function subtractPartials(
   samples: Float32Array,
@@ -583,7 +610,10 @@ function subtractPartials(
 ): Float64Array {
   const total = Math.min(samples.length, Math.ceil(seconds * sampleRate));
   const residual = Float64Array.from(samples.subarray(0, total));
-  const live = partials.filter((p) => p.amp > 1e-6 && p.hz > 0 && p.hz < 0.45 * sampleRate);
+  const audible = partials.filter((p) => p.amp > 1e-6 && p.hz > 0 && p.hz < 0.45 * sampleRate);
+  const loudest = audible.reduce((m, p) => Math.max(m, p.amp), 0);
+  // Partials more than ~54 dB under the loudest move the residual far too little to matter.
+  const live = audible.filter((p) => p.amp > loudest * 0.002);
   const P = live.length;
   if (P === 0) return residual;
   // The frame has to resolve the partials from each other: for a very low note (partials a few tens
@@ -656,13 +686,56 @@ function subtractPartials(
       const ph = ((2 * Math.PI * live[p].hz) / sampleRate) * s;
       const cs = Math.cos(ph);
       const sn = Math.sin(ph);
-      // Z = (ac - i as) e^{-i w s}: coefficient of e^{i w n}.
+      // Z = (ac - i as) e^{-i w s}: the coefficient of e^{i w n}.
       trackRe[p][fi] = ac * cs - as * sn;
       trackIm[p][fi] = -(ac * sn + as * cs);
     }
   }
 
-  // Smooth each complex track with a local quadratic (tricube weights) and take its derivative.
+  // Refine each partial's frequency from the slope of its track's phase (the analyzer's modal
+  // frequencies can be a hertz off, and at that error the phase rotates too fast for the smoothing
+  // below to follow the envelope), then de-rotate the track by the phase drift.
+  const refinedOm: number[] = [];
+  for (let p = 0; p < P; p += 1) {
+    const zr = trackRe[p];
+    const zi = trackIm[p];
+    let sw = 0, st = 0, sp = 0, stt = 0, stp = 0;
+    let prev = 0;
+    let hasPrev = false;
+    for (let f = 0; f < frameCount; f += 1) {
+      const amp2 = zr[f] * zr[f] + zi[f] * zi[f];
+      if (amp2 < 1e-14) continue;
+      let ph = Math.atan2(zi[f], zr[f]);
+      if (!hasPrev) {
+        hasPrev = true;
+        prev = ph;
+      } else {
+        while (ph - prev > Math.PI) ph -= 2 * Math.PI;
+        while (ph - prev < -Math.PI) ph += 2 * Math.PI;
+      }
+      prev = ph;
+      const t = (frames[f] + (n - 1) / 2) / sampleRate;
+      sw += amp2;
+      st += amp2 * t;
+      sp += amp2 * ph;
+      stt += amp2 * t * t;
+      stp += amp2 * t * ph;
+    }
+    const slope = (sw * stp - st * sp) / Math.max(1e-30, sw * stt - st * st);
+    refinedOm.push(((2 * Math.PI * live[p].hz) / sampleRate) + slope / sampleRate);
+    for (let f = 0; f < frameCount; f += 1) {
+      const t = (frames[f] + (n - 1) / 2) / sampleRate;
+      const ph = slope * t;
+      const cs = Math.cos(ph);
+      const sn = Math.sin(ph);
+      const a = zr[f];
+      const b = zi[f];
+      zr[f] = a * cs + b * sn;
+      zi[f] = b * cs - a * sn;
+    }
+  }
+
+  // Smooth each complex track with a local cubic (tricube weights) and take its derivative.
   const W = TRACK_SMOOTH_NODES;
   const nodeValRe: Float64Array[] = [];
   const nodeValIm: Float64Array[] = [];
@@ -676,21 +749,9 @@ function subtractPartials(
     for (let f = 0; f < frameCount; f += 1) {
       const lo = Math.max(0, f - W);
       const hi = Math.min(frameCount - 1, f + W);
-      let s0 = 0;
-      let s1 = 0;
-      let s2 = 0;
-      let s3 = 0;
-      let s4 = 0;
-      let s5 = 0;
-      let s6 = 0;
-      let br = 0;
-      let br1 = 0;
-      let br2 = 0;
-      let br3 = 0;
-      let bi = 0;
-      let bi1 = 0;
-      let bi2 = 0;
-      let bi3 = 0;
+      let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0, s6 = 0;
+      let br = 0, br1 = 0, br2 = 0, br3 = 0;
+      let bi = 0, bi1 = 0, bi2 = 0, bi3 = 0;
       for (let k = lo; k <= hi; k += 1) {
         const x = k - f;
         const ww = (1 - Math.abs(x / (W + 1)) ** 3) ** 3;
@@ -749,7 +810,7 @@ function subtractPartials(
     for (let p = 0; p < P; p += 1) {
       const zr = h00 * nodeValRe[p][f0] + h10 * dt * nodeDerRe[p][f0] + h01 * nodeValRe[p][f0 + 1] + h11 * dt * nodeDerRe[p][f0 + 1];
       const zi = h00 * nodeValIm[p][f0] + h10 * dt * nodeDerIm[p][f0] + h01 * nodeValIm[p][f0 + 1] + h11 * dt * nodeDerIm[p][f0 + 1];
-      const ph = ((2 * Math.PI * live[p].hz) / sampleRate) * nn;
+      const ph = refinedOm[p] * nn;
       model += zr * Math.cos(ph) - zi * Math.sin(ph);
     }
     residual[nn] -= model * ramp;
@@ -758,10 +819,10 @@ function subtractPartials(
 }
 
 /**
- * Measures a note's noise layer: the partials are subtracted from the recording (subtractPartials),
- * the residual is run through the synth's own band filters, and the band levels and envelope
- * (attack, decay) are fitted to it. Returns null when there is too little noise above the floor or
- * it is more than 70 dB under the loudest partial.
+ * Measures a note's noise layer: partials are subtracted from the recording, the residual is run
+ * through the synth's own band filters, and each band's level and envelope (attack, decay) are
+ * fitted to it. Returns null when there is too little noise above the floor or it is more than
+ * 70 dB under the loudest partial.
  */
 export function measureNoise(
   samples: Float32Array,
@@ -771,11 +832,9 @@ export function measureNoise(
   referenceAmp: number,
 ): NoiseLayer | null {
   if (!(referenceAmp > 0)) return null;
-  const start = Math.max(0, Math.round(strike));
+  const start = strike > 0 ? Math.min(samples.length - 1, Math.round(strike)) : estimateStrike(samples, sampleRate);
   const source = samples.subarray(start);
   const residual = subtractPartials(source, sampleRate, partials, NOISE_SECONDS);
-  // A note whose partials could not be tracked (very low, densely spaced partials make the frame
-  // basis ill-conditioned) leaves a residual as large as the note itself: report nothing instead.
   let sourceEnergy = 0;
   let residualEnergy = 0;
   for (let i = 0; i < residual.length; i += 1) {
@@ -821,7 +880,6 @@ export function measureNoise(
   if (frameCount < 4) return null;
   const frameTimes = frameStarts.map((s) => (s + n / 2) / sampleRate);
 
-  // Measured band power per frame, through the synth's own band filters.
   const framePower: number[][] = [];
   for (let f = 0; f < frameCount; f += 1) {
     const s = frameStarts[f];
@@ -846,14 +904,15 @@ export function measureNoise(
   const cleanTotal = clean.map((row) => row.reduce((s, v) => s + v, 0));
   const rawTotal = framePower.map((row) => row.reduce((s, v) => s + v, 0));
   const peakRaw = Math.max(...rawTotal);
+  if (!(peakRaw > 0) || peakRaw <= floorTotal * 10 ** (6 / 10)) return null;
+
+  const xFrames = clean.map((row) => nnlsMatrix(coupling, gram, row));
   let peakFrame = 0;
   for (let i = 1; i < frameCount; i += 1) if (cleanTotal[i] > cleanTotal[peakFrame]) peakFrame = i;
-  const peakTotal = cleanTotal[peakFrame];
-  if (!(peakTotal > 0) || peakRaw <= floorTotal * 10 ** (6 / 10)) return null;
-  const peakX = nnlsMatrix(coupling, gram, clean[peakFrame]).reduce((s, v) => s + v, 0);
-  if (10 * Math.log10(peakX / (referenceAmp * referenceAmp) + 1e-30) < -70) return null;
+  const peakX = xFrames[peakFrame].reduce((s, v) => s + v, 0);
+  if (!(peakX > 0) || 10 * Math.log10(peakX / (referenceAmp * referenceAmp) + 1e-30) < -70) return null;
 
-  // Fit the envelope: mean of e(t)² over each frame window, at sub-samples across the window.
+  // Envelope model shared by the fit: mean of e(t)² over a frame window, at sub-samples across it.
   const subTimes: Float64Array[] = frameStarts.map((s) => {
     const times = new Float64Array(ENV_SUBS);
     for (let k = 0; k < ENV_SUBS; k += 1) times[k] = (s + ((k + 0.5) * n) / ENV_SUBS) / sampleRate;
@@ -861,7 +920,7 @@ export function measureNoise(
   });
   const subWeights: Float64Array[] = frameStarts.map(() => {
     const wts = new Float64Array(ENV_SUBS);
-    const span = n / ENV_SUBS; // samples each sub-sample stands for
+    const span = n / ENV_SUBS;
     for (let k = 0; k < ENV_SUBS; k += 1) {
       const pos = ((k + 0.5) * n) / ENV_SUBS - 0.5;
       const i0 = Math.min(n - 2, Math.max(0, Math.floor(pos)));
@@ -885,80 +944,198 @@ export function measureNoise(
     }
     return sum / sumW2;
   };
-  const fitFrames: number[] = [];
-  for (let i = 0; i < frameCount; i += 1) if (cleanTotal[i] > peakTotal * 1e-2) fitFrames.push(i);
-  if (fitFrames.length < 3) return null;
-  const logTotal = fitFrames.map((i) => Math.log(cleanTotal[i]));
-  let bestA = 0.0015;
-  let bestD = 0.05;
-  let bestScore = Infinity;
   const attackGrid = [0.0015, 0.002, 0.0025, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.01, 0.012, 0.015, 0.02, 0.03];
+  const decayGrid = Array.from({ length: 40 }, (_, kd) => 0.005 * 10 ** ((kd / 39) * Math.log10(1 / 0.005)));
+  // Cache the envelope shape for every grid point on every frame once (shared by all bands).
+  const hGrid: Float64Array[] = [];
   for (const A of attackGrid) {
-    for (let kd = 0; kd < 40; kd += 1) {
-      const D = 0.005 * 10 ** ((kd / 39) * Math.log10(1 / 0.005));
-      const logs: number[] = [];
-      const wts: number[] = [];
-      let wsum = 0;
-      let mean = 0;
-      for (let q = 0; q < fitFrames.length; q += 1) {
-        const h = env2Mean(A, D, fitFrames[q]);
-        if (!(h > 0)) continue;
-        const v = logTotal[q] - Math.log(h);
-        const ww = cleanTotal[fitFrames[q]];
-        logs.push(v);
-        wts.push(ww);
-        wsum += ww;
-        mean += ww * v;
-      }
-      if (logs.length < 3 || !(wsum > 0)) continue;
-      mean /= wsum;
-      let err = 0;
-      for (let i = 0; i < logs.length; i += 1) err += wts[i] * (logs[i] - mean) ** 2;
-      if (err < bestScore) {
-        bestScore = err;
-        bestA = A;
-        bestD = D;
-      }
+    for (const D of decayGrid) {
+      const h = new Float64Array(frameCount);
+      for (let f = 0; f < frameCount; f += 1) h[f] = env2Mean(A, D, f);
+      hGrid.push(h);
     }
   }
 
-  // Band levels: frame power p_i(f) equals h_f × Σ_k C[i][k]·L_k², so p_i(f)/h_f is an unbiased
-  // estimate of the stationary band power. Average it over every frame the fitted envelope is still
-  // significant in (more of the burst, so more independent samples), then one NNLS solve.
-  const hAll = frameTimes.map((_, f) => env2Mean(bestA, bestD, f));
-  const hMax = Math.max(...hAll);
-  const levelFrames: number[] = [];
-  for (let f = 0; f < frameCount; f += 1) if (hAll[f] > hMax * 1e-3) levelFrames.push(f);
-  const pooled = Array(bands).fill(0);
-  for (const f of levelFrames) {
-    for (let j = 0; j < bands; j += 1) pooled[j] += clean[f][j] / hAll[f];
+  // Per-frame NNLS is noisy; a short [1, 2, 1]/4 smoothing over time stabilises each band's level
+  // curve before its envelope is fitted (the fitted h is used for the pooled level solve below).
+  const smoothX: number[][] = frameStarts.map((_, f) =>
+    Array.from({ length: bands }, (_, j) => {
+      const prev = xFrames[Math.max(0, f - 1)][j];
+      const next = xFrames[Math.min(frameCount - 1, f + 1)][j];
+      return (prev + 2 * xFrames[f][j] + next) / 4;
+    }),
+  );
+  // Level and envelope estimation is an alternating fit on the measured band powers themselves
+  // (not on per-frame NNLS solutions, which are too noisy to fit an envelope to):
+  //   p_i(f) = Σ_k C[i][k] · L_k² · h_k(f),   h_k = env2Mean(attack_k, decay_k).
+  // Start with one shared envelope for all bands, then refit each band against the others'
+  // modelled contribution and solve the levels jointly; two rounds suffice.
+  const fitEnvelope = (series: number[], allowed: (idx: number) => boolean): { idx: number; err: number } | null => {
+    let peak = 0;
+    for (const v of series) peak = Math.max(peak, v);
+    if (!(peak > 0)) return null;
+    const fitFrames: number[] = [];
+    for (let f = 0; f < frameCount; f += 1) if (series[f] > peak * 1e-2) fitFrames.push(f);
+    if (fitFrames.length < 3) return null;
+    const logY = fitFrames.map((f) => Math.log(series[f]));
+    let bestIdx = -1;
+    let bestErr = Infinity;
+    for (let gi = 0; gi < hGrid.length; gi += 1) {
+      if (!allowed(gi)) continue;
+      const h = hGrid[gi];
+      let wsum = 0;
+      let mean = 0;
+      for (let q = 0; q < fitFrames.length; q += 1) {
+        const hv = h[fitFrames[q]];
+        if (!(hv > 0)) continue;
+        const v = logY[q] - Math.log(hv);
+        const ww = series[fitFrames[q]];
+        wsum += ww;
+        mean += ww * v;
+      }
+      if (!(wsum > 0)) continue;
+      mean /= wsum;
+      let err = 0;
+      for (let q = 0; q < fitFrames.length; q += 1) {
+        const hv = h[fitFrames[q]];
+        if (!(hv > 0)) continue;
+        const v = logY[q] - Math.log(hv);
+        const ww = series[fitFrames[q]];
+        err += ww * (v - mean) ** 2;
+      }
+      if (err < bestErr) {
+        bestErr = err;
+        bestIdx = gi;
+      }
+    }
+    return bestIdx >= 0 ? { idx: bestIdx, err: bestErr } : null;
+  };
+  const attackOf = (idx: number): number => attackGrid[Math.floor(idx / decayGrid.length)];
+  const decayOf = (idx: number): number => decayGrid[idx % decayGrid.length];
+
+  const sharedFit = fitEnvelope(cleanTotal, () => true);
+  if (!sharedFit) return null;
+  const sharedDecay = decayOf(sharedFit.idx);
+  // Per band, the decay is kept within 2.5 x of the shared fit's: a single short burst does not
+  // hold enough independent samples to tell an octave band's decay to better than that.
+  const allowedDecay = (idx: number): boolean => {
+    const d = decayOf(idx);
+    return d >= sharedDecay / 2.5 && d <= sharedDecay * 2.5;
+  };
+  const hCur: Float64Array[] = Array.from({ length: bands }, () => hGrid[sharedFit.idx]);
+  const attCur: number[] = Array.from({ length: bands }, () => attackOf(sharedFit.idx));
+  const decCur: number[] = Array.from({ length: bands }, () => decayOf(sharedFit.idx));
+  const bandValid: boolean[] = Array(bands).fill(true);
+
+  const solveLevels = (): number[] => {
+    const active = bandValid.map((v, j) => (v ? j : -1)).filter((j) => j >= 0);
+    const hh: number[][] = active.map((j) => active.map((k) => {
+      let sum = 0;
+      const hj = hCur[j];
+      const hk = hCur[k];
+      for (let f = 0; f < frameCount; f += 1) sum += hj[f] * hk[f];
+      return sum;
+    }));
+    const cVec = active.map((j) => {
+      const hj = hCur[j];
+      let sum = 0;
+      for (let f = 0; f < frameCount; f += 1) {
+        if (!(hj[f] > 0)) continue;
+        let pj = 0;
+        for (let i = 0; i < bands; i += 1) pj += coupling[i][j] * clean[f][i];
+        sum += hj[f] * pj;
+      }
+      return sum;
+    });
+    const gReg = active.map((j, a2) => active.map((k, b2) => gram[j][k] * hh[a2][b2]));
+    // A light smoothness prior on the band levels (adjacent octave bands should not jump wildly)
+    // keeps the ill-conditioned overlap matrix from clipping a quiet band to zero.
+    let scale = 0;
+    for (let a2 = 0; a2 < active.length; a2 += 1) scale += gReg[a2][a2];
+    scale /= Math.max(1, active.length);
+    const lambda = scale * 0.02;
+    for (let a2 = 0; a2 < active.length; a2 += 1) {
+      const j = active[a2];
+      gReg[a2][a2] += 2 * lambda;
+      if (a2 > 0) {
+        gReg[a2][a2 - 1] -= lambda;
+        gReg[a2 - 1][a2] -= lambda;
+      }
+      if (a2 < active.length - 1) {
+        gReg[a2][a2 + 1] -= lambda;
+        gReg[a2 + 1][a2] -= lambda;
+        gReg[a2][a2] += 2 * lambda;
+      }
+      void j;
+    }
+    const xUsed = nnlsSolve(gReg, cVec);
+    const x: number[] = Array(bands).fill(0);
+    active.forEach((j, idx) => { x[j] = Math.max(0, xUsed[idx]); });
+    return x;
+  };
+
+  let x = solveLevels();
+  for (let round = 0; round < 2; round += 1) {
+    for (let k = 0; k < bands; k += 1) {
+      let cjj = 0;
+      for (let i = 0; i < bands; i += 1) cjj += coupling[i][k] * coupling[i][k];
+      if (!(cjj > 0)) continue;
+      const series: number[] = [];
+      for (let f = 0; f < frameCount; f += 1) {
+        let dot = 0;
+        for (let i = 0; i < bands; i += 1) {
+          let other = 0;
+          for (let m = 0; m < bands; m += 1) {
+            if (m === k || !bandValid[m]) continue;
+            other += coupling[i][m] * x[m] * hCur[m][f];
+          }
+          dot += coupling[i][k] * (clean[f][i] - other);
+        }
+        series.push(Math.max(0, dot / cjj));
+      }
+      const fit = fitEnvelope(series, allowedDecay);
+      if (fit) {
+        hCur[k] = hGrid[fit.idx];
+        attCur[k] = attackOf(fit.idx);
+        decCur[k] = decayOf(fit.idx);
+        bandValid[k] = true;
+      } else {
+        bandValid[k] = false;
+      }
+    }
+    x = solveLevels();
   }
-  for (let j = 0; j < bands; j += 1) pooled[j] /= Math.max(1, levelFrames.length);
-  const xLevels = nnlsMatrix(coupling, gram, pooled);
-  // An ill-conditioned solve can clip a band to zero when its power is a small part of the mix;
-  // fill such a band from its nearest non-zero neighbours (in dB) rather than report silence.
-  const known = xLevels.map((v, j) => (v > 0 ? j : -1)).filter((j) => j >= 0);
-  if (known.length < 2) return null;
-  const filled = xLevels.slice();
+  const valid = x.filter((v) => v > 0).length;
+  if (valid < 2) return null;
+  const out: NoiseBandLayer[] = x.map((v, j) => {
+    if (!bandValid[j] || !(v > 0)) return { level: 0, attack: NOISE_MIN_ATTACK, decay: 0.05 };
+    return {
+      level: Math.sqrt(v) / referenceAmp,
+      attack: Math.max(NOISE_MIN_ATTACK, attCur[j]),
+      decay: Math.min(NOISE_MAX_DECAY, Math.max(NOISE_MIN_DECAY, Math.min(sharedDecay * 2.5, Math.max(sharedDecay / 2.5, decCur[j])))),
+    };
+  });
+  // Bands clipped to zero by the NNLS solve take their level from the nearest measured neighbours
+  // (in dB); fewer than two measured bands is no measurement at all.
+  const isKnown = (j: number): boolean => out[j].level > 0;
   for (let j = 0; j < bands; j += 1) {
-    if (filled[j] > 0) continue;
+    if (isKnown(j)) continue;
     let lo = j - 1;
-    while (lo >= 0 && xLevels[lo] <= 0) lo -= 1;
+    while (lo >= 0 && !isKnown(lo)) lo -= 1;
     let hi = j + 1;
-    while (hi < bands && xLevels[hi] <= 0) hi += 1;
-    if (lo < 0) filled[j] = xLevels[hi];
-    else if (hi >= bands) filled[j] = xLevels[lo];
-    else {
+    while (hi < bands && !isKnown(hi)) hi += 1;
+    if (lo >= 0 && hi < bands) {
       const t = (j - lo) / (hi - lo);
-      filled[j] = xLevels[lo] ** (1 - t) * xLevels[hi] ** t;
+      out[j].level = out[lo].level ** (1 - t) * out[hi].level ** t;
+      out[j].attack = out[lo].attack + (out[hi].attack - out[lo].attack) * t;
+      out[j].decay = Math.sqrt(out[lo].decay * out[hi].decay);
+    } else if (lo >= 0) {
+      out[j] = { ...out[lo] };
+    } else if (hi < bands) {
+      out[j] = { ...out[hi] };
     }
   }
-  const levels = filled.map((v) => Math.sqrt(Math.max(0, v)) / referenceAmp);
-  return {
-    levels,
-    attack: Math.max(0.0015, bestA),
-    decay: Math.min(1, Math.max(0.005, bestD)),
-  };
+  return { bands: out };
 }
 
 /**

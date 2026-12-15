@@ -6,7 +6,7 @@ import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
 import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
 import { seededNoise } from './noise';
-import { noiseLayerSamples } from './noise-layer';
+import { noiseLayerSamples, noiseLayerSeconds } from './noise-layer';
 
 export interface Voice {
   end: number;
@@ -495,9 +495,7 @@ export function playSynth(
           rise: 0.002,
           partials: plan.oscillators,
           knock: level > 0 ? { level, hz, decay, seed: midi } : null,
-          noise: plan.noise
-            ? { bands: plan.noise.bands, attack: plan.noise.attack, decay: plan.noise.decay, seed: 29 + midi }
-            : null,
+          noise: plan.noise ? { bands: plan.noise.bands, seed: 29 + midi } : null,
           sampleRate: ctx.sampleRate,
         },
       });
@@ -535,15 +533,15 @@ export function playSynth(
           collected.nodes.push(stage);
         }
       }
-      if (plan.noise && plan.noise.layer.levels.some((level) => level > 0)) {
-        // The noise layer is short (attack + 1.2 x decay, about 100 ms), so it is rendered once into
+      if (plan.noise && plan.noise.layer.bands.some((band) => band.level > 0)) {
+        // The noise layer is short (each band's attack + 1.2 x decay), so it is rendered once into
         // a small buffer with the same samples as the offline render: one source node instead of a
-        // biquad and a gain per band, and the same attack, decay and level as measuredSamples.
+        // biquad and a gain per band, and the same per-band envelopes and levels as measuredSamples.
         const data = noiseLayerSamples(
           plan.noise.layer,
           ctx.sampleRate,
           29 + midi,
-          Math.ceil((plan.noise.attack + plan.noise.decay * 1.2) * ctx.sampleRate),
+          Math.ceil(noiseLayerSeconds(plan.noise.layer) * ctx.sampleRate),
         );
         if (data.length > 0) {
           const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);

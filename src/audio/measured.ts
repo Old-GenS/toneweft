@@ -10,8 +10,8 @@
 // noise-layer.ts keeps its .ts extension (Node cannot resolve the extensionless imports the rest
 // of src/ uses).
 
-import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, seededNoise } from './noise-layer.ts';
-import type { NoiseBand, NoiseLayer } from './noise-layer.ts';
+import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, noiseLayerSeconds, seededNoise } from './noise-layer.ts';
+import type { NoiseBand, NoiseBandLayer, NoiseLayer } from './noise-layer.ts';
 
 export { seededNoise };
 
@@ -114,8 +114,18 @@ function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): Measured
       : undefined;
   let noise: NoiseLayer | undefined;
   if (a.noise && b.noise) {
-    const levels = Array.from({ length: NOISE_BANDS_HZ.length }, (_, j) => lerp(a.noise!.levels[j] ?? 0, b.noise!.levels[j] ?? 0, t));
-    noise = { levels, attack: logLerp(a.noise.attack, b.noise.attack, t), decay: logLerp(a.noise.decay, b.noise.decay, t) };
+    const bands: NoiseBandLayer[] = [];
+    for (let j = 0; j < NOISE_BANDS_HZ.length; j += 1) {
+      const na = a.noise.bands[j];
+      const nb = b.noise.bands[j];
+      if (!na || !nb) continue;
+      bands.push({
+        level: lerp(na.level, nb.level, t),
+        attack: logLerp(na.attack, nb.attack, t),
+        decay: logLerp(na.decay, nb.decay, t),
+      });
+    }
+    if (bands.length > 0) noise = { bands };
   }
   return {
     midi: lerp(a.midi, b.midi, t),
@@ -368,7 +378,7 @@ export interface PackedMeasuredAnchor {
   cents: number;
   beat: number;
   hammer: [number, number, number];
-  /** [attack, decay, ...levels] when the anchor carries a measured noise layer. */
+  /** Per band [attack, decay, level] x 7 when the anchor carries a measured noise layer. */
   noise?: number[];
   partials: [number, number, number, number][];
 }
@@ -378,6 +388,21 @@ export interface PackedMeasuredModel {
   source: string;
   unison?: boolean;
   anchors: PackedMeasuredAnchor[];
+}
+
+/** Unpacks a noise layer: triples [attack, decay, level] per band; an old 9-number layer
+ *  ([attack, decay, ...levels]) is read as one shared attack and decay per band. */
+function unpackNoise(packed: number[]): NoiseLayer {
+  if (packed.length === 9) {
+    const attack = packed[0];
+    const decay = packed[1];
+    return { bands: packed.slice(2).map((level) => ({ level, attack, decay })) };
+  }
+  const bands: NoiseBandLayer[] = [];
+  for (let i = 0; i + 2 < packed.length; i += 3) {
+    bands.push({ attack: packed[i], decay: packed[i + 1], level: packed[i + 2] });
+  }
+  return { bands };
 }
 
 export function unpackMeasuredModel(packed: PackedMeasuredModel): MeasuredModel {
@@ -393,7 +418,7 @@ export function unpackMeasuredModel(packed: PackedMeasuredModel): MeasuredModel 
       cents: a.cents,
       beat: a.beat,
       hammer: { level: a.hammer[0], hz: a.hammer[1], decay: a.hammer[2] },
-      ...(a.noise === undefined ? {} : { noise: { levels: a.noise.slice(2), attack: a.noise[0], decay: a.noise[1] } }),
+      ...(a.noise === undefined ? {} : { noise: unpackNoise(a.noise) }),
       partials: a.partials.map(([amp, decay1, decay2, mix]) => ({ amp, decay1, decay2, mix })),
     })),
   };
@@ -414,7 +439,7 @@ export function packMeasuredModel(model: MeasuredModel): PackedMeasuredModel {
       cents: Number(a.cents.toFixed(1)),
       beat: Number(a.beat.toFixed(2)),
       hammer: [r(a.hammer.level), Math.round(a.hammer.hz), r(a.hammer.decay)],
-      ...(a.noise ? { noise: [r(a.noise.attack), r(a.noise.decay), ...a.noise.levels.map(r)] } : {}),
+      ...(a.noise ? { noise: a.noise.bands.flatMap((b) => [r(b.attack), r(b.decay), r(b.level)]) } : {}),
       partials: a.partials.map((p) => [r(p.amp), r(p.decay1), r(p.decay2), Number(p.mix.toFixed(2))]),
     })),
   };
@@ -451,7 +476,7 @@ export interface LiveOscillator {
 export interface MeasuredVoice {
   oscillators: LiveOscillator[];
   hammer: { level: number; hz: number; decay: number };
-  noise: { bands: NoiseBand[]; attack: number; decay: number; layer: NoiseLayer } | null;
+  noise: { bands: NoiseBand[]; layer: NoiseLayer } | null;
 }
 
 export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
@@ -503,12 +528,7 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
   if (anchor.noise) {
     // Render the same noise as measuredSamples over this 50 ms window, so the peak (and so the
     // note's level) is the same as the offline render's.
-    const noise = noiseLayerSamples(
-      anchor.noise,
-      sampleRate,
-      29 + midi,
-      Math.ceil((anchor.noise.attack + anchor.noise.decay * 1.2) * sampleRate),
-    );
+    const noise = noiseLayerSamples(anchor.noise, sampleRate, 29 + midi, Math.ceil(noiseLayerSeconds(anchor.noise) * sampleRate));
     for (let i = 0; i < noise.length && i < length; i += 1) out[i] += noise[i];
   }
   let peak = 0;
@@ -521,9 +541,7 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
       hammer: { level: 0, hz: Math.min(anchor.hammer.hz, nyquist), decay: Math.max(0.002, anchor.hammer.decay) },
       noise: {
         bands,
-        attack: anchor.noise.attack,
-        decay: anchor.noise.decay,
-        layer: { levels: anchor.noise.levels.map((level) => level * scale), attack: anchor.noise.attack, decay: anchor.noise.decay },
+        layer: { bands: anchor.noise.bands.map((b) => ({ ...b, level: b.level * scale })) },
       },
     };
   }

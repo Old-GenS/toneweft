@@ -1,6 +1,7 @@
 // Measured noise layer: the hammer thump, mallet tap or pluck noise of a measured note, as
-// octave-band levels plus a short attack and a decay. Shared by the analyzer, the rendered note,
-// the AudioWorklet and the oscillator fallback.
+// octave-band levels each with its own attack and decay (a mallet tap dies fast in the high bands
+// while a low thump rings longer). Shared by the analyzer, the rendered note, the AudioWorklet and
+// the oscillator fallback.
 
 /** Octave-band centre frequencies, in Hz. */
 export const NOISE_BANDS_HZ = [125, 250, 500, 1000, 2000, 4000, 8000] as const;
@@ -8,19 +9,32 @@ export const NOISE_BANDS_HZ = [125, 250, 500, 1000, 2000, 4000, 8000] as const;
 /** Q of each octave band's band-pass filter (one octave wide). */
 export const NOISE_BAND_Q = Math.SQRT2;
 
-/** One note's noise layer: a level per band, the time to peak, and the fall to -60 dB. */
-export interface NoiseLayer {
-  /** Linear level per band in NOISE_BANDS_HZ: sine-equivalent amplitude relative to the loudest
-   *  partial's starting amplitude. */
-  levels: number[];
-  /** Seconds from the strike to the noise's peak (at least 0.0015). */
+/** Shortest attack a band can have: a struck noise starting at full level would click. */
+export const NOISE_MIN_ATTACK = 0.0015;
+/** Shortest decay a band can have (seconds to -60 dB); keeps the band's length finite. */
+export const NOISE_MIN_DECAY = 0.001;
+/** Longest decay stored for a band. */
+export const NOISE_MAX_DECAY = 1;
+
+/** One octave band of a note's noise layer. */
+export interface NoiseBandLayer {
+  /** Sine-equivalent amplitude relative to the loudest partial's starting amplitude. */
+  level: number;
+  /** Seconds from the strike to this band's peak (at least NOISE_MIN_ATTACK). */
   attack: number;
-  /** Seconds to fall 60 dB after the peak. */
+  /** Seconds to fall 60 dB after its peak. */
   decay: number;
 }
 
-/** One band-pass biquad, normalised by a0, with its output gain. */
+/** One note's noise layer: one entry per NOISE_BANDS_HZ band. */
+export interface NoiseLayer {
+  bands: NoiseBandLayer[];
+}
+
+/** One band-pass biquad, normalised by a0, with its output gain and envelope. */
 export interface NoiseBand {
+  /** Index in NOISE_BANDS_HZ (its seeded stream is seed + index). */
+  index: number;
   /** Band centre, in Hz. */
   hz: number;
   b0: number;
@@ -29,6 +43,10 @@ export interface NoiseBand {
   a1: number;
   a2: number;
   gain: number;
+  /** Seconds from the strike to the band's peak. */
+  attack: number;
+  /** Seconds to fall 60 dB after the peak. */
+  decay: number;
 }
 
 /** Fixed seed, so the hammer noise is the same every time; the same generator as noise.ts. */
@@ -66,8 +84,11 @@ const normCache = new Map<string, number>();
 /** One RBJ band-pass biquad (constant 0 dB peak gain) for band j, or null when skipped. */
 function bandAt(j: number, layer: NoiseLayer, sampleRate: number): NoiseBand | null {
   const fc = NOISE_BANDS_HZ[j];
-  const level = layer.levels[j] ?? 0;
-  if (level <= 0 || fc >= 0.45 * sampleRate) return null;
+  const spec = layer.bands?.[j];
+  const level = spec?.level ?? 0;
+  if (!spec || level <= 0 || fc >= 0.45 * sampleRate) return null;
+  const attack = Math.max(NOISE_MIN_ATTACK, spec.attack);
+  const decay = Math.min(1e6, Math.max(NOISE_MIN_DECAY, spec.decay));
   const w0 = (2 * Math.PI * fc) / sampleRate;
   const cos = Math.cos(w0);
   const alpha = Math.sin(w0) / (2 * NOISE_BAND_Q);
@@ -84,6 +105,7 @@ function bandAt(j: number, layer: NoiseLayer, sampleRate: number): NoiseBand | n
     normCache.set(`${sampleRate}:${j}`, norm);
   }
   return {
+    index: j,
     hz: fc,
     b0,
     b1: 0,
@@ -91,6 +113,8 @@ function bandAt(j: number, layer: NoiseLayer, sampleRate: number): NoiseBand | n
     a1,
     a2,
     gain: level * norm,
+    attack,
+    decay,
   };
 }
 
@@ -104,28 +128,63 @@ export function noiseBands(layer: NoiseLayer, sampleRate: number): NoiseBand[] {
   return bands;
 }
 
-/** Deterministic noise-layer samples: seeded white noise though each band, with the attack/decay. */
+/** Seconds a noise layer lasts: the longest band's attack + 1.2 x decay (0 when silent). */
+export function noiseLayerSeconds(layer: NoiseLayer): number {
+  let longest = 0;
+  for (const spec of layer.bands ?? []) {
+    if (!(spec.level > 0)) continue;
+    const attack = Math.max(NOISE_MIN_ATTACK, spec.attack);
+    const decay = Math.min(1e6, Math.max(NOISE_MIN_DECAY, spec.decay));
+    longest = Math.max(longest, attack + decay * 1.2);
+  }
+  return longest;
+}
+
+/** A band's discrete envelope step: the attack ramp and the per-sample decay factor. */
+interface BandState {
+  band: NoiseBand;
+  random: () => number;
+  x1: number;
+  x2: number;
+  y1: number;
+  y2: number;
+  attackSamples: number;
+  env: number;
+  k: number;
+  left: number;
+}
+
+/**
+ * Deterministic noise-layer samples: seeded white noise through each band's filter, with that
+ * band's own attack and decay. The worklet and the offline render use the same discrete envelope
+ * (a ramp of attackSamples, then a multiplicative fall of k per sample), so they match sample for
+ * sample.
+ */
 export function noiseLayerSamples(
   layer: NoiseLayer,
   sampleRate: number,
   seed: number,
   length: number,
 ): Float32Array {
-  const active: { band: NoiseBand; random: () => number; x1: number; x2: number; y1: number; y2: number }[] = [];
+  const active: BandState[] = [];
+  let longest = 0;
   for (let j = 0; j < NOISE_BANDS_HZ.length; j += 1) {
     const band = bandAt(j, layer, sampleRate);
-    if (band) active.push({ band, random: seededNoise(seed + j), x1: 0, x2: 0, y1: 0, y2: 0 });
+    if (!band) continue;
+    const attackSamples = Math.max(1, Math.round(band.attack * sampleRate));
+    const k = Math.exp(-Math.log(1000) / (band.decay * sampleRate));
+    const left = Math.ceil((band.attack + band.decay * 1.2) * sampleRate);
+    if (left <= 0) continue;
+    longest = Math.max(longest, left);
+    active.push({ band, random: seededNoise(seed + j), x1: 0, x2: 0, y1: 0, y2: 0, attackSamples, env: 1, k, left });
   }
-  const count = Math.min(length, Math.ceil((layer.attack + layer.decay * 1.2) * sampleRate));
-  const out = new Float32Array(Math.max(0, count));
+  const count = Math.max(0, Math.min(length, longest));
+  const out = new Float32Array(count);
   if (count <= 0 || active.length === 0) return out;
-  const attack = Math.max(0.0015, layer.attack);
-  const decay = Math.max(0.001, layer.decay);
   for (let i = 0; i < count; i += 1) {
-    const t = i / sampleRate;
-    const env = t < attack ? t / attack : 10 ** ((-3 * (t - attack)) / decay);
     let sum = 0;
     for (const b of active) {
+      if (i >= b.left) continue;
       const band = b.band;
       const x = b.random() * 2 - 1;
       const y = band.b0 * x + band.b1 * b.x1 + band.b2 * b.x2 - band.a1 * b.y1 - band.a2 * b.y2;
@@ -133,9 +192,15 @@ export function noiseLayerSamples(
       b.x1 = x;
       b.y2 = b.y1;
       b.y1 = y;
-      sum += y * band.gain;
+      let env: number;
+      if (i < b.attackSamples) env = i / b.attackSamples;
+      else {
+        env = b.env;
+        b.env *= b.k;
+      }
+      sum += y * band.gain * env;
     }
-    out[i] = sum * env;
+    out[i] = sum;
   }
   return out;
 }
@@ -143,6 +208,6 @@ export function noiseLayerSamples(
 /** Expected peak of a noise layer, used for level scaling: 3 × sqrt(0.5 × Σ levels²). */
 export function noiseLayerPeak(layer: NoiseLayer): number {
   let sum = 0;
-  for (const level of layer.levels) sum += level * level;
+  for (const band of layer.bands ?? []) sum += band.level * band.level;
   return 3 * Math.sqrt(0.5 * sum);
 }
