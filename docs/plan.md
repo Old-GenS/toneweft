@@ -655,6 +655,15 @@ sounding one. `dispose()` stops every voice and leaves the context open.
   buses. The player's envelope matches those helpers, so the next step is to move its effect
   definitions into `.sfx` files and call `Sfx` while keeping its mixer.
 
+### Starter bank
+
+`STARTER_SFX` ships as an exported `.sfx` text with 20 common game sounds across UI, combat,
+rewards, movement and endings. It gives new games a usable effect set in one line
+(`sfx.load(parseSfx(STARTER_SFX).bank)`) without a sound library or editor, matching the music side's
+instrument bank and styles; games still write and tune their own banks. `examples/demo.sfx` remains
+the small demo file. `load()` replaces the whole bank, so overriding a starter sound means editing
+the text or building a bank from the blocks you keep.
+
 ## 18. Measured instruments
 
 Full notes in [measured-instruments.md](measured-instruments.md).

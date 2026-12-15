@@ -277,6 +277,11 @@ sfx.play('hit');                 // routed to the SFX bus, dry plus its reverb s
 sfx.play('hit', { pitch: 0.9, when: ctx.currentTime + 0.1 });
 ```
 
+A starter bank of 20 common game sounds (UI, combat, rewards, movement, endings) ships as
+`STARTER_SFX` text: `const parsed = parseSfx(STARTER_SFX); sfx.load(parsed.bank);`. Replace or
+extend any block in your own `.sfx` file; concatenating your file after `STARTER_SFX` overrides
+nothing, so remove or rename the starter sounds you replace before parsing.
+
 Keep the music and SFX on separate buses so the game can mix them independently. `dispose()` the
 `Sfx` when the scene ends; it never closes the shared context or touches the music `Engine`.
 
