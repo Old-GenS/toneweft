@@ -6,7 +6,7 @@ import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
 import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
 import { seededNoise } from './noise';
-import { NOISE_BAND_Q } from './noise-layer';
+import { noiseLayerSamples } from './noise-layer';
 
 export interface Voice {
   end: number;
@@ -495,7 +495,9 @@ export function playSynth(
           rise: 0.002,
           partials: plan.oscillators,
           knock: level > 0 ? { level, hz, decay, seed: midi } : null,
-          noise: plan.noise ? { ...plan.noise, seed: midi } : null,
+          noise: plan.noise
+            ? { bands: plan.noise.bands, attack: plan.noise.attack, decay: plan.noise.decay, seed: 29 + midi }
+            : null,
           sampleRate: ctx.sampleRate,
         },
       });
@@ -533,32 +535,25 @@ export function playSynth(
           collected.nodes.push(stage);
         }
       }
-      if (plan.noise) {
-        const source = ctx.createBufferSource();
-        source.buffer = kit.noise.white;
-        source.loop = true;
-        const env = ctx.createGain();
-        env.gain.value = 0;
-        env.gain.setValueAtTime(0, time);
-        env.gain.linearRampToValueAtTime(1, time + Math.max(0.0015, plan.noise.attack));
-        env.gain.setTargetAtTime(0, time + Math.max(0.0015, plan.noise.attack), plan.noise.decay / Math.log(1000));
-        env.connect(sum);
-        collected.nodes.push(source, env);
-        collected.sources.push({ node: source });
-        for (const band of plan.noise.bands) {
-          // Recover the band centre from the RBJ band-pass coefficients: a1 = -cos(w0)·(1 + a2).
-          const w0 = Math.acos(Math.max(-1, Math.min(1, -band.a1 / (1 + band.a2))));
-          const hz = (w0 * ctx.sampleRate) / (2 * Math.PI);
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.value = hz;
-          filter.Q.value = NOISE_BAND_Q;
-          const gain = ctx.createGain();
-          gain.gain.value = band.gain;
-          source.connect(filter);
-          filter.connect(gain);
-          gain.connect(env);
-          collected.nodes.push(filter, gain);
+      if (plan.noise && plan.noise.layer.levels.some((level) => level > 0)) {
+        // The noise layer is short (attack + 1.2 x decay, about 100 ms), so it is rendered once into
+        // a small buffer with the same samples as the offline render: one source node instead of a
+        // biquad and a gain per band, and the same attack, decay and level as measuredSamples.
+        const data = noiseLayerSamples(
+          plan.noise.layer,
+          ctx.sampleRate,
+          29 + midi,
+          Math.ceil((plan.noise.attack + plan.noise.decay * 1.2) * ctx.sampleRate),
+        );
+        if (data.length > 0) {
+          const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
+          buffer.getChannelData(0).set(data);
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(sum);
+          source.start(time);
+          collected.nodes.push(source);
+          collected.sources.push({ node: source });
         }
       } else {
         const { level, hz, decay } = plan.hammer;

@@ -2,6 +2,7 @@
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
+import { noiseBands, noiseLayerSamples, type NoiseLayer } from '../src/audio/noise-layer';
 
 const RATE = 48000;
 const BLOCK = 128;
@@ -140,5 +141,48 @@ describe('measured-note worklet', () => {
     expect(stopped.ended).toBe(true);
     expect(stopped.lastTime).toBeLessThan(0.1);
     expect(stopped.lastTime).toBeGreaterThanOrEqual(0.05);
+  });
+
+  it('plays the measured noise layer with the same samples as the offline render', () => {
+    const layer: NoiseLayer = { levels: [0.002, 0.01, 0.03, 0.02, 0.01, 0.005, 0.002], attack: 0.003, decay: 0.08 };
+    const seed = 60;
+    const expected = noiseLayerSamples(layer, RATE, seed, RATE);
+    const { samples } = render(
+      {
+        start: 0,
+        end: 1,
+        rise: 0.002,
+        partials: [],
+        knock: null,
+        noise: { bands: noiseBands(layer, RATE), attack: layer.attack, decay: layer.decay, seed },
+        sampleRate: RATE,
+      },
+      0.3,
+    );
+    let peakErr = 0;
+    for (let i = 0; i < expected.length; i += 1) peakErr = Math.max(peakErr, Math.abs(samples[i] - expected[i]));
+    expect(peakErr).toBeLessThan(1e-6);
+    for (let i = expected.length; i < samples.length; i += 1) expect(samples[i]).toBe(0);
+  });
+
+  it('plays noise only and falls silent after attack + 1.5 x decay when there are no partials', () => {
+    const layer: NoiseLayer = { levels: [0.002, 0.01, 0.03, 0.02, 0.01, 0.005, 0.002], attack: 0.003, decay: 0.05 };
+    const { samples } = render(
+      {
+        start: 0,
+        end: 1,
+        rise: 0.002,
+        partials: [],
+        knock: null,
+        noise: { bands: noiseBands(layer, RATE), attack: layer.attack, decay: layer.decay, seed: 60 },
+        sampleRate: RATE,
+      },
+      0.3,
+    );
+    let early = 0;
+    for (let i = 0; i < Math.round(0.02 * RATE); i += 1) early = Math.max(early, Math.abs(samples[i]));
+    expect(early).toBeGreaterThan(1e-3);
+    const silentFrom = Math.round((layer.attack + layer.decay * 1.5) * RATE);
+    for (let i = silentFrom; i < samples.length; i += 1) expect(Math.abs(samples[i])).toBeLessThan(1e-4);
   });
 });

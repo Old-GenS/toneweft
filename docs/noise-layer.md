@@ -22,14 +22,17 @@ model has `noise` data, so every instrument still plays the hand-set knock.
 - `src/audio/measured.ts`: optional `noise` on anchors (interpolated, packed as
   `[attack, decay, ...levels]`), played by `measuredSamples` and `measuredVoice` instead of the
   hammer when present.
-- `src/audio/measured-worklet.ts`, `src/audio/voices.ts`: the noise in the worklet and the
-  oscillator fallback.
+- `src/audio/measured-worklet.ts`, `src/audio/voices.ts`: the noise in the worklet (one LCG stream
+  per band, the same as `noiseLayerSamples`, so it plays the same samples as the offline render) and
+  the oscillator fallback (the short noise layer is rendered once into a small buffer, one source
+  node, the same samples and level as `measuredSamples`).
 - `tools/measure/analyze.ts`: `noiseCalibration` and `measureNoise` (does not work yet, see below);
   `tools/measure/model.ts`: `smoothNoise`, and `--hammer` in derive scales noise;
   `tools/measure/cli.ts`: analyze smooths noise before thinning.
 
-Known loose end: the second run's `noiseLayerSamples` gives each band its own noise seed, while
-the worklet and oscillator fallback share one noise stream across bands, so they do not match yet.
+Playback is sample-consistent across the three generators: band levels are normalised by the
+filter's exact digital noise gain (not the closed-form ENBW, which was 2 dB off at 8 kHz), and
+`measuredVoice` renders the noise's real peak for the note's level.
 
 ## What does not work: measuring
 

@@ -10,7 +10,7 @@
 // noise-layer.ts keeps its .ts extension (Node cannot resolve the extensionless imports the rest
 // of src/ uses).
 
-import { noiseBands, noiseLayerPeak, noiseLayerSamples, seededNoise } from './noise-layer.ts';
+import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, seededNoise } from './noise-layer.ts';
 import type { NoiseBand, NoiseLayer } from './noise-layer.ts';
 
 export { seededNoise };
@@ -91,7 +91,6 @@ function logLerp(a: number, b: number, t: number): number {
   return Math.exp(lerp(Math.log(a), Math.log(b), t));
 }
 
-const NOISE_BANDS = 7;
 const SILENT: MeasuredPartial = { amp: 0, decay1: 1, decay2: 1, mix: 0 };
 
 function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): MeasuredAnchor {
@@ -115,7 +114,7 @@ function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): Measured
       : undefined;
   let noise: NoiseLayer | undefined;
   if (a.noise && b.noise) {
-    const levels = Array.from({ length: NOISE_BANDS }, (_, j) => lerp(a.noise!.levels[j] ?? 0, b.noise!.levels[j] ?? 0, t));
+    const levels = Array.from({ length: NOISE_BANDS_HZ.length }, (_, j) => lerp(a.noise!.levels[j] ?? 0, b.noise!.levels[j] ?? 0, t));
     noise = { levels, attack: logLerp(a.noise.attack, b.noise.attack, t), decay: logLerp(a.noise.decay, b.noise.decay, t) };
   }
   return {
@@ -452,7 +451,7 @@ export interface LiveOscillator {
 export interface MeasuredVoice {
   oscillators: LiveOscillator[];
   hammer: { level: number; hz: number; decay: number };
-  noise: { bands: NoiseBand[]; attack: number; decay: number } | null;
+  noise: { bands: NoiseBand[]; attack: number; decay: number; layer: NoiseLayer } | null;
 }
 
 export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
@@ -501,16 +500,31 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
     }
   }
   const knock = anchor.hammer.level * 4;
+  if (anchor.noise) {
+    // Render the same noise as measuredSamples over this 50 ms window, so the peak (and so the
+    // note's level) is the same as the offline render's.
+    const noise = noiseLayerSamples(
+      anchor.noise,
+      sampleRate,
+      29 + midi,
+      Math.ceil((anchor.noise.attack + anchor.noise.decay * 1.2) * sampleRate),
+    );
+    for (let i = 0; i < noise.length && i < length; i += 1) out[i] += noise[i];
+  }
   let peak = 0;
   for (let i = 0; i < length; i += 1) peak = Math.max(peak, Math.abs(out[i]));
   if (anchor.noise) {
-    peak = Math.max(peak, 1e-9) + 0.5 * noiseLayerPeak(anchor.noise);
-    const scale = 1 / peak;
+    const scale = 1 / Math.max(peak, 1e-9);
     const bands = noiseBands(anchor.noise, sampleRate).map((band) => ({ ...band, gain: band.gain * scale }));
     return {
       oscillators: oscillators.map((o) => ({ ...o, early: o.early * scale, late: o.late * scale })),
       hammer: { level: 0, hz: Math.min(anchor.hammer.hz, nyquist), decay: Math.max(0.002, anchor.hammer.decay) },
-      noise: { bands, attack: anchor.noise.attack, decay: anchor.noise.decay },
+      noise: {
+        bands,
+        attack: anchor.noise.attack,
+        decay: anchor.noise.decay,
+        layer: { levels: anchor.noise.levels.map((level) => level * scale), attack: anchor.noise.attack, decay: anchor.noise.decay },
+      },
     };
   }
   peak = Math.max(peak, 1e-9) + knock * 0.5;

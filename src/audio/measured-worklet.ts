@@ -66,8 +66,13 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
     this.noise = null;
     const noise = opts.noise;
     if (noise && noise.bands && noise.bands.length > 0) {
+      const attack = Math.max(0.0015, typeof noise.attack === 'number' ? noise.attack : 0.0015);
+      const decay = Math.max(0.001, typeof noise.decay === 'number' ? noise.decay : 0.001);
+      const seed = noise.seed >>> 0;
       this.noise = {
-        bands: noise.bands.map((band) => ({
+        // Each band gets its own LCG stream (seed + j), the same as noiseLayerSamples, so the
+        // worklet plays the same noise as the offline render.
+        bands: noise.bands.map((band, j) => ({
           b0: band.b0,
           b1: band.b1,
           b2: band.b2,
@@ -78,12 +83,13 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
           x2: 0,
           y1: 0,
           y2: 0,
+          state: (seed + j) >>> 0,
         })),
-        attackSamples: Math.max(1, Math.round((noise.attack || 0.0015) * rate)),
-        k: Math.exp(-LN1000 / (Math.max(0.001, noise.decay) * rate)),
+        attackSamples: Math.max(1, Math.round(attack * rate)),
+        k: Math.exp(-LN1000 / (decay * rate)),
         env: 1,
-        done: false,
-        state: (noise.seed >>> 0),
+        // Same length as noiseLayerSamples: attack + 1.2 x decay.
+        left: Math.ceil((attack + decay * 1.2) * rate),
       };
     }
     this.port.onmessage = (event) => {
@@ -142,12 +148,12 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
         }
       }
       let value = sum * ramp;
-      if (noise && !noise.done) {
-        noise.state = (noise.state * 1664525 + 1013904223) % 4294967296;
-        const x = (noise.state / 4294967296) * 2 - 1;
+      if (noise && noise.left > 0) {
         let ysum = 0;
         for (let b = 0; b < noise.bands.length; b += 1) {
           const band = noise.bands[b];
+          band.state = (band.state * 1664525 + 1013904223) % 4294967296;
+          const x = (band.state / 4294967296) * 2 - 1;
           const y = band.b0 * x + band.b1 * band.x1 + band.b2 * band.x2 - band.a1 * band.y1 - band.a2 * band.y2;
           band.x2 = band.x1;
           band.x1 = x;
@@ -160,9 +166,9 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
         else {
           env = noise.env;
           noise.env *= noise.k;
-          if (noise.env < 1e-5) noise.done = true;
         }
         value += ysum * env;
+        noise.left -= 1;
       }
       if (knock) {
         // The same LCG as src/audio/noise.ts, so a note's knock is deterministic.

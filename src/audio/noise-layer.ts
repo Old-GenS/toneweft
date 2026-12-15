@@ -21,6 +21,8 @@ export interface NoiseLayer {
 
 /** One band-pass biquad, normalised by a0, with its output gain. */
 export interface NoiseBand {
+  /** Band centre, in Hz. */
+  hz: number;
   b0: number;
   b1: number;
   b2: number;
@@ -38,6 +40,29 @@ export function seededNoise(seed: number): () => number {
   };
 }
 
+/** Noise power gain of a biquad: Σ h[n]², the power a unit-variance white input puts through it. */
+function noiseGain(b0: number, b1: number, b2: number, a1: number, a2: number): number {
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  let sum = 0;
+  for (let n = 0; n < 20000; n += 1) {
+    const x = n === 0 ? 1 : 0;
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    sum += y * y;
+    if (n > 20 && Math.abs(y) < 1e-12) break;
+  }
+  return sum;
+}
+
+/** Cached level-1 normalisation per sample rate and band. */
+const normCache = new Map<string, number>();
+
 /** One RBJ band-pass biquad (constant 0 dB peak gain) for band j, or null when skipped. */
 function bandAt(j: number, layer: NoiseLayer, sampleRate: number): NoiseBand | null {
   const fc = NOISE_BANDS_HZ[j];
@@ -47,17 +72,24 @@ function bandAt(j: number, layer: NoiseLayer, sampleRate: number): NoiseBand | n
   const cos = Math.cos(w0);
   const alpha = Math.sin(w0) / (2 * NOISE_BAND_Q);
   const a0 = 1 + alpha;
-  // Uniform white noise in [-1, 1] has power 1/3. The band's equivalent noise bandwidth is
-  // pi/2 * fc/Q Hz; power out = (1/3) * ENBW / (sampleRate/2). Norm to sine amplitude 1 (power 0.5).
-  const enbw = (Math.PI / 2) * (fc / NOISE_BAND_Q);
-  const powerOut = (1 / 3) * (enbw / (sampleRate / 2));
-  const norm = Math.sqrt(0.5 / powerOut);
+  const b0 = alpha / a0;
+  const b2 = -alpha / a0;
+  const a1 = (-2 * cos) / a0;
+  const a2 = (1 - alpha) / a0;
+  // Uniform white noise in [-1, 1] has variance 1/3. Norm to sine amplitude 1 (power 0.5) using the
+  // filter's exact noise gain (the closed-form ENBW ignores the bilinear warp of the high bands).
+  let norm = normCache.get(`${sampleRate}:${j}`);
+  if (norm === undefined) {
+    norm = Math.sqrt(0.5 / (noiseGain(b0, 0, b2, a1, a2) / 3));
+    normCache.set(`${sampleRate}:${j}`, norm);
+  }
   return {
-    b0: alpha / a0,
+    hz: fc,
+    b0,
     b1: 0,
-    b2: -alpha / a0,
-    a1: (-2 * cos) / a0,
-    a2: (1 - alpha) / a0,
+    b2,
+    a1,
+    a2,
     gain: level * norm,
   };
 }
