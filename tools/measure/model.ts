@@ -67,6 +67,33 @@ export function smoothDecays(anchors: MeasuredAnchor[], semitones: number): Meas
   });
 }
 
+/**
+ * Each anchor's measured noise layer is replaced by the median over the anchors of the same take
+ * within `semitones`: per-band levels in dB, and attack and decay in seconds. Anchors without a
+ * measured noise layer are left unchanged.
+ */
+export function smoothNoise(anchors: MeasuredAnchor[], semitones: number): MeasuredAnchor[] {
+  return anchors.map((anchor) => {
+    if (!anchor.noise) return anchor;
+    const near = anchors.filter(
+      (other) => other.velocity === anchor.velocity && Math.abs(other.midi - anchor.midi) <= semitones && other.noise,
+    );
+    const noises = near.map((other) => other.noise!);
+    const levels = anchor.noise.levels.map((_, j) => {
+      const db = noises.map((n) => 20 * Math.log10(Math.max(n.levels[j] ?? 0, 1e-12)));
+      return 10 ** (median(db) / 20);
+    });
+    return {
+      ...anchor,
+      noise: {
+        levels,
+        attack: median(noises.map((n) => n.attack)),
+        decay: median(noises.map((n) => n.decay)),
+      },
+    };
+  });
+}
+
 /** Keeps every step-th note plus the lowest and highest anchor of each velocity. */
 export function thinAnchors<T extends { midi: number; velocity: number }>(anchors: T[], step: number): T[] {
   const keep = new Set<T>(anchors.filter((a) => a.midi % step === 0));
@@ -91,7 +118,7 @@ export interface DeriveOptions {
   decayTilt?: number;
   /** Multiplies string stiffness (inharmonicity): above 1 stretches the partials sharper. */
   stiffness?: number;
-  /** Multiplies the hammer or pluck knock's level. */
+  /** Multiplies the hammer or pluck knock's level (and every noise-layer level). */
   hammer?: number;
   /** Keeps at most this many partials per anchor. */
   partials?: number;
@@ -118,6 +145,7 @@ export function deriveModel(model: MeasuredModel, name: string, source: string, 
         ...a,
         inharmonicity: a.inharmonicity * (o.stiffness ?? 1),
         hammer: { ...a.hammer, level: a.hammer.level * (o.hammer ?? 1) },
+        ...(a.noise ? { noise: { ...a.noise, levels: a.noise.levels.map((level) => level * (o.hammer ?? 1)) } } : {}),
         ...(o.ratios && a.ratios ? { ratios: a.ratios.map((r, i) => o.ratios![i] ?? r).slice(0, kept.length) } : a.ratios ? { ratios: a.ratios.slice(0, kept.length) } : {}),
         partials: kept.map((p, i) => {
           const n = i + 1;

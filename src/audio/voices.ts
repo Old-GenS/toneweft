@@ -6,6 +6,7 @@ import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
 import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
 import { seededNoise } from './noise';
+import { NOISE_BAND_Q } from './noise-layer';
 
 export interface Voice {
   end: number;
@@ -494,6 +495,7 @@ export function playSynth(
           rise: 0.002,
           partials: plan.oscillators,
           knock: level > 0 ? { level, hz, decay, seed: midi } : null,
+          noise: plan.noise ? { ...plan.noise, seed: midi } : null,
           sampleRate: ctx.sampleRate,
         },
       });
@@ -531,27 +533,56 @@ export function playSynth(
           collected.nodes.push(stage);
         }
       }
-      const { level, hz, decay } = plan.hammer;
-      if (level > 0) {
-        const noise = ctx.createBufferSource();
-        noise.buffer = kit.noise.white;
-        noise.loop = true;
-        // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
-        const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
-        const low = ctx.createIIRFilter([1 - a], [1, -a]);
-        // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
-        // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
-        const knock = ctx.createGain();
-        const struck = time + 0.0015;
-        knock.gain.value = 0;
-        knock.gain.setValueAtTime(0, time);
-        knock.gain.linearRampToValueAtTime(level, struck);
-        knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
-        noise.connect(low);
-        low.connect(knock);
-        knock.connect(sum);
-        collected.nodes.push(noise, low, knock);
-        collected.sources.push({ node: noise });
+      if (plan.noise) {
+        const source = ctx.createBufferSource();
+        source.buffer = kit.noise.white;
+        source.loop = true;
+        const env = ctx.createGain();
+        env.gain.value = 0;
+        env.gain.setValueAtTime(0, time);
+        env.gain.linearRampToValueAtTime(1, time + Math.max(0.0015, plan.noise.attack));
+        env.gain.setTargetAtTime(0, time + Math.max(0.0015, plan.noise.attack), plan.noise.decay / Math.log(1000));
+        env.connect(sum);
+        collected.nodes.push(source, env);
+        collected.sources.push({ node: source });
+        for (const band of plan.noise.bands) {
+          // Recover the band centre from the RBJ band-pass coefficients: a1 = -cos(w0)·(1 + a2).
+          const w0 = Math.acos(Math.max(-1, Math.min(1, -band.a1 / (1 + band.a2))));
+          const hz = (w0 * ctx.sampleRate) / (2 * Math.PI);
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = hz;
+          filter.Q.value = NOISE_BAND_Q;
+          const gain = ctx.createGain();
+          gain.gain.value = band.gain;
+          source.connect(filter);
+          filter.connect(gain);
+          gain.connect(env);
+          collected.nodes.push(filter, gain);
+        }
+      } else {
+        const { level, hz, decay } = plan.hammer;
+        if (level > 0) {
+          const noise = ctx.createBufferSource();
+          noise.buffer = kit.noise.white;
+          noise.loop = true;
+          // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
+          const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
+          const low = ctx.createIIRFilter([1 - a], [1, -a]);
+          // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
+          // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
+          const knock = ctx.createGain();
+          const struck = time + 0.0015;
+          knock.gain.value = 0;
+          knock.gain.setValueAtTime(0, time);
+          knock.gain.linearRampToValueAtTime(level, struck);
+          knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
+          noise.connect(low);
+          low.connect(knock);
+          knock.connect(sum);
+          collected.nodes.push(noise, low, knock);
+          collected.sources.push({ node: noise });
+        }
       }
     }
   }

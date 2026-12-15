@@ -16,6 +16,8 @@
 //       players whose intonation wanders, like the Iowa pizzicato).
 //       --smooth-decays <semitones> replaces each anchor's decay times with the median over the
 //       anchors of its take within that many semitones, before thinning (for uneven recordings).
+//       Every analyze always smooths each anchor's noise layer (levels, attack, decay) over the
+//       anchors of its take within 2 semitones before thinning.
 //   npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
 //       Thins a generated model to every step-th measured note (default 3), keeping the lowest
 //       and highest anchor of each velocity so the range ends stay measured. --name renames the
@@ -37,7 +39,7 @@ import { packMeasuredModel, measuredSamples, unpackMeasuredModel } from '../../s
 import { analyzeNote, pitchCents, type NoteReport } from './analyze.ts';
 import { median } from './dsp.ts';
 import { matchError } from './match.ts';
-import { deriveModel, leaveOut, perNote, smoothAcross, smoothDecays, thinAnchors, type DeriveOptions } from './model.ts';
+import { deriveModel, leaveOut, perNote, smoothAcross, smoothDecays, smoothNoise, thinAnchors, type DeriveOptions } from './model.ts';
 import { LAYERS, NOTES, noteHz, noteName, parseNote } from './notes.ts';
 import { splitByGroups, splitBySilence, splitGuided, type Segment } from './split.ts';
 import { readWav } from './wav.ts';
@@ -267,7 +269,8 @@ function buildModel(measured: Measured[], layers: AnalysisFile['layers'], o: Ana
     return !bad;
   }).map((m) => m.anchor);
   const even = o.smooth === undefined ? kept : smoothDecays(kept, o.smooth);
-  const anchors = o.step === undefined ? even : thinAnchors(even, o.step);
+  const softened = smoothNoise(even, 2);
+  const anchors = o.step === undefined ? softened : thinAnchors(softened, o.step);
   return { model: { name: o.name, source: o.source, ...(o.mode !== 'piano' ? { unison: false } : {}), anchors }, left };
 }
 

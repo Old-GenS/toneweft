@@ -6,18 +6,14 @@
 // at a few velocities, interpolated for every other note and velocity. `tools/measure/` measures a
 // model from recordings; DEFAULT_PIANO is set by hand from piano acoustics.
 
-// No imports: the dev-only measuring tools (tools/measure/) load this file directly in Node, which
-// cannot resolve the extensionless relative imports the rest of src/ uses. Hence its own copy of
-// the seeded noise in src/audio/noise.ts (tests/measure-tools.test.ts checks both stay the same).
+// The dev-only measuring tools (tools/measure/) load this file directly in Node, so the import of
+// noise-layer.ts keeps its .ts extension (Node cannot resolve the extensionless imports the rest
+// of src/ uses).
 
-/** Fixed seed, so the hammer noise is the same every time; the same generator as noise.ts. */
-export function seededNoise(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
+import { noiseBands, noiseLayerPeak, noiseLayerSamples, seededNoise } from './noise-layer.ts';
+import type { NoiseBand, NoiseLayer } from './noise-layer.ts';
+
+export { seededNoise };
 
 /** One partial of an anchor note. */
 export interface MeasuredPartial {
@@ -46,8 +42,10 @@ export interface MeasuredAnchor {
   partials: MeasuredPartial[];
   /** Spread between the outer unison strings, in cents; this is the slow beating shimmer. */
   beat: number;
-  /** The hammer knock: low-passed noise at the strike. */
+  /** The hammer knock: low-passed noise at the strike. Used only when `noise` is absent. */
   hammer: { level: number; hz: number; decay: number };
+  /** Measured noise layer (the hammer thump, mallet tap or pluck noise). Replaces the knock. */
+  noise?: NoiseLayer;
 }
 
 export interface MeasuredModel {
@@ -93,6 +91,7 @@ function logLerp(a: number, b: number, t: number): number {
   return Math.exp(lerp(Math.log(a), Math.log(b), t));
 }
 
+const NOISE_BANDS = 7;
 const SILENT: MeasuredPartial = { amp: 0, decay1: 1, decay2: 1, mix: 0 };
 
 function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): MeasuredAnchor {
@@ -114,6 +113,11 @@ function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): Measured
     a.ratios || b.ratios
       ? Array.from({ length: count }, (_, i) => logLerp(partialRatio(a, i + 1), partialRatio(b, i + 1), t))
       : undefined;
+  let noise: NoiseLayer | undefined;
+  if (a.noise && b.noise) {
+    const levels = Array.from({ length: NOISE_BANDS }, (_, j) => lerp(a.noise!.levels[j] ?? 0, b.noise!.levels[j] ?? 0, t));
+    noise = { levels, attack: logLerp(a.noise.attack, b.noise.attack, t), decay: logLerp(a.noise.decay, b.noise.decay, t) };
+  }
   return {
     midi: lerp(a.midi, b.midi, t),
     velocity: lerp(a.velocity, b.velocity, t),
@@ -127,6 +131,7 @@ function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): Measured
       hz: logLerp(a.hammer.hz, b.hammer.hz, t),
       decay: logLerp(a.hammer.decay, b.hammer.decay, t),
     },
+    ...(noise ? { noise } : {}),
   };
 }
 
@@ -259,18 +264,23 @@ export function measuredSamples(
     }
   }
 
-  // Hammer knock: noise through a one-pole low-pass, fading fast.
-  const { level, hz, decay } = anchor.hammer;
-  if (level > 0) {
-    const a = Math.exp((-2 * Math.PI * Math.min(hz, nyquist)) / sampleRate);
-    const k = Math.exp(-LN1000 / (Math.max(0.002, decay) * sampleRate));
-    const noiseLength = Math.min(length, Math.ceil(decay * 1.2 * sampleRate));
-    let lp = 0;
-    let env = level;
-    for (let i = 0; i < noiseLength; i += 1) {
-      lp = (1 - a) * (random() * 2 - 1) + a * lp;
-      out[i] += lp * env * 4;
-      env *= k;
+  // Noise layer if measured, else the hammer knock: noise through a one-pole low-pass, fading fast.
+  if (anchor.noise) {
+    const noise = noiseLayerSamples(anchor.noise, sampleRate, 29 + midi, length);
+    for (let i = 0; i < noise.length; i += 1) out[i] += noise[i];
+  } else {
+    const { level, hz, decay } = anchor.hammer;
+    if (level > 0) {
+      const a = Math.exp((-2 * Math.PI * Math.min(hz, nyquist)) / sampleRate);
+      const k = Math.exp(-LN1000 / (Math.max(0.002, decay) * sampleRate));
+      const noiseLength = Math.min(length, Math.ceil(decay * 1.2 * sampleRate));
+      let lp = 0;
+      let env = level;
+      for (let i = 0; i < noiseLength; i += 1) {
+        lp = (1 - a) * (random() * 2 - 1) + a * lp;
+        out[i] += lp * env * 4;
+        env *= k;
+      }
     }
   }
 
@@ -359,6 +369,8 @@ export interface PackedMeasuredAnchor {
   cents: number;
   beat: number;
   hammer: [number, number, number];
+  /** [attack, decay, ...levels] when the anchor carries a measured noise layer. */
+  noise?: number[];
   partials: [number, number, number, number][];
 }
 
@@ -382,6 +394,7 @@ export function unpackMeasuredModel(packed: PackedMeasuredModel): MeasuredModel 
       cents: a.cents,
       beat: a.beat,
       hammer: { level: a.hammer[0], hz: a.hammer[1], decay: a.hammer[2] },
+      ...(a.noise === undefined ? {} : { noise: { levels: a.noise.slice(2), attack: a.noise[0], decay: a.noise[1] } }),
       partials: a.partials.map(([amp, decay1, decay2, mix]) => ({ amp, decay1, decay2, mix })),
     })),
   };
@@ -402,6 +415,7 @@ export function packMeasuredModel(model: MeasuredModel): PackedMeasuredModel {
       cents: Number(a.cents.toFixed(1)),
       beat: Number(a.beat.toFixed(2)),
       hammer: [r(a.hammer.level), Math.round(a.hammer.hz), r(a.hammer.decay)],
+      ...(a.noise ? { noise: [r(a.noise.attack), r(a.noise.decay), ...a.noise.levels.map(r)] } : {}),
       partials: a.partials.map((p) => [r(p.amp), r(p.decay1), r(p.decay2), Number(p.mix.toFixed(2))]),
     })),
   };
@@ -438,6 +452,7 @@ export interface LiveOscillator {
 export interface MeasuredVoice {
   oscillators: LiveOscillator[];
   hammer: { level: number; hz: number; decay: number };
+  noise: { bands: NoiseBand[]; attack: number; decay: number } | null;
 }
 
 export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
@@ -488,10 +503,21 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
   const knock = anchor.hammer.level * 4;
   let peak = 0;
   for (let i = 0; i < length; i += 1) peak = Math.max(peak, Math.abs(out[i]));
+  if (anchor.noise) {
+    peak = Math.max(peak, 1e-9) + 0.5 * noiseLayerPeak(anchor.noise);
+    const scale = 1 / peak;
+    const bands = noiseBands(anchor.noise, sampleRate).map((band) => ({ ...band, gain: band.gain * scale }));
+    return {
+      oscillators: oscillators.map((o) => ({ ...o, early: o.early * scale, late: o.late * scale })),
+      hammer: { level: 0, hz: Math.min(anchor.hammer.hz, nyquist), decay: Math.max(0.002, anchor.hammer.decay) },
+      noise: { bands, attack: anchor.noise.attack, decay: anchor.noise.decay },
+    };
+  }
   peak = Math.max(peak, 1e-9) + knock * 0.5;
   const scale = 1 / peak;
   return {
     oscillators: oscillators.map((o) => ({ ...o, early: o.early * scale, late: o.late * scale })),
     hammer: { level: knock * scale, hz: Math.min(anchor.hammer.hz, nyquist), decay: Math.max(0.002, anchor.hammer.decay) },
+    noise: null,
   };
 }

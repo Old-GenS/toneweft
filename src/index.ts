@@ -49,6 +49,8 @@ export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, measu
 export type { DrumKit, Formant, MeasuredPart, Osc, Patch, SynthPatch, Wave } from './audio/patches';
 export * from './audio/curves';
 export { STRING_SECONDS, pluckSamples } from './audio/strings';
+export { NOISE_BANDS_HZ } from './audio/noise-layer';
+export type { NoiseLayer } from './audio/noise-layer';
 export { DEFAULT_PIANO, OUTER_STRING_LEVEL, MEASURED_MAX_SECONDS, packMeasuredModel, partialHz, partialRatio, measuredAnchorAt, measuredSamples, pianoStrings, measuredVelocityStep, stringShare, unpackMeasuredModel } from './audio/measured';
 export type { PackedMeasuredAnchor, PackedMeasuredModel, MeasuredAnchor, MeasuredModel, MeasuredPartial } from './audio/measured';
 export { GLOCKENSPIEL_MODEL } from './audio/measured-models/glockenspiel';

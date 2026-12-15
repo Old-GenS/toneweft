@@ -63,6 +63,29 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
         state: (knock.seed >>> 0),
       };
     }
+    this.noise = null;
+    const noise = opts.noise;
+    if (noise && noise.bands && noise.bands.length > 0) {
+      this.noise = {
+        bands: noise.bands.map((band) => ({
+          b0: band.b0,
+          b1: band.b1,
+          b2: band.b2,
+          a1: band.a1,
+          a2: band.a2,
+          gain: band.gain,
+          x1: 0,
+          x2: 0,
+          y1: 0,
+          y2: 0,
+        })),
+        attackSamples: Math.max(1, Math.round((noise.attack || 0.0015) * rate)),
+        k: Math.exp(-LN1000 / (Math.max(0.001, noise.decay) * rate)),
+        env: 1,
+        done: false,
+        state: (noise.seed >>> 0),
+      };
+    }
     this.port.onmessage = (event) => {
       const message = event.data;
       if (message && typeof message.stop === 'number') this.end = Math.min(this.end, message.stop);
@@ -96,6 +119,7 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
     const blockStart = Math.round(currentTime * rate);
     const endSample = this.end * rate;
     const knock = this.knock;
+    const noise = this.noise;
     for (let i = 0; i < out.length; i += 1) {
       const index = blockStart + i;
       if (index < this.startSample) continue;
@@ -118,6 +142,28 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
         }
       }
       let value = sum * ramp;
+      if (noise && !noise.done) {
+        noise.state = (noise.state * 1664525 + 1013904223) % 4294967296;
+        const x = (noise.state / 4294967296) * 2 - 1;
+        let ysum = 0;
+        for (let b = 0; b < noise.bands.length; b += 1) {
+          const band = noise.bands[b];
+          const y = band.b0 * x + band.b1 * band.x1 + band.b2 * band.x2 - band.a1 * band.y1 - band.a2 * band.y2;
+          band.x2 = band.x1;
+          band.x1 = x;
+          band.y2 = band.y1;
+          band.y1 = y;
+          ysum += y * band.gain;
+        }
+        let env;
+        if (local < noise.attackSamples) env = local / noise.attackSamples;
+        else {
+          env = noise.env;
+          noise.env *= noise.k;
+          if (noise.env < 1e-5) noise.done = true;
+        }
+        value += ysum * env;
+      }
       if (knock) {
         // The same LCG as src/audio/noise.ts, so a note's knock is deterministic.
         knock.state = (knock.state * 1664525 + 1013904223) % 4294967296;
