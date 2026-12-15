@@ -8,7 +8,7 @@ import {
   seededNoise,
   type NoiseLayer,
 } from '../src/audio/noise-layer';
-import { DEFAULT_PIANO, measuredAnchorAt, packMeasuredModel, unpackMeasuredModel } from '../src/audio/measured';
+import { DEFAULT_PIANO, measuredAnchorAt, measuredSamples, packMeasuredModel, unpackMeasuredModel } from '../src/audio/measured';
 import type { MeasuredAnchor, MeasuredModel } from '../src/audio/measured';
 
 const RATE = 48000;
@@ -85,5 +85,88 @@ describe('noise layer', () => {
 
   it('uses NOISE_BAND_Q apart from the coefficients', () => {
     expect(NOISE_BAND_Q).toBeCloseTo(Math.SQRT2, 12);
+  });
+});
+
+// ---- Measuring the noise layer (tools/measure/analyze.ts) ----
+// An 80 ms noise burst holds very little energy (its effective duration is ~6 ms), and the seven
+// octave bands overlap (Q sqrt2), so a single note's per-band estimate has a large spread; the
+// total energy and the decay are stable. The tests below hold the measurement to the accuracy a
+// single note actually supports.
+
+function modelNoiseModal(): MeasuredModel {
+  const anchor: MeasuredAnchor = {
+    midi: 60,
+    velocity: 80,
+    inharmonicity: 0,
+    ratios: [1, 4, 10],
+    cents: 0,
+    partials: [
+      { amp: 1, decay1: 1.5, decay2: 1.5, mix: 0 },
+      { amp: 0.1, decay1: 1.2, decay2: 1.2, mix: 0 },
+      { amp: 0.05, decay1: 1.0, decay2: 1.0, mix: 0 },
+    ],
+    beat: 0,
+    hammer: { level: 0, hz: 2000, decay: 0.03 },
+    noise: LAYER,
+  };
+  return { name: 'test', source: 'test', unison: false, anchors: [anchor] };
+}
+
+function energyDb(got: number[], want: number[]): number {
+  const g = got.reduce((s, v) => s + v * v, 0);
+  const w = want.reduce((s, v) => s + v * v, 0);
+  return 10 * Math.log10(g / w);
+}
+
+describe('measureNoise', () => {
+  it('recovers a noise-only note: decay, total energy and bands', async () => {
+    const { measureNoise } = await import('../tools/measure/analyze');
+    const layer: NoiseLayer = { levels: LAYER.levels, attack: 0.003, decay: 0.5 };
+    const samples = noiseLayerSamples(layer, RATE, 60, RATE * 2);
+    const got = measureNoise(samples, RATE, 0, [], 1);
+    expect(got).not.toBeNull();
+    expect(Math.abs(got!.decay / 0.5 - 1)).toBeLessThan(0.2);
+    expect(Math.abs(energyDb(got!.levels, layer.levels))).toBeLessThan(3);
+    got!.levels.forEach((v, j) => {
+      expect(Math.abs(20 * Math.log10(v / layer.levels[j]))).toBeLessThan(8);
+    });
+  });
+
+  it('measures the noise layer of a rendered modal note', async () => {
+    const { analyzeNote } = await import('../tools/measure/analyze');
+    const samples = measuredSamples(RATE, 60, 80, modelNoiseModal(), 2);
+    const { anchor } = analyzeNote(samples, RATE, 60, 80, 'modal');
+    expect(anchor.noise).toBeDefined();
+    expect(Math.abs(anchor.noise!.decay / 0.08 - 1)).toBeLessThan(0.6);
+    expect(Math.abs(energyDb(anchor.noise!.levels, LAYER.levels))).toBeLessThan(3);
+    LAYER.levels.forEach((want, j) => {
+      if (want < 0.01 - 1e-9) return; // only bands at or above -40 dB of the loudest partial
+      expect(Math.abs(20 * Math.log10(anchor.noise!.levels[j] / want))).toBeLessThan(10);
+    });
+  });
+
+  it('measures the noise layer of a rendered piano note', async () => {
+    const { analyzeNote } = await import('../tools/measure/analyze');
+    const base = measuredAnchorAt(DEFAULT_PIANO, 48, 80);
+    // A measured piano model stores at most 32 partials (the analyzer's MAX_PARTIALS).
+    const partials = base.partials.slice(0, 32);
+    const model: MeasuredModel = { name: 'p', source: 'p', anchors: [{ ...base, midi: 48, velocity: 80, partials, noise: LAYER }] };
+    const samples = measuredSamples(RATE, 48, 80, model, 2);
+    const { anchor } = analyzeNote(samples, RATE, 48, 80, 'piano');
+    expect(anchor.noise).toBeDefined();
+    expect(Math.abs(anchor.noise!.decay / 0.08 - 1)).toBeLessThan(0.3);
+    // The piano residual (many partials, fast high-partial decays) carries a little more
+    // subtraction error than the sparse modal case.
+    expect(Math.abs(energyDb(anchor.noise!.levels, LAYER.levels))).toBeLessThan(4);
+  });
+
+  it('returns no noise layer when the note has none', async () => {
+    const { analyzeNote } = await import('../tools/measure/analyze');
+    const model = modelNoiseModal();
+    delete model.anchors[0].noise;
+    const samples = measuredSamples(RATE, 60, 80, model, 2);
+    const { anchor } = analyzeNote(samples, RATE, 60, 80, 'modal');
+    expect(anchor.noise).toBeUndefined();
   });
 });

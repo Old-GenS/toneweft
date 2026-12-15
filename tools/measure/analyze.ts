@@ -5,7 +5,7 @@
 
 import type { MeasuredAnchor, MeasuredPartial } from '../../src/audio/measured.ts';
 import { DEFAULT_PIANO, partialHz, measuredAnchorAt, pianoStrings, stringShare } from '../../src/audio/measured.ts';
-import { NOISE_BANDS_HZ, noiseLayerSamples, type NoiseLayer } from '../../src/audio/noise-layer.ts';
+import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, type NoiseLayer } from '../../src/audio/noise-layer.ts';
 import { fft, fitLine, hann, median, nextPow2, peakIn, spectrum } from './dsp.ts';
 import { noteHz, noteName } from './notes.ts';
 
@@ -362,79 +362,87 @@ export function pitchCents(samples: Float32Array, sampleRate: number, midi: numb
 
 
 // ---------------------------------------------------------------------------------------------
-// Measured noise layer: what is left of a note's attack once its partials are fitted and removed.
+// Measured noise layer: the part of a note's attack that is not its partials. Each partial's
+// complex amplitude is tracked in short frames, smoothed over time and subtracted from the
+// recording; what is left is filtered through the synth's own band filters, and the noise layer's
+// band levels and envelope (attack, decay) are fitted to that. Tracking the partials this way,
+// instead of subtracting the anchor's fitted partial model, keeps the subtraction error far below
+// the noise: the anchor's fitted decays are a few percent off, which is tens of dB above a quiet
+// noise layer.
 
-/** Power spectrum of a Hann-windowed frame, summed over each octave band. */
-function frameBandPower(residual: Float64Array, sampleRate: number): number[] {
-  const n = residual.length;
-  const re = Float64Array.from(residual);
-  const im = new Float64Array(n);
-  fft(re, im);
-  const binHz = sampleRate / n;
-  const power = new Float64Array(n / 2);
-  for (let k = 0; k < n / 2; k += 1) power[k] = re[k] * re[k] + im[k] * im[k];
-  return bandPowerFromBins(power, binHz, sampleRate);
+/** A partial of the note to remove before measuring its noise, in the recording's amplitude units. */
+export interface NoisePartial {
+  hz: number;
+  amp: number;
 }
 
-function bandPowerFromBins(power: Float64Array, binHz: number, sampleRate: number): number[] {
-  const out = NOISE_BANDS_HZ.map(() => 0);
-  const topHz = 0.45 * sampleRate;
-  for (let j = 0; j < NOISE_BANDS_HZ.length; j += 1) {
-    const fc = NOISE_BANDS_HZ[j];
-    const lo = fc / Math.SQRT2;
-    const hi = fc * Math.SQRT2;
-    let sum = 0;
-    const from = Math.max(1, Math.ceil(lo / binHz));
-    const to = Math.min(power.length - 1, Math.floor(hi / binHz));
-    for (let k = from; k <= to; k += 1) {
-      if (k * binHz > topHz) break;
-      sum += power[k];
-    }
-    out[j] = sum;
+/** One band-pass biquad for the analysis filterbank, with its level-1 normalisation. */
+interface MeasureBand {
+  hz: number;
+  b0: number;
+  b1: number;
+  b2: number;
+  a1: number;
+  a2: number;
+  norm: number;
+}
+
+const measureCache = new Map<number, (MeasureBand | null)[]>();
+
+/** The synth's band filters (unit levels), cached per sample rate; null above Nyquist. */
+function measureFilters(sampleRate: number): (MeasureBand | null)[] {
+  const cached = measureCache.get(sampleRate);
+  if (cached) return cached;
+  const levelOne: NoiseLayer = { levels: NOISE_BANDS_HZ.map(() => 1), attack: 0.0015, decay: 1e6 };
+  const built = noiseBands(levelOne, sampleRate);
+  const out: (MeasureBand | null)[] = NOISE_BANDS_HZ.map(() => null);
+  for (const band of built) {
+    const j = NOISE_BANDS_HZ.indexOf(band.hz as (typeof NOISE_BANDS_HZ)[number]);
+    if (j >= 0) out[j] = { hz: band.hz, b0: band.b0, b1: band.b1, b2: band.b2, a1: band.a1, a2: band.a2, norm: band.gain };
   }
+  measureCache.set(sampleRate, out);
   return out;
 }
 
-/** Frames of pure noise-layer samples, for calibrating the band-power estimator. */
-function calibrationFrames(sampleRate: number, band: number, n: number, hop: number, keep = 0): Float64Array[] {
-  const levels = NOISE_BANDS_HZ.map((_, j) => (j === band ? 1 : 0));
-  const samples = noiseLayerSamples({ levels, attack: 0.0015, decay: 1e6 }, sampleRate, 1 + band, Math.round(sampleRate));
-  const window = hann(n);
-  const frames: Float64Array[] = [];
-  const first = Math.round(0.2 * sampleRate);
-  let kept = 0;
-  for (let start = first; start + n <= samples.length; start += hop) {
-    const frame = new Float64Array(n);
-    for (let i = 0; i < n; i += 1) frame[i] = samples[start + i] * window[i];
-    frames.push(frame);
-    if (keep && kept < keep) kept += 1;
-  }
-  if (keep) return frames.slice(0, keep);
-  return frames;
-}
+const couplingCache = new Map<number, number[][]>();
 
-const calibrationCache = new Map<number, { matrix: number[][]; frames: Float64Array[][] }>();
-
-/** Band-power mixing matrix M (7×7) for this sample rate, cached: M[i][j] is band i power from
- *  noise band j at level 1. */
-export function noiseCalibration(sampleRate: number): number[][] {
-  const cached = calibrationCache.get(sampleRate);
-  if (cached) return cached.matrix;
-  const n = Math.pow(2, Math.round(Math.log2(0.0107 * sampleRate)));
-  const hop = Math.max(1, Math.round(n / 4));
-  const matrix: number[][] = Array.from({ length: NOISE_BANDS_HZ.length }, () => Array(NOISE_BANDS_HZ.length).fill(0));
-  const frames: Float64Array[][] = [];
-  for (let j = 0; j < NOISE_BANDS_HZ.length; j += 1) {
-    const all = calibrationFrames(sampleRate, j, n, hop);
-    const sum = NOISE_BANDS_HZ.map(() => 0);
-    for (const frame of all) {
-      const p = frameBandPower(frame, sampleRate);
-      for (let i = 0; i < p.length; i += 1) sum[i] += p[i];
+/**
+ * C[i][j] is the steady power in measure band i from noise band j alone at level 1, measured by
+ * running noiseLayerSamples through the same filters the synth uses. The noise bands are
+ * independent streams, so a mix at levels L_k has band-i power Σ_k C[i][k]·L_k².
+ */
+function noiseCoupling(sampleRate: number): number[][] {
+  const cached = couplingCache.get(sampleRate);
+  if (cached) return cached;
+  const filters = measureFilters(sampleRate);
+  const bands = NOISE_BANDS_HZ.length;
+  const length = Math.round(sampleRate);
+  const from = Math.round(0.2 * sampleRate);
+  const matrix: number[][] = Array.from({ length: bands }, () => Array(bands).fill(0));
+  for (let j = 0; j < bands; j += 1) {
+    const levels = NOISE_BANDS_HZ.map((_, k) => (k === j ? 1 : 0));
+    const signal = noiseLayerSamples({ levels, attack: 0.0015, decay: 1e6 }, sampleRate, 1 + j, length);
+    for (let i = 0; i < bands; i += 1) {
+      const band = filters[i];
+      if (!band) continue;
+      let x1 = 0;
+      let x2 = 0;
+      let y1 = 0;
+      let y2 = 0;
+      let power = 0;
+      for (let n = 0; n < signal.length; n += 1) {
+        const x = signal[n];
+        const y = band.b0 * x + band.b1 * x1 + band.b2 * x2 - band.a1 * y1 - band.a2 * y2;
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        if (n >= from) power += (y * band.norm) ** 2;
+      }
+      matrix[i][j] = power / Math.max(1, signal.length - from);
     }
-    for (let i = 0; i < sum.length; i += 1) matrix[i][j] = sum[i] / Math.max(1, all.length);
-    frames.push(calibrationFrames(sampleRate, j, n, hop, 8));
   }
-  calibrationCache.set(sampleRate, { matrix, frames });
+  couplingCache.set(sampleRate, matrix);
   return matrix;
 }
 
@@ -462,7 +470,7 @@ function solveLinear(a: number[][], b: number[]): number[] {
   return x;
 }
 
-/** Non-negative least squares (Lawson-Hanson) for the 7 band levels: min ||M x − p||, x ≥ 0. */
+/** Non-negative least squares (Lawson-Hanson): min ||M x − p||, x ≥ 0. */
 function nnlsMatrix(m: number[][], g: number[][], p: number[]): number[] {
   const size = m.length;
   const c = Array(size).fill(0);
@@ -515,21 +523,12 @@ function nnlsMatrix(m: number[][], g: number[][], p: number[]): number[] {
   return x.map((v) => Math.max(0, v));
 }
 
-function nnls(sampleRate: number, p: number[]): number[] {
-  return nnlsMatrix(noiseCalibration(sampleRate), calibrationGram(sampleRate), p);
-}
-
 const gramCache = new Map<number, number[][]>();
 
-function calibrationGram(sampleRate: number): number[][] {
+function noiseGram(sampleRate: number): number[][] {
   const cached = gramCache.get(sampleRate);
   if (cached) return cached;
-  const g = gramOf(noiseCalibration(sampleRate));
-  gramCache.set(sampleRate, g);
-  return g;
-}
-
-function gramOf(m: number[][]): number[][] {
+  const m = noiseCoupling(sampleRate);
   const size = m.length;
   const g: number[][] = Array.from({ length: size }, () => Array(size).fill(0));
   for (let i = 0; i < size; i += 1) {
@@ -540,417 +539,426 @@ function gramOf(m: number[][]): number[][] {
     }
   }
   for (let i = 0; i < size; i += 1) g[i][i] += 1e-12;
+  gramCache.set(sampleRate, g);
   return g;
 }
 
-interface Basis4 {
-  /** Windowed cos, sin, u·cos and u·sin, where u runs from -1 to 1 across the frame. */
-  cols: Float64Array[];
-}
-
-function basis4At(hz: number, sampleRate: number, n: number, window: Float64Array): Basis4 {
-  const cols = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-  const w = (2 * Math.PI * hz) / sampleRate;
-  const cosStep = Math.cos(w);
-  const sinStep = Math.sin(w);
-  let cos = 1;
-  let sin = 0;
-  for (let i = 0; i < n; i += 1) {
-    const win = window[i];
-    const u = (i - (n - 1) / 2) / (n / 2);
-    cols[0][i] = win * cos;
-    cols[1][i] = win * sin;
-    cols[2][i] = win * u * cos;
-    cols[3][i] = win * u * sin;
-    const nextCos = cos * cosStep - sin * sinStep;
-    sin = sin * cosStep + cos * sinStep;
-    cos = nextCos;
-  }
-  return { cols };
-}
-
-function gram4(basis: Basis4): { gram: number[][]; inv: number[][] } {
-  const gram = Array.from({ length: 4 }, () => Array(4).fill(0));
-  for (let i = 0; i < 4; i += 1) {
-    for (let j = i; j < 4; j += 1) {
-      let sum = 0;
-      const a = basis.cols[i];
-      const b = basis.cols[j];
-      for (let k = 0; k < a.length; k += 1) sum += a[k] * b[k];
-      gram[i][j] = sum;
-      gram[j][i] = sum;
+/** Inverse of a small real matrix (Gauss-Jordan with partial pivoting). */
+function invMatrix(a: number[][]): number[][] {
+  const n = a.length;
+  const inv: number[][] = a.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+  for (let col = 0; col < n; col += 1) {
+    let piv = col;
+    for (let r = col + 1; r < n; r += 1) if (Math.abs(inv[r][col]) > Math.abs(inv[piv][col])) piv = r;
+    [inv[col], inv[piv]] = [inv[piv], inv[col]];
+    const d = inv[col][col] || 1e-18;
+    for (let j = 0; j < 2 * n; j += 1) inv[col][j] /= d;
+    for (let r = 0; r < n; r += 1) {
+      if (r === col) continue;
+      const f = inv[r][col];
+      if (f === 0) continue;
+      for (let j = 0; j < 2 * n; j += 1) inv[r][j] -= f * inv[col][j];
     }
-    gram[i][i] += 1e-9;
   }
-  return { gram, inv: invertMatrix(gram) };
+  return inv.map((row) => row.slice(n));
+}
+
+const TRACK_FRAME_SECONDS = 0.0213;
+const TRACK_SMOOTH_NODES = 24;
+const NOISE_SECONDS = 1.2;
+const NOISE_FRAME_SECONDS = 0.0107;
+const ENV_SUBS = 16;
+
+/**
+ * Subtracts every partial from the start of the recording (up to NOISE_SECONDS): a per-frame
+ * complex fit tracks each partial's amplitude and phase, a local quadratic smooths the track
+ * (suppressing the noise the fit absorbs and following slow beating), and cubic Hermite
+ * interpolation rebuilds the partial's waveform, which is then subtracted. Returns the residual.
+ */
+function subtractPartials(
+  samples: Float32Array,
+  sampleRate: number,
+  partials: NoisePartial[],
+  seconds: number,
+): Float64Array {
+  const total = Math.min(samples.length, Math.ceil(seconds * sampleRate));
+  const residual = Float64Array.from(samples.subarray(0, total));
+  const live = partials.filter((p) => p.amp > 1e-6 && p.hz > 0 && p.hz < 0.45 * sampleRate);
+  const P = live.length;
+  if (P === 0) return residual;
+  // The frame has to resolve the partials from each other: for a very low note (partials a few tens
+  // of Hz apart) the default ~21 ms frame is too short and the basis becomes ill-conditioned.
+  const sortedHz = live.map((p) => p.hz).sort((a, b) => a - b);
+  let minGap = Infinity;
+  for (let i = 1; i < sortedHz.length; i += 1) minGap = Math.min(minGap, sortedHz[i] - sortedHz[i - 1]);
+  let n = Math.pow(2, Math.round(Math.log2(TRACK_FRAME_SECONDS * sampleRate)));
+  while (Number.isFinite(minGap) && sampleRate / n > minGap / 2 && n < 8192) n *= 2;
+  const hop = Math.max(1, Math.round(n / 4));
+  if (total < n * 2) return residual;
+  const w = hann(n);
+  const u = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) u[i] = (i - (n - 1) / 2) / (n / 2);
+  const dim = P * 4;
+  const cols: Float64Array[][] = live.map((p) => {
+    const c = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+    const om = (2 * Math.PI * p.hz) / sampleRate;
+    for (let i = 0; i < n; i += 1) {
+      const cs = Math.cos(om * i);
+      const sn = Math.sin(om * i);
+      c[0][i] = w[i] * cs;
+      c[1][i] = w[i] * sn;
+      c[2][i] = w[i] * u[i] * cs;
+      c[3][i] = w[i] * u[i] * sn;
+    }
+    return c;
+  });
+  const gram: number[][] = Array.from({ length: dim }, () => Array(dim).fill(0));
+  for (let a = 0; a < dim; a += 1) {
+    for (let b = a; b < dim; b += 1) {
+      const ca = cols[Math.floor(a / 4)][a % 4];
+      const cb = cols[Math.floor(b / 4)][b % 4];
+      let sum = 0;
+      for (let i = 0; i < n; i += 1) sum += ca[i] * cb[i];
+      gram[a][b] = sum;
+      gram[b][a] = sum;
+    }
+    gram[a][a] += 1e-9;
+  }
+  const inverse = invMatrix(gram);
+  const frames: number[] = [];
+  for (let s = 0; s + n <= total; s += hop) frames.push(s);
+  const frameCount = frames.length;
+  if (frameCount < 2) return residual;
+  const trackRe: Float64Array[] = live.map(() => new Float64Array(frameCount));
+  const trackIm: Float64Array[] = live.map(() => new Float64Array(frameCount));
+  for (let fi = 0; fi < frameCount; fi += 1) {
+    const s = frames[fi];
+    const y = new Float64Array(n);
+    for (let i = 0; i < n; i += 1) y[i] = samples[s + i] * w[i];
+    const rhs = new Float64Array(dim);
+    for (let p = 0; p < P; p += 1) {
+      for (let r = 0; r < 4; r += 1) {
+        let sum = 0;
+        const c = cols[p][r];
+        for (let i = 0; i < n; i += 1) sum += y[i] * c[i];
+        rhs[p * 4 + r] = sum;
+      }
+    }
+    const out = new Float64Array(dim);
+    for (let a = 0; a < dim; a += 1) {
+      let sum = 0;
+      for (let b = 0; b < dim; b += 1) sum += inverse[a][b] * rhs[b];
+      out[a] = sum;
+    }
+    for (let p = 0; p < P; p += 1) {
+      const ac = out[p * 4];
+      const as = out[p * 4 + 1];
+      const ph = ((2 * Math.PI * live[p].hz) / sampleRate) * s;
+      const cs = Math.cos(ph);
+      const sn = Math.sin(ph);
+      // Z = (ac - i as) e^{-i w s}: coefficient of e^{i w n}.
+      trackRe[p][fi] = ac * cs - as * sn;
+      trackIm[p][fi] = -(ac * sn + as * cs);
+    }
+  }
+
+  // Smooth each complex track with a local quadratic (tricube weights) and take its derivative.
+  const W = TRACK_SMOOTH_NODES;
+  const nodeValRe: Float64Array[] = [];
+  const nodeValIm: Float64Array[] = [];
+  const nodeDerRe: Float64Array[] = [];
+  const nodeDerIm: Float64Array[] = [];
+  for (let p = 0; p < P; p += 1) {
+    const vRe = new Float64Array(frameCount);
+    const vIm = new Float64Array(frameCount);
+    const dRe = new Float64Array(frameCount);
+    const dIm = new Float64Array(frameCount);
+    for (let f = 0; f < frameCount; f += 1) {
+      const lo = Math.max(0, f - W);
+      const hi = Math.min(frameCount - 1, f + W);
+      let s0 = 0;
+      let s1 = 0;
+      let s2 = 0;
+      let s3 = 0;
+      let s4 = 0;
+      let s5 = 0;
+      let s6 = 0;
+      let br = 0;
+      let br1 = 0;
+      let br2 = 0;
+      let br3 = 0;
+      let bi = 0;
+      let bi1 = 0;
+      let bi2 = 0;
+      let bi3 = 0;
+      for (let k = lo; k <= hi; k += 1) {
+        const x = k - f;
+        const ww = (1 - Math.abs(x / (W + 1)) ** 3) ** 3;
+        const zr = trackRe[p][k];
+        const zi = trackIm[p][k];
+        const x2 = x * x;
+        s0 += ww;
+        s1 += ww * x;
+        s2 += ww * x2;
+        s3 += ww * x2 * x;
+        s4 += ww * x2 * x2;
+        s5 += ww * x2 * x2 * x;
+        s6 += ww * x2 * x2 * x2;
+        br += ww * zr;
+        br1 += ww * x * zr;
+        br2 += ww * x2 * zr;
+        br3 += ww * x2 * x * zr;
+        bi += ww * zi;
+        bi1 += ww * x * zi;
+        bi2 += ww * x2 * zi;
+        bi3 += ww * x2 * x * zi;
+      }
+      const m = [
+        [s0, s1, s2, s3],
+        [s1, s2, s3, s4],
+        [s2, s3, s4, s5],
+        [s3, s4, s5, s6],
+      ];
+      const a = solveLinear(m, [br, br1, br2, br3]);
+      const b = solveLinear(m, [bi, bi1, bi2, bi3]);
+      vRe[f] = a[0];
+      vIm[f] = b[0];
+      dRe[f] = a[1] / (hop / sampleRate);
+      dIm[f] = b[1] / (hop / sampleRate);
+    }
+    nodeValRe.push(vRe);
+    nodeValIm.push(vIm);
+    nodeDerRe.push(dRe);
+    nodeDerIm.push(dIm);
+  }
+
+  const dt = hop / sampleRate;
+  const rise = Math.max(1, Math.round(0.002 * sampleRate));
+  for (let nn = 0; nn < total; nn += 1) {
+    const tc = (nn - (n - 1) / 2) / hop;
+    let f0 = Math.floor(tc);
+    if (f0 < 0) f0 = 0;
+    if (f0 > frameCount - 2) f0 = frameCount - 2;
+    const s = tc - f0;
+    const h00 = 2 * s ** 3 - 3 * s ** 2 + 1;
+    const h10 = s ** 3 - 2 * s ** 2 + s;
+    const h01 = -2 * s ** 3 + 3 * s ** 2;
+    const h11 = s ** 3 - s ** 2;
+    const ramp = nn < rise ? nn / rise : 1;
+    let model = 0;
+    for (let p = 0; p < P; p += 1) {
+      const zr = h00 * nodeValRe[p][f0] + h10 * dt * nodeDerRe[p][f0] + h01 * nodeValRe[p][f0 + 1] + h11 * dt * nodeDerRe[p][f0 + 1];
+      const zi = h00 * nodeValIm[p][f0] + h10 * dt * nodeDerIm[p][f0] + h01 * nodeValIm[p][f0 + 1] + h11 * dt * nodeDerIm[p][f0 + 1];
+      const ph = ((2 * Math.PI * live[p].hz) / sampleRate) * nn;
+      model += zr * Math.cos(ph) - zi * Math.sin(ph);
+    }
+    residual[nn] -= model * ramp;
+  }
+  return residual;
 }
 
 /**
- * Measures a note's noise layer: the part of its attack left after fitting and removing every
- * partial in each short Hann-windowed frame. Band powers are converted to levels through the
- * calibration matrix, the late floor is subtracted, and the attack, decay and levels are read from
- * the remaining envelope. Returns null when there is too little noise above the floor.
+ * Measures a note's noise layer: the partials are subtracted from the recording (subtractPartials),
+ * the residual is run through the synth's own band filters, and the band levels and envelope
+ * (attack, decay) are fitted to it. Returns null when there is too little noise above the floor or
+ * it is more than 70 dB under the loudest partial.
  */
 export function measureNoise(
   samples: Float32Array,
   sampleRate: number,
   strike: number,
-  partialHz: number[],
-  loudestAmp: number,
+  partials: NoisePartial[],
+  referenceAmp: number,
 ): NoiseLayer | null {
-  const n = Math.pow(2, Math.round(Math.log2(0.0107 * sampleRate)));
-  const hop = Math.max(1, Math.round(n / 4));
-  const window = hann(n);
-  const topHz = 0.45 * sampleRate;
-  const baseFrequencies = partialHz.filter((hz) => hz > 0 && hz < topHz);
-  const pCount = baseFrequencies.length;
-  const dim = pCount * 2;
-
-  const baseBases = baseFrequencies.map((hz) => {
-    const cols = [new Float64Array(n), new Float64Array(n)];
-    const w = (2 * Math.PI * hz) / sampleRate;
-    const cosStep = Math.cos(w);
-    const sinStep = Math.sin(w);
-    let cos = 1;
-    let sin = 0;
-    for (let i = 0; i < n; i += 1) {
-      cols[0][i] = window[i] * cos;
-      cols[1][i] = window[i] * sin;
-      const nextCos = cos * cosStep - sin * sinStep;
-      sin = sin * cosStep + cos * sinStep;
-      cos = nextCos;
-    }
-    return cols;
-  });
-  let inverse: number[][] | null = null;
-  if (dim > 0) {
-    const a: number[][] = Array.from({ length: dim }, () => Array(dim).fill(0));
-    for (let p = 0; p < pCount; p += 1) {
-      for (let q = p; q < pCount; q += 1) {
-        for (let r = 0; r < 2; r += 1) {
-          for (let c = 0; c < 2; c += 1) {
-            const ar = baseBases[p][r];
-            const bc = baseBases[q][c];
-            let sum = 0;
-            for (let i = 0; i < n; i += 1) sum += ar[i] * bc[i];
-            a[p * 2 + r][q * 2 + c] = sum;
-            a[q * 2 + c][p * 2 + r] = sum;
-          }
-        }
-      }
-    }
-    for (let i = 0; i < dim; i += 1) a[i][i] += 1e-9;
-    inverse = invertMatrix(a);
+  if (!(referenceAmp > 0)) return null;
+  const start = Math.max(0, Math.round(strike));
+  const source = samples.subarray(start);
+  const residual = subtractPartials(source, sampleRate, partials, NOISE_SECONDS);
+  // A note whose partials could not be tracked (very low, densely spaced partials make the frame
+  // basis ill-conditioned) leaves a residual as large as the note itself: report nothing instead.
+  let sourceEnergy = 0;
+  let residualEnergy = 0;
+  for (let i = 0; i < residual.length; i += 1) {
+    sourceEnergy += source[i] * source[i];
+    residualEnergy += residual[i] * residual[i];
   }
-
-  const startFrom = Math.max(0, Math.round(strike - 0.005 * sampleRate));
-  const startTo = Math.round(strike + 0.3 * sampleRate);
-  const frameStarts: number[] = [];
-  for (let start = startFrom; start <= startTo; start += hop) frameStarts.push(start);
-  const frameTimes = frameStarts.map((start) => (start + n / 2 - strike) / sampleRate);
-  const frameCount = frameStarts.length;
-
-  // Pass 1: fit the partials in each frame and rotate their coefficients into a fixed phase, so
-  // each partial's complex envelope is a smooth function of time.
-  const rawCoeffs: Float64Array[] = [];
-  const peakRawAmp = new Array(pCount).fill(0);
-  for (const start of frameStarts) {
-    const y = new Float64Array(n);
-    for (let i = 0; i < n; i += 1) {
-      const at = start + i;
-      y[i] = at >= 0 && at < samples.length ? samples[at] * window[i] : 0;
-    }
-    const abs = new Float64Array(dim);
-    if (pCount > 0 && inverse) {
-      const rhs = new Float64Array(dim);
-      for (let p = 0; p < pCount; p += 1) {
-        for (let r = 0; r < 2; r += 1) {
-          const col = baseBases[p][r];
-          let sum = 0;
-          for (let i = 0; i < n; i += 1) sum += y[i] * col[i];
-          rhs[p * 2 + r] = sum;
-        }
-      }
-      const coeffs = new Array(dim).fill(0);
-      for (let i = 0; i < dim; i += 1) {
-        let sum = 0;
-        const row = inverse[i];
-        for (let j = 0; j < dim; j += 1) sum += row[j] * rhs[j];
-        coeffs[i] = sum;
-      }
-      for (let p = 0; p < pCount; p += 1) {
-        const phi = (2 * Math.PI * baseFrequencies[p] * start) / sampleRate;
-        const cp = Math.cos(phi);
-        const sp = Math.sin(phi);
-        const c = coeffs[p * 2];
-        const s = coeffs[p * 2 + 1];
-        abs[p * 2] = c * cp - s * sp;
-        abs[p * 2 + 1] = c * sp + s * cp;
-        const amp = Math.hypot(abs[p * 2], abs[p * 2 + 1]);
-        if (amp > peakRawAmp[p]) peakRawAmp[p] = amp;
-      }
-    }
-    rawCoeffs.push(abs);
-  }
-  const active = peakRawAmp.map((amp) => amp >= 0.001);
-  const anyPartial = active.some(Boolean);
-
-  // Smooth each coefficient through time with a local cubic (about ±27 ms), keeping the partials'
-  // envelopes and leaving the noise that per-frame fitting would absorb.
-  const W = 10;
-  const smoothPlans: { index: number[]; poly: number[][] }[] = [];
-  for (let f = 0; f < frameCount; f += 1) {
-    const from = Math.max(0, f - W);
-    const to = Math.min(frameCount - 1, f + W);
-    const idx: number[] = [];
-    for (let g = from; g <= to; g += 1) idx.push(g);
-    const deg = Math.min(3, idx.length - 1);
-    const m = deg + 1;
-    const A: number[][] = idx.map((g) => {
-      const x = (g - f) / W;
-      const row: number[] = [];
-      let v = 1;
-      for (let k = 0; k < m; k += 1) {
-        row.push(v);
-        v *= x;
-      }
-      return row;
-    });
-    const normal: number[][] = Array.from({ length: m }, () => Array(m).fill(0));
-    for (const row of A) {
-      for (let i = 0; i < m; i += 1) for (let j = 0; j < m; j += 1) normal[i][j] += row[i] * row[j];
-    }
-    for (let i = 0; i < m; i += 1) normal[i][i] += 1e-12;
-    const normalInv = invertMatrix(normal);
-    const poly: number[][] = [];
-    for (let k = 0; k < m; k += 1) {
-      const wRows: number[] = [];
-      for (let g = 0; g < idx.length; g += 1) {
-        let sum = 0;
-        for (let q = 0; q < m; q += 1) sum += A[g][q] * normalInv[q][k];
-        wRows.push(sum);
-      }
-      poly.push(wRows);
-    }
-    smoothPlans.push({ index: idx, poly });
-  }
-  const polyCoeffs: Float64Array[] = frameStarts.map(() => new Float64Array(dim * 4));
-  if (anyPartial) {
-    for (let p = 0; p < pCount; p += 1) {
-      if (!active[p]) continue;
-      for (let r = 0; r < 2; r += 1) {
-        const pos = p * 2 + r;
-        for (let f = 0; f < frameCount; f += 1) {
-          const { index, poly } = smoothPlans[f];
-          for (let k = 0; k < poly.length; k += 1) {
-            let sum = 0;
-            const row = poly[k];
-            for (let g = 0; g < index.length; g += 1) sum += row[g] * rawCoeffs[index[g]][pos];
-            polyCoeffs[f][pos * 4 + k] = sum;
-          }
-        }
-      }
-    }
-  }
-
-  // Reconstruct the smoothed partials in the time domain and subtract them from the samples, so
-  // the residual keeps its noise at every frequency; then frame the residual for the band powers.
-  const residualLength = Math.min(samples.length, startTo + n);
-  const residualRaw = new Float64Array(residualLength);
-  for (let i = 0; i < residualLength; i += 1) residualRaw[i] = samples[i];
-  if (anyPartial) {
-    const firstCenter = frameStarts[0] + (n - 1) / 2;
-    for (let i = 0; i < residualLength; i += 1) {
-      let f = Math.round((i - firstCenter) / hop);
-      if (f < 0) f = 0;
-      if (f >= frameCount) f = frameCount - 1;
-      const x = (i - (frameStarts[f] + (n - 1) / 2)) / hop / W;
-      let value = 0;
-      for (let p = 0; p < pCount; p += 1) {
-        if (!active[p]) continue;
-        const pc = polyCoeffs[f];
-        const base = p * 2 * 4;
-        const c = ((pc[base + 3] * x + pc[base + 2]) * x + pc[base + 1]) * x + pc[base];
-        const s = ((pc[base + 7] * x + pc[base + 6]) * x + pc[base + 5]) * x + pc[base + 4];
-        const phi = (2 * Math.PI * baseFrequencies[p] * i) / sampleRate;
-        value += c * Math.cos(phi) + s * Math.sin(phi);
-      }
-      residualRaw[i] -= value;
-    }
-  }
-  const framePowers: number[][] = [];
-  const frameEnergy: number[] = [];
-  let referenceAmp = 0;
-  const splitAt = Math.round(0.03 * sampleRate);
-  for (let f = 0; f < frameCount; f += 1) {
-    const start = frameStarts[f];
-    const y = new Float64Array(n);
-    let energy = 0;
-    for (let i = 0; i < n; i += 1) {
-      const at = start + i;
-      const v = at >= 0 && at < residualLength ? residualRaw[at] * window[i] : 0;
-      y[i] = v;
-      energy += v * v;
-    }
-    if (anyPartial && (start - strike) >= 0 && (start - strike) <= splitAt) {
-      for (let p = 0; p < pCount; p += 1) {
-        if (!active[p]) continue;
-        const pc = polyCoeffs[f];
-        const c = pc[p * 8];
-        const s = pc[p * 8 + 4];
-        referenceAmp = Math.max(referenceAmp, Math.hypot(c, s));
-      }
-    }
-    framePowers.push(frameBandPower(y, sampleRate));
-    frameEnergy.push(energy);
-  }
-
-  if (framePowers.length === 0) return null;
-  const reference = referenceAmp > 0 ? referenceAmp : Math.max(loudestAmp, 1e-12);
+  if (partials.length > 0 && (!Number.isFinite(residualEnergy) || residualEnergy > sourceEnergy * 0.5)) return null;
+  const total = residual.length;
   const bands = NOISE_BANDS_HZ.length;
-  const baseM = noiseCalibration(sampleRate);
-  const baseG = calibrationGram(sampleRate);
-  const xFrames = framePowers.map((p) => nnlsMatrix(baseM, baseG, p));
-  const floorFrames: number[] = [];
-  for (let i = 0; i < frameTimes.length; i += 1) {
-    if (frameTimes[i] >= 0.25 && frameTimes[i] <= 0.3) floorFrames.push(i);
-  }
-  if (floorFrames.length === 0) {
-    for (let i = Math.max(0, frameTimes.length - 4); i < frameTimes.length; i += 1) floorFrames.push(i);
-  }
-  const floor = Array.from({ length: bands }, (_, j) => median(floorFrames.map((i) => xFrames[i][j])));
-  const floorTotal = floor.reduce((s, v) => s + v, 0);
-  const totalBefore = xFrames.map((x) => x.reduce((s, v) => s + v, 0));
-  const peakBefore = Math.max(...totalBefore);
-  const referencePower = reference * reference;
-  if (peakBefore <= floorTotal * 10 ** (6 / 10) || 10 * Math.log10(peakBefore / referencePower + 1e-30) < -70) {
-    return null;
-  }
+  const filters = measureFilters(sampleRate);
+  const coupling = noiseCoupling(sampleRate);
+  const gram = noiseGram(sampleRate);
+  const n = Math.pow(2, Math.round(Math.log2(NOISE_FRAME_SECONDS * sampleRate)));
+  const hop = Math.max(1, Math.round(n / 4));
+  if (total < n * 2) return null;
 
-  const total = xFrames.map((x) => {
-    let sum = 0;
-    for (let j = 0; j < bands; j += 1) sum += Math.max(0, x[j] - floor[j]);
-    return sum;
+  const filtered: (Float64Array | null)[] = filters.map((band) => {
+    if (!band) return null;
+    const y = new Float64Array(total);
+    let x1 = 0;
+    let x2 = 0;
+    let y1 = 0;
+    let y2 = 0;
+    for (let i = 0; i < total; i += 1) {
+      const x = residual[i];
+      const out = band.b0 * x + band.b1 * x1 + band.b2 * x2 - band.a1 * y1 - band.a2 * y2;
+      x2 = x1;
+      x1 = x;
+      y2 = y1;
+      y1 = out;
+      y[i] = out * band.norm;
+    }
+    return y;
   });
+
+  const window = hann(n);
+  const window2 = Array.from(window, (t) => t * t);
+  let sumW2 = 0;
+  for (const v of window2) sumW2 += v;
+  const frameStarts: number[] = [];
+  for (let s = 0; s + n <= total; s += hop) frameStarts.push(s);
+  const frameCount = frameStarts.length;
+  if (frameCount < 4) return null;
+  const frameTimes = frameStarts.map((s) => (s + n / 2) / sampleRate);
+
+  // Measured band power per frame, through the synth's own band filters.
+  const framePower: number[][] = [];
+  for (let f = 0; f < frameCount; f += 1) {
+    const s = frameStarts[f];
+    const p = Array(bands).fill(0);
+    for (let j = 0; j < bands; j += 1) {
+      const y = filtered[j];
+      if (!y) continue;
+      let sum = 0;
+      for (let i = 0; i < n; i += 1) sum += window2[i] * y[s + i] * y[s + i];
+      p[j] = sum / sumW2;
+    }
+    framePower.push(p);
+  }
+
+  // Floor: the median band power over the last 0.25 s of the window (after the burst).
+  const floorFrom = Math.max(0.25, total / sampleRate - 0.25);
+  const floorFrames = frameTimes.map((t, i) => (t >= floorFrom ? i : -1)).filter((i) => i >= 0);
+  const floorUse = floorFrames.length >= 3 ? floorFrames : frameTimes.map((_, i) => i).slice(-4);
+  const floorP = Array.from({ length: bands }, (_, j) => Math.max(0, median(floorUse.map((i) => framePower[i][j]))));
+  const floorTotal = floorP.reduce((s, v) => s + v, 0);
+  const clean = framePower.map((row) => row.map((v, j) => Math.max(0, v - floorP[j])));
+  const cleanTotal = clean.map((row) => row.reduce((s, v) => s + v, 0));
+  const rawTotal = framePower.map((row) => row.reduce((s, v) => s + v, 0));
+  const peakRaw = Math.max(...rawTotal);
   let peakFrame = 0;
-  for (let i = 1; i < total.length; i += 1) if (total[i] > total[peakFrame]) peakFrame = i;
-  const peakTotal = total[peakFrame];
-  if (!(peakTotal > 0)) return null;
+  for (let i = 1; i < frameCount; i += 1) if (cleanTotal[i] > cleanTotal[peakFrame]) peakFrame = i;
+  const peakTotal = cleanTotal[peakFrame];
+  if (!(peakTotal > 0) || peakRaw <= floorTotal * 10 ** (6 / 10)) return null;
+  const peakX = nnlsMatrix(coupling, gram, clean[peakFrame]).reduce((s, v) => s + v, 0);
+  if (10 * Math.log10(peakX / (referenceAmp * referenceAmp) + 1e-30) < -70) return null;
 
-  const attack = Math.max(0.0015, frameTimes[peakFrame]);
-  let endFrame = total.length - 1;
-  const limitTime = frameTimes[peakFrame] + 0.15;
-  const peakDb = 10 * Math.log10(peakTotal + 1e-30);
-  for (let i = peakFrame; i < total.length; i += 1) {
-    if (frameTimes[i] > limitTime) {
-      endFrame = i;
-      break;
+  // Fit the envelope: mean of e(t)² over each frame window, at sub-samples across the window.
+  const subTimes: Float64Array[] = frameStarts.map((s) => {
+    const times = new Float64Array(ENV_SUBS);
+    for (let k = 0; k < ENV_SUBS; k += 1) times[k] = (s + ((k + 0.5) * n) / ENV_SUBS) / sampleRate;
+    return times;
+  });
+  const subWeights: Float64Array[] = frameStarts.map(() => {
+    const wts = new Float64Array(ENV_SUBS);
+    const span = n / ENV_SUBS; // samples each sub-sample stands for
+    for (let k = 0; k < ENV_SUBS; k += 1) {
+      const pos = ((k + 0.5) * n) / ENV_SUBS - 0.5;
+      const i0 = Math.min(n - 2, Math.max(0, Math.floor(pos)));
+      const frac = pos - i0;
+      wts[k] = span * (window2[i0] * (1 - frac) + window2[i0 + 1] * frac);
     }
-    if (10 * Math.log10(total[i] + 1e-30) <= peakDb - 30) {
-      endFrame = i;
-      break;
-    }
-  }
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let i = peakFrame; i <= endFrame; i += 1) {
-    xs.push(frameTimes[i]);
-    ys.push(10 * Math.log10(total[i] + 1e-30));
-  }
-  const slope = xs.length >= 2 ? fitLine(xs, ys).b : 0;
-  const decay = Math.min(1, Math.max(0.005, slope < 0 ? -60 / slope : 1));
-
-  const floorP = Array(bands).fill(0);
-  for (let j = 0; j < bands; j += 1) {
+    return wts;
+  });
+  const env2Mean = (A: number, D: number, f: number): number => {
+    const times = subTimes[f];
+    const wts = subWeights[f];
+    const lambda = (3 * Math.LN10) / D;
     let sum = 0;
-    for (let k = 0; k < bands; k += 1) sum += baseM[j][k] * floor[k];
-    floorP[j] = sum;
-  }
-  let windowNorm = 0;
-  for (let i = 0; i < n; i += 1) windowNorm += window[i] * window[i];
-  const envEnergy = (A: number, decaySeconds: number, fi: number): number => {
-    const lambda = (3 * Math.LN10) / decaySeconds;
-    const start = frameStarts[fi] - strike;
-    let sum = 0;
-    for (let i = 0; i < n; i += 1) {
-      const t = (start + i) / sampleRate;
-      let amp: number;
-      if (t <= 0) amp = 0;
-      else if (t < A) amp = t / A;
-      else amp = Math.exp(-lambda * (t - A));
-      sum += window[i] * window[i] * amp * amp;
+    for (let k = 0; k < ENV_SUBS; k += 1) {
+      const t = times[k];
+      let e: number;
+      if (t <= 0) e = 0;
+      else if (t < A) e = t / A;
+      else e = Math.exp(-lambda * (t - A));
+      sum += wts[k] * e * e;
     }
-    return sum / windowNorm;
+    return sum / sumW2;
   };
   const fitFrames: number[] = [];
-  const energyPeak = Math.max(...frameEnergy);
-  for (let i = 0; i < frameTimes.length; i += 1) {
-    if (frameEnergy[i] < energyPeak * 1e-3) break;
-    fitFrames.push(i);
-  }
+  for (let i = 0; i < frameCount; i += 1) if (cleanTotal[i] > peakTotal * 1e-2) fitFrames.push(i);
+  if (fitFrames.length < 3) return null;
+  const logTotal = fitFrames.map((i) => Math.log(cleanTotal[i]));
   let bestA = 0.0015;
-  let bestDecay = decay;
-  let bestErr = Infinity;
-  for (let kd = 0; kd < 9; kd += 1) {
-    const dec = decay * (0.9 + kd * 0.025);
-    for (let ka = 0; ka < 11; ka += 1) {
-      const A = ka === 0 ? 0.0015 : ka * 0.001;
-      let logSum = 0;
+  let bestD = 0.05;
+  let bestScore = Infinity;
+  const attackGrid = [0.0015, 0.002, 0.0025, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.01, 0.012, 0.015, 0.02, 0.03];
+  for (const A of attackGrid) {
+    for (let kd = 0; kd < 40; kd += 1) {
+      const D = 0.005 * 10 ** ((kd / 39) * Math.log10(1 / 0.005));
       const logs: number[] = [];
-      for (const i of fitFrames) {
-        const h = envEnergy(A, dec, i);
-        if (h <= 1e-12 || frameEnergy[i] <= 0) continue;
-        logs.push(Math.log(frameEnergy[i] / h));
-        logSum += logs[logs.length - 1];
+      const wts: number[] = [];
+      let wsum = 0;
+      let mean = 0;
+      for (let q = 0; q < fitFrames.length; q += 1) {
+        const h = env2Mean(A, D, fitFrames[q]);
+        if (!(h > 0)) continue;
+        const v = logTotal[q] - Math.log(h);
+        const ww = cleanTotal[fitFrames[q]];
+        logs.push(v);
+        wts.push(ww);
+        wsum += ww;
+        mean += ww * v;
       }
-      if (logs.length < 3) continue;
-      const meanLog = logSum / logs.length;
+      if (logs.length < 3 || !(wsum > 0)) continue;
+      mean /= wsum;
       let err = 0;
-      for (const v of logs) err += (v - meanLog) ** 2;
-      if (err < bestErr) {
-        bestErr = err;
+      for (let i = 0; i < logs.length; i += 1) err += wts[i] * (logs[i] - mean) ** 2;
+      if (err < bestScore) {
+        bestScore = err;
         bestA = A;
-        bestDecay = dec;
+        bestD = D;
       }
     }
   }
-  const h = frameTimes.map((_, i) => envEnergy(bestA, bestDecay, i));
-  const pPeak = Array(bands).fill(0);
-  let used = 0;
-  for (let i = 0; i < frameTimes.length; i += 1) {
-    if (h[i] < 1e-5) continue;
-    const p = framePowers[i];
-    for (let j = 0; j < bands; j += 1) pPeak[j] += (p[j] - floorP[j]) / h[i];
-    used += 1;
-  }
-  if (used > 0) for (let j = 0; j < bands; j += 1) pPeak[j] /= used;
-  const xPeak = used > 0 ? nnlsMatrix(baseM, baseG, pPeak) : xFrames[peakFrame];
-  const rawLevels = xPeak.map((x) => Math.sqrt(Math.max(0, x) / referencePower));
-  const levels = rawLevels.map((v, j) => {
-    const near = rawLevels.slice(Math.max(0, j - 1), Math.min(rawLevels.length, j + 2));
-    near.sort((a, b) => a - b);
-    return near.length % 2 ? near[(near.length - 1) / 2] : (near[near.length / 2 - 1] + near[near.length / 2]) / 2;
-  });
-  return { levels, attack, decay };
-}
 
-function invertMatrix(a: number[][]): number[][] {
-  const n = a.length;
-  const m = a.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let row = col + 1; row < n; row += 1) if (Math.abs(m[row][col]) > Math.abs(m[pivot][col])) pivot = row;
-    [m[col], m[pivot]] = [m[pivot], m[col]];
-    const d = m[col][col] || 1e-18;
-    for (let j = 0; j < 2 * n; j += 1) m[col][j] /= d;
-    for (let row = 0; row < n; row += 1) {
-      if (row === col) continue;
-      const f = m[row][col];
-      if (f === 0) continue;
-      for (let j = 0; j < 2 * n; j += 1) m[row][j] -= f * m[col][j];
+  // Band levels: frame power p_i(f) equals h_f × Σ_k C[i][k]·L_k², so p_i(f)/h_f is an unbiased
+  // estimate of the stationary band power. Average it over every frame the fitted envelope is still
+  // significant in (more of the burst, so more independent samples), then one NNLS solve.
+  const hAll = frameTimes.map((_, f) => env2Mean(bestA, bestD, f));
+  const hMax = Math.max(...hAll);
+  const levelFrames: number[] = [];
+  for (let f = 0; f < frameCount; f += 1) if (hAll[f] > hMax * 1e-3) levelFrames.push(f);
+  const pooled = Array(bands).fill(0);
+  for (const f of levelFrames) {
+    for (let j = 0; j < bands; j += 1) pooled[j] += clean[f][j] / hAll[f];
+  }
+  for (let j = 0; j < bands; j += 1) pooled[j] /= Math.max(1, levelFrames.length);
+  const xLevels = nnlsMatrix(coupling, gram, pooled);
+  // An ill-conditioned solve can clip a band to zero when its power is a small part of the mix;
+  // fill such a band from its nearest non-zero neighbours (in dB) rather than report silence.
+  const known = xLevels.map((v, j) => (v > 0 ? j : -1)).filter((j) => j >= 0);
+  if (known.length < 2) return null;
+  const filled = xLevels.slice();
+  for (let j = 0; j < bands; j += 1) {
+    if (filled[j] > 0) continue;
+    let lo = j - 1;
+    while (lo >= 0 && xLevels[lo] <= 0) lo -= 1;
+    let hi = j + 1;
+    while (hi < bands && xLevels[hi] <= 0) hi += 1;
+    if (lo < 0) filled[j] = xLevels[hi];
+    else if (hi >= bands) filled[j] = xLevels[lo];
+    else {
+      const t = (j - lo) / (hi - lo);
+      filled[j] = xLevels[lo] ** (1 - t) * xLevels[hi] ** t;
     }
   }
-  return m.map((row) => row.slice(n));
+  const levels = filled.map((v) => Math.sqrt(Math.max(0, v)) / referenceAmp);
+  return {
+    levels,
+    attack: Math.max(0.0015, bestA),
+    decay: Math.min(1, Math.max(0.005, bestD)),
+  };
 }
 
 /**
@@ -1120,8 +1128,15 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
   };
   // The knock is the fallback when the noise cannot be measured.
   anchor.hammer = { ...measuredAnchorAt(DEFAULT_PIANO, midi, velocity).hammer };
-  const partialFrequencies = targets.map((target) => target.hz);
-  const measuredNoiseLayer = measureNoise(samples, sampleRate, 0, partialFrequencies, loudest);
+  // Every partial that was fitted (before the trailing-quiet ones are dropped from `filled`) has to
+  // be removed, or its un-subtracted tail reads as noise in its band.
+  const partialModels: NoisePartial[] = [];
+  for (let i = 0; i < partials.length && i < targets.length; i += 1) {
+    const p = partials[i];
+    if (!p || p.amp <= 0) continue;
+    partialModels.push({ hz: targets[i].hz, amp: p.amp });
+  }
+  const measuredNoiseLayer = measureNoise(samples, sampleRate, 0, partialModels, loudest);
   if (measuredNoiseLayer) anchor.noise = measuredNoiseLayer;
   else warnings.push('noise not measured');
   const main = filled.reduce((best, p) => (p.amp > best.amp ? p : best), filled[0] ?? { amp: 0, decay1: 0, decay2: 0, mix: 0 });
