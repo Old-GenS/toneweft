@@ -63,16 +63,22 @@ Tested on rendered notes (`tests/noise-layer.test.ts`):
   can be off by 10–15 dB where the band is quiet. `smoothNoise` over neighbouring notes is what
   stabilises a finished model.
 
-Real recordings: the partial tracker can leave a small tonal residue on real takes (frequency
-drift, unmodelled modes/beating), which the measurement cannot always tell from noise; hence
-`smoothNoise` and the sanity checks are part of the pipeline, and the re-measure of marimba and
-Salamander has to be checked by ear.
+Real recordings: partial subtraction is not accurate enough yet to measure their noise. On the
+marimba takes the residual after subtracting the analyzer's partials is ~20 % of the note's
+amplitude (the anchor's modal list doubles up a mode or misses modes), and a spectral-peak list
+detected from the note fixes clean notes but blows up on the bar's coupled-resonator doublets
+(peaks 3–6 Hz apart, needing a ~0.5 s analysis frame that smears the onset). So no measured model
+has been regenerated; a proper adaptive sinusoidal tracker (SMS aHM/eaQHM-style AM/FM partials)
+is what this needs before the re-measure can proceed.
 
 ## Next
 
-- Re-measure marimba and Salamander, run `check:clicks -- --all`, `check:cut` and
-  `check:measured-cpu`, listen, then update the golden values in `tests/piano.test.ts` and render
-  old/new A/B WAVs.
-- Update `docs/measured-instruments.md` (knock descriptions).
+Parked here. To finish:
+
+- Rework residual extraction in `tools/measure/analyze.ts` (adaptive per-partial AM/FM tracking,
+  or Cella-style peaking-filter separation with f0 tracking) so it works on real recordings.
+- Then re-measure marimba and Salamander, run `check:clicks -- --all`, `check:cut` and
+  `check:measured-cpu`, listen, update the golden values in `tests/piano.test.ts`, render old/new
+  A/B WAVs and update `docs/measured-instruments.md`.
 
 The full handoff plan, with its amendment, is in `.handoff/plan.md` on this branch.
