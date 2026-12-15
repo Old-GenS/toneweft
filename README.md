@@ -182,7 +182,9 @@ dynamic. Each measured note plays live through one `toneweft-measured-note` Audi
   not counted.
 
 How the instruments are measured, the sources and their licences are in
-[docs/measured-instruments.md](docs/measured-instruments.md).
+[docs/measured-instruments.md](docs/measured-instruments.md). A measured per-band noise layer for
+the strike (in place of the hand-set knock) is implemented in code but not used by any model yet;
+see [docs/noise-layer.md](docs/noise-layer.md).
 
 ### Level-matching instruments
 

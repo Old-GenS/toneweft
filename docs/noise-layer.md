@@ -1,6 +1,6 @@
-# Measured noise layer (work in progress)
+# Measured noise layer (parked)
 
-Branch `wip/noise-layer`. Not released, not on `main`.
+In the tree, unreleased; no model uses it yet.
 
 ## Goal
 
@@ -20,7 +20,7 @@ spectral envelope, not its phase. Published descriptions of the attack noise it 
 
 The layer costs little CPU: a few band filters for the first tens of ms of a note.
 
-## What is on this branch
+## What is in the tree
 
 Playback, analysis and measurement are built and tested; nothing uses it yet: no model has
 `noise` data, so every instrument still plays the hand-set knock.
@@ -80,5 +80,3 @@ Parked here. To finish:
 - Then re-measure marimba and Salamander, run `check:clicks -- --all`, `check:cut` and
   `check:measured-cpu`, listen, update the golden values in `tests/piano.test.ts`, render old/new
   A/B WAVs and update `docs/measured-instruments.md`.
-
-The full handoff plan, with its amendment, is in `.handoff/plan.md` on this branch.

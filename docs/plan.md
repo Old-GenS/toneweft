@@ -685,6 +685,9 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   enough.
 - **Hammer knock is hand-set.** Measuring it by separating noise from the partials at the strike
   was unreliable (it confused small partial-fit errors with the knock); it is tuned by ear instead.
+  A measured per-band noise layer (`NoiseLayer`) is in the tree with playback in all three note
+  generators and `measureNoise` on rendered notes, but real-recording separation is parked and no
+  model uses it; see [noise-layer.md](noise-layer.md).
 - **It replaces `grand-piano`.** After listening (much better than the oscillator piano), the
   modelled piano took over the `grand-piano` id, so the Cinematic, Ambient and Studio styles and
   every song that names it get the new sound when they update. A host pinned to an older version
@@ -743,6 +746,7 @@ Full notes in [measured-instruments.md](measured-instruments.md).
 
 ### Open
 
-- Measure the hammer knock, or tune it by ear.
+- Measure the hammer knock: the noise layer is built and parked at real-recording separation
+  ([noise-layer.md](noise-layer.md)); otherwise tune the hand-set knock by ear.
 - Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
   `fm-rhodes` stays until a recording is available.
