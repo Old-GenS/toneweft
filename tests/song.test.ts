@@ -157,6 +157,13 @@ describe('the format fixture', () => {
     expect(last.ticks).toBe(960);
     expect(last.pitches).toEqual([36, 49]);
   });
+
+  it('reads the cowbell as GM 56', () => {
+    const result = parseSong(`${HEADER}\ntrack d role=drums\n| cb/4 cb cb cb |`);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.song.tracks[0].notes.map((note) => note.pitches)).toEqual([[56], [56], [56], [56]]);
+  });
 });
 
 describe('the checker', () => {

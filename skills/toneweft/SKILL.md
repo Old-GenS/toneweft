@@ -80,7 +80,7 @@ track brass role=counter layer=boss
   `+18`/`-10` ticks of micro-timing, `+50c` cents on bend targets.
 - Every bar must add up to the time signature, and every track needs the same number of bars.
 - Roles: `lead lead2 counter pad chords bass arp drums`, each with a pitch range (bass C1–C4,
-  pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd`.
+  pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd cb`.
 - `layer=<name>` (default `base`) groups tracks for `setLayerVolume`; `boss` is the convention for
   intensity.
 - `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Keep cues short (loop 30–60 s,

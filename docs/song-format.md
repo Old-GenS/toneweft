@@ -92,7 +92,7 @@ Pitched roles have ranges:
 | `bass` | C1 | C4 |
 | `arp` | C2 | C7 |
 
-Drum tracks use GM names: `k`, `rim`, `s`, `cl`, `tl`, `h`, `tm`, `oh`, `cr`, `th`, `rd`.
+Drum tracks use GM names: `k`, `rim`, `s`, `cl`, `tl`, `h`, `tm`, `oh`, `cr`, `th`, `rd`, `cb` (cowbell).
 
 ## Notes and durations
 

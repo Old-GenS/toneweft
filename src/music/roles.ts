@@ -13,7 +13,7 @@ export const ROLE_RANGES: Record<PitchedRole, readonly [number, number]> = {
 
 /** Drum names used in `drums` tracks, mapped to General MIDI percussion numbers. */
 export const DRUMS: Record<string, number> = {
-  k: 36, rim: 37, s: 38, cl: 39, tl: 41, h: 42, tm: 45, oh: 46, cr: 49, th: 50, rd: 51,
+  k: 36, rim: 37, s: 38, cl: 39, tl: 41, h: 42, tm: 45, oh: 46, cr: 49, th: 50, rd: 51, cb: 56,
 };
 
 export function isStyle(s: string): s is StyleId {
