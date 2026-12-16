@@ -10,7 +10,7 @@
 // noise-layer.ts keeps its .ts extension (Node cannot resolve the extensionless imports the rest
 // of src/ uses).
 
-import { NOISE_BANDS_HZ, noiseBands, noiseLayerSamples, noiseLayerSeconds, seededNoise } from './noise-layer.ts';
+import { NOISE_BANDS_HZ, NOISE_MIN_ATTACK, NOISE_MIN_DECAY, noiseBands, noiseLayerSamples, noiseLayerSeconds, seededNoise } from './noise-layer.ts';
 import type { NoiseBand, NoiseBandLayer, NoiseLayer } from './noise-layer.ts';
 
 export { seededNoise };
@@ -118,11 +118,16 @@ function blendAnchors(a: MeasuredAnchor, b: MeasuredAnchor, t: number): Measured
     for (let j = 0; j < NOISE_BANDS_HZ.length; j += 1) {
       const na = a.noise.bands[j];
       const nb = b.noise.bands[j];
-      if (!na || !nb) continue;
+      // Keep every band in its slot: skipping one would shift the later bands to lower frequencies.
+      const base = na ?? nb;
+      if (!base) {
+        bands.push({ level: 0, attack: NOISE_MIN_ATTACK, decay: NOISE_MIN_DECAY });
+        continue;
+      }
       bands.push({
-        level: lerp(na.level, nb.level, t),
-        attack: logLerp(na.attack, nb.attack, t),
-        decay: logLerp(na.decay, nb.decay, t),
+        level: lerp(na?.level ?? 0, nb?.level ?? 0, t),
+        attack: logLerp(na?.attack ?? base.attack, nb?.attack ?? base.attack, t),
+        decay: logLerp(na?.decay ?? base.decay, nb?.decay ?? base.decay, t),
       });
     }
     if (bands.length > 0) noise = { bands };

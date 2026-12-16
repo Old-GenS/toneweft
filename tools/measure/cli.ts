@@ -16,8 +16,10 @@
 //       players whose intonation wanders, like the Iowa pizzicato).
 //       --smooth-decays <semitones> replaces each anchor's decay times with the median over the
 //       anchors of its take within that many semitones, before thinning (for uneven recordings).
-//       Every analyze always smooths each anchor's noise layer (levels, attack, decay) over the
-//       anchors of its take within 2 semitones before thinning.
+//       --noise asks the analyzer to measure each anchor's noise layer (levels, attack, decay); it
+//       is off by default because real-recording separation is not accurate yet
+//       (docs/noise-layer.md). With --noise, each anchor's layer is smoothed over its take within
+//       2 semitones before thinning.
 //   npm run measure -- thin <model-file> [--step 3] [--name <id>] [--out <file>]
 //       Thins a generated model to every step-th measured note (default 3), keeping the lowest
 //       and highest anchor of each velocity so the range ends stay measured. --name renames the
@@ -129,7 +131,7 @@ type Mode = 'piano' | 'modal' | 'string';
 type NoteRecord = AnalysisFile['layers'][number]['notes'][number];
 /** One split note: its anchor, its report row, its recording, and the pitch it was measured at. */
 interface Measured { anchor: MeasuredAnchor; report: NoteRecord; samples: Float32Array; cents: number }
-interface AnalyzeOptions { dir: string; name: string; source: string; mode: Mode; step?: number; inTune: boolean; smooth?: number; out: string }
+interface AnalyzeOptions { dir: string; name: string; source: string; mode: Mode; step?: number; inTune: boolean; smooth?: number; noise: boolean; out: string }
 type Takes = Record<string, string[]> & { groups?: Record<string, number[]>; starts?: Record<string, number[]> };
 
 function analyzeOptions(args: string[]): AnalyzeOptions {
@@ -148,6 +150,7 @@ function analyzeOptions(args: string[]): AnalyzeOptions {
     step: parseStep(option(args, '--step')),
     inTune: args.includes('--in-tune'),
     smooth: option(args, '--smooth-decays') === undefined ? undefined : parseStep(option(args, '--smooth-decays')),
+    noise: args.includes('--noise'),
     out: resolve(option(args, '--out') ?? join(REPO, 'src/audio/measured-models', `${name}.ts`)),
   };
 }
@@ -205,7 +208,7 @@ function measureTakes(o: AnalyzeOptions): { measured: Measured[]; layers: Analys
     const reports: NoteRecord[] = [];
     split.forEach((segment, i) => {
       const samples = audio.samples.subarray(segment.start, segment.end);
-      const { anchor, report } = analyzeNote(samples, sampleRate, notes[i], layer.velocity, o.mode);
+      const { anchor, report } = analyzeNote(samples, sampleRate, notes[i], layer.velocity, o.mode, o.noise);
       const entry = { ...report, start: segment.start, end: segment.end, match: NaN };
       reports.push(entry);
       measured.push({ anchor, report: entry, samples, cents: anchor.cents });

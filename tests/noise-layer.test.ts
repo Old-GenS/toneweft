@@ -200,7 +200,9 @@ describe('measureNoise', () => {
   it('measures the noise layer of a rendered modal note', async () => {
     const { analyzeNote } = await import('../tools/measure/analyze');
     const samples = measuredSamples(RATE, 60, 80, modelNoiseModal(), 2);
-    const { anchor } = analyzeNote(samples, RATE, 60, 80, 'modal');
+    const { anchor: off } = analyzeNote(samples, RATE, 60, 80, 'modal');
+    expect(off.noise).toBeUndefined();
+    const { anchor } = analyzeNote(samples, RATE, 60, 80, 'modal', true);
     expect(anchor.noise).toBeDefined();
     expect(Math.abs(meanDecay(anchor.noise!) / 0.08 - 1)).toBeLessThan(0.6);
     expect(Math.abs(energyDb(levelsOf(anchor.noise!), LEVELS))).toBeLessThan(4);
@@ -213,7 +215,7 @@ describe('measureNoise', () => {
     const partials = base.partials.slice(0, 32);
     const model: MeasuredModel = { name: 'p', source: 'p', anchors: [{ ...base, midi: 48, velocity: 80, partials, noise: LAYER }] };
     const samples = measuredSamples(RATE, 48, 80, model, 2);
-    const { anchor } = analyzeNote(samples, RATE, 48, 80, 'piano');
+    const { anchor } = analyzeNote(samples, RATE, 48, 80, 'piano', true);
     expect(anchor.noise).toBeDefined();
     expect(Math.abs(meanDecay(anchor.noise!) / 0.08 - 1)).toBeLessThan(0.6);
     expect(Math.abs(energyDb(levelsOf(anchor.noise!), LEVELS))).toBeLessThan(5);

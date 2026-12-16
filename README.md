@@ -140,7 +140,7 @@ instead of one per note.
 | `ready()` | Resolves once the measured-note AudioWorklet has loaded, or once it is known this context cannot use it; `renderSong()` awaits it. |
 | `setStyle(id)` | Switches to a style id and rebooks upcoming notes. |
 | `setVolume(value)` | Sets the engine output volume from 0 to 1. |
-| `setTrim(db)` | Sets the song's level trim in dB (±24), before the master chain: hosts match loudness between songs with it, from a measured table. |
+| `setTrim(db, immediate?)` | Sets the song's level trim in dB (±24), before the master chain: hosts match loudness between songs with it, from a measured table. It glides over 50 ms unless `immediate` is true (`bakeCue()` sets it at once). |
 | `trim` | The level trim last set with `setTrim()`, in dB; 0 before any call. |
 | `volume` | The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. |
 | `setLoop({ fromBar, toBar })` | Loops the numbered bars, inclusive; `null` clears it. Throws `RangeError` for an invalid range. |
@@ -185,6 +185,12 @@ How the instruments are measured, the sources and their licences are in
 [docs/measured-instruments.md](docs/measured-instruments.md). A measured per-band noise layer for
 the strike (in place of the hand-set knock) is implemented in code but not used by any model yet;
 see [docs/noise-layer.md](docs/noise-layer.md).
+
+**Master loudness note:** 0.6.9 made the master chain gentler, so with the default `masterChain`
+music is about 8–10 dB quieter than in 0.6.8. `Sfx` does not pass through the master chain, so
+hosts mixing music and effects across that upgrade should re-check their balance (or set
+`masterChain: false` and use the game's own master chain). Drumline Radio's song-level trims and
+baked cue `trim` absorb the difference.
 
 ### Level-matching instruments
 
@@ -281,11 +287,64 @@ sfx.play('hit', { pitch: 0.9, when: ctx.currentTime + 0.1 });
 
 A starter bank of 20 common game sounds (UI, combat, rewards, movement, endings) ships as
 `STARTER_SFX` text: `const parsed = parseSfx(STARTER_SFX); sfx.load(parsed.bank);`. Replace or
-extend any block in your own `.sfx` file; concatenating your file after `STARTER_SFX` overrides
-nothing, so remove or rename the starter sounds you replace before parsing.
+extend any block in your own `.sfx` file; a repeated `sfx` name is a parse error that fails the
+whole bank, so delete or rename the starter blocks you replace before parsing.
 
 Keep the music and SFX on separate buses so the game can mix them independently. `dispose()` the
 `Sfx` when the scene ends; it never closes the shared context or touches the music `Engine`.
+
+## Getting started with game mode
+
+A short path from an empty page to music, a boss layer and effects:
+
+```ts
+import { BakedPlayer, Sfx, bakeCue, parseSfx, parseSong, STARTER_SFX } from 'toneweft';
+
+// 1. Create the context on a user gesture and the buses the game mixer owns.
+const ctx = new AudioContext();
+const musicBus = ctx.createGain();
+const sfxBus = ctx.createGain();
+const sfxReverb = ctx.createGain();          // the game's reverb input, or a convolver
+musicBus.connect(ctx.destination);
+sfxBus.connect(ctx.destination);
+sfxReverb.connect(ctx.destination);
+
+// 2. Music: bake the cue once, or run an Engine live if load time matters more than CPU.
+const parsed = parseSong(songText);
+if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+const cue = await bakeCue(parsed.song, { quality: 'game', trim: -2 });
+const music = new BakedPlayer(ctx, { destination: musicBus, masterChain: false });
+music.play(cue);                             // intro, then the loop
+
+// 3. Effects: load the starter bank (or your own .sfx text) and play sounds.
+const sfxParsed = parseSfx(STARTER_SFX);
+if (!sfxParsed.ok) throw new Error(sfxParsed.errors.join('\n'));
+const sfx = new Sfx(ctx, { destination: sfxBus, reverb: sfxReverb });
+sfx.load(sfxParsed.bank);
+sfx.play('hit', { pitch: 0.95, volume: 0.9 });
+
+// 4. Intensity, cue changes and teardown.
+music.setLayerVolume('boss', 1, 1.5);
+music.stop({ ending: true });
+sfx.dispose();
+music.dispose();
+```
+
+- **Bake or play live.** `bakeCue()` renders each cue in about a second at load so playback is a
+  few buffer sources (the tables below show the memory cost per quality); a live `Engine` starts
+  instantly but synthesizes every note.
+- **Master chain.** Pass `masterChain: false` when the game already has its own compressor or
+  limiter; otherwise Toneweft's gentle master runs. Baked stems never include it.
+- **Starter effects.** `STARTER_SFX` is a text bank of 20 common game sounds (UI, combat, rewards,
+  movement, endings). Load it as is, or copy the blocks you want into your own `.sfx` file and
+  retune them; a repeated `sfx` name is a parse error, so delete or rename a starter block you
+  replace. `Sfx.bake()` renders the bank to buffers too, like the music.
+- **No assets.** Only the `.song` and `.sfx` text ships; nothing is downloaded or stored.
+- **Balance.** Keep music under the effects and leave headroom on the game's master bus: give
+  cues a `trim` (or `Engine.setTrim`) for equal loudness and check the SFX peaks with
+  `npx toneweft sfx`.
+- **Autoplay.** Create the `AudioContext` and call `ctx.resume()` on the first user gesture;
+  never at import time.
 
 ## Game mode: baked music
 

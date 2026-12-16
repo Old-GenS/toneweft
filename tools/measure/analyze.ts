@@ -1144,7 +1144,7 @@ export function measureNoise(
  * does the same for one string per note (no unison beating); `modal` peak-picks the modes of a
  * struck bar and stores their measured ratios.
  */
-export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' | 'string' = 'piano'): NoteAnalysis {
+export function analyzeNote(samples: Float32Array, sampleRate: number, midi: number, velocity: number, mode: 'piano' | 'modal' | 'string' = 'piano', withNoise = false): NoteAnalysis {
   const warnings: string[] = [];
   const { nominal, size, binHz, steady, f0, b, stiffnessFound, modalPeak, noFundamental } = readPitch(samples, sampleRate, midi, mode);
   const cents = 1200 * Math.log2(f0 / nominal);
@@ -1313,9 +1313,14 @@ export function analyzeNote(samples: Float32Array, sampleRate: number, midi: num
     if (!p || p.amp <= 0) continue;
     partialModels.push({ hz: targets[i].hz, amp: p.amp });
   }
-  const measuredNoiseLayer = measureNoise(samples, sampleRate, 0, partialModels, loudest);
-  if (measuredNoiseLayer) anchor.noise = measuredNoiseLayer;
-  else warnings.push('noise not measured');
+  // Noise measurement is opt-in until partial subtraction works on real recordings
+  // (docs/noise-layer.md); attaching an unreliable layer to every anchor would silently ship it
+  // in place of the hand-set knock on the next re-measure.
+  if (withNoise) {
+    const measuredNoiseLayer = measureNoise(samples, sampleRate, 0, partialModels, loudest);
+    if (measuredNoiseLayer) anchor.noise = measuredNoiseLayer;
+    else warnings.push('noise not measured');
+  }
   const main = filled.reduce((best, p) => (p.amp > best.amp ? p : best), filled[0] ?? { amp: 0, decay1: 0, decay2: 0, mix: 0 });
 
   return {

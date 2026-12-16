@@ -137,7 +137,8 @@ reverb.
 `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`,
 `pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`). Parse it with
 `parseSfx(STARTER_SFX)` and load the bank, or take the blocks you want into your own file. It is a
-starting point, not a fixed set: replace names, retune layers or append to the text.
+starting point, not a fixed set: replace names, retune layers or add new blocks. A repeated sound
+name is a parse error, so edit or rename a starter block instead of overriding it by appending.
 
 ## Errors
 

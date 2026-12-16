@@ -549,7 +549,6 @@ export function playSynth(
           const source = ctx.createBufferSource();
           source.buffer = buffer;
           source.connect(sum);
-          source.start(time);
           collected.nodes.push(source);
           collected.sources.push({ node: source });
         }

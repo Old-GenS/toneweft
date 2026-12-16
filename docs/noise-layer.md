@@ -37,7 +37,9 @@ Playback, analysis and measurement are built and tested; nothing uses it yet: no
   envelope, one LCG stream per band, sample-identical to `noiseLayerSamples`) and the oscillator
   fallback (the short layer is rendered once into a buffer, the same samples and level as
   `measuredSamples`).
-- `tools/measure/analyze.ts`: `measureNoise`. It finds the strike in the segment, tracks each
+- `tools/measure/analyze.ts`: `measureNoise`. `analyzeNote` only calls it with the opt-in
+  `--noise` flag (off by default, because the measurement is not accurate on real recordings yet)
+  and attaches the result to the anchor as its `noise` layer. It finds the strike in the segment, tracks each
   partial's complex amplitude in short frames (frame length adapts to the partial spacing), refines
   each partial's frequency from its track's phase slope, smooths the track and subtracts the
   partial in the time domain; the residual goes through the synth's own band filters. Attack and
