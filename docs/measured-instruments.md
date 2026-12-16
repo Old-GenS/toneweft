@@ -351,8 +351,7 @@ Karoryfer Samples' Emilyguitar and Growlybass, and the celesta from stamperadam'
 - Unison-string beating (piano) is measured roughly, from what the decay fits leave over, and capped
   at 2 cents; treat it as a starting point to tune by ear.
 - The hammer or mallet knock is not measured: separating it from the partials at the strike proved
-  unreliable, so measured models take it from the hand-set piano model. Tune it by ear. A measured
-  noise layer exists in code for when this is solved; see [noise-layer.md](noise-layer.md).
+  unreliable, so measured models take it from the hand-set piano model. Tune it by ear.
 - Not modelled: sympathetic resonance, the sustain pedal, soundboard or body resonance, damper noise
   and key or string release sounds. Reverb comes from the style's effects.
 - The extreme top of some ranges (the piano's top octave, the harp above about A6) measures poorly;

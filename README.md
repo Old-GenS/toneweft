@@ -182,10 +182,7 @@ dynamic. Each measured note plays live through one `toneweft-measured-note` Audi
   not counted.
 
 How the instruments are measured, the sources and their licences are in
-[docs/measured-instruments.md](docs/measured-instruments.md). A measured per-band noise layer for
-the strike (in place of the hand-set knock) is implemented in code but not used by any model yet;
-see [docs/noise-layer.md](docs/noise-layer.md).
-
+[docs/measured-instruments.md](docs/measured-instruments.md). 
 **Master loudness note:** 0.6.9 made the master chain gentler, so with the default `masterChain`
 music is about 8–10 dB quieter than in 0.6.8. `Sfx` does not pass through the master chain, so
 hosts mixing music and effects across that upgrade should re-check their balance (or set

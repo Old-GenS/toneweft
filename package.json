@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.6.12",
+  "version": "0.7.0",
   "description": "A small Web Audio engine that plays plain-text music scores in the browser, for music apps, games and sound effects.",
   "license": "MIT",
   "author": "SZ",
@@ -32,7 +32,6 @@
     "docs/workflow.md",
     "docs/patch-levels.md",
     "docs/measured-instruments.md",
-    "docs/noise-layer.md",
     "docs/overview.md",
     "skills"
   ],

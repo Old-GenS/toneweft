@@ -6,7 +6,6 @@ import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
 import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
 import { seededNoise } from './noise';
-import { noiseLayerSamples, noiseLayerSeconds } from './noise-layer';
 
 export interface Voice {
   end: number;
@@ -495,7 +494,6 @@ export function playSynth(
           rise: 0.002,
           partials: plan.oscillators,
           knock: level > 0 ? { level, hz, decay, seed: midi } : null,
-          noise: plan.noise ? { bands: plan.noise.bands, seed: 29 + midi } : null,
           sampleRate: ctx.sampleRate,
         },
       });
@@ -533,48 +531,27 @@ export function playSynth(
           collected.nodes.push(stage);
         }
       }
-      if (plan.noise && plan.noise.layer.bands.some((band) => band.level > 0)) {
-        // The noise layer is short (each band's attack + 1.2 x decay), so it is rendered once into
-        // a small buffer with the same samples as the offline render: one source node instead of a
-        // biquad and a gain per band, and the same per-band envelopes and levels as measuredSamples.
-        const data = noiseLayerSamples(
-          plan.noise.layer,
-          ctx.sampleRate,
-          29 + midi,
-          Math.ceil(noiseLayerSeconds(plan.noise.layer) * ctx.sampleRate),
-        );
-        if (data.length > 0) {
-          const buffer = ctx.createBuffer(1, data.length, ctx.sampleRate);
-          buffer.getChannelData(0).set(data);
-          const source = ctx.createBufferSource();
-          source.buffer = buffer;
-          source.connect(sum);
-          collected.nodes.push(source);
-          collected.sources.push({ node: source });
-        }
-      } else {
-        const { level, hz, decay } = plan.hammer;
-        if (level > 0) {
-          const noise = ctx.createBufferSource();
-          noise.buffer = kit.noise.white;
-          noise.loop = true;
-          // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
-          const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
-          const low = ctx.createIIRFilter([1 - a], [1, -a]);
-          // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
-          // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
-          const knock = ctx.createGain();
-          const struck = time + 0.0015;
-          knock.gain.value = 0;
-          knock.gain.setValueAtTime(0, time);
-          knock.gain.linearRampToValueAtTime(level, struck);
-          knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
-          noise.connect(low);
-          low.connect(knock);
-          knock.connect(sum);
-          collected.nodes.push(noise, low, knock);
-          collected.sources.push({ node: noise });
-        }
+      const { level, hz, decay } = plan.hammer;
+      if (level > 0) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = kit.noise.white;
+        noise.loop = true;
+        // The same one-pole low-pass the rendered model uses: y = (1 - a)x + a·y[-1].
+        const a = Math.exp((-2 * Math.PI * hz) / ctx.sampleRate);
+        const low = ctx.createIIRFilter([1 - a], [1, -a]);
+        // A 1.5 ms rise: switched on at full level, the noise steps from silence in one sample,
+        // a click on some notes (whichever noise sample it lands on). The strike stays sharp.
+        const knock = ctx.createGain();
+        const struck = time + 0.0015;
+        knock.gain.value = 0;
+        knock.gain.setValueAtTime(0, time);
+        knock.gain.linearRampToValueAtTime(level, struck);
+        knock.gain.setTargetAtTime(0, struck, decay / Math.log(1000));
+        noise.connect(low);
+        low.connect(knock);
+        knock.connect(sum);
+        collected.nodes.push(noise, low, knock);
+        collected.sources.push({ node: noise });
       }
     }
   }
