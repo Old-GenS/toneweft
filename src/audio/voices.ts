@@ -1,6 +1,6 @@
 import { attackTime, audibleOsc, bendRamp, driveCurve, driveMakeup, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
 import { midiToFreq } from '../music/pitch';
-import { kitClap, kitToms, measuredPart, type MeasuredPart } from './patches';
+import { kitClap, kitCowbell, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
@@ -818,15 +818,17 @@ export function playDrum(
       filter.frequency.value = snare.hz;
       filter.Q.value = 0.8;
       const body = ctx.createGain();
-      // The crack: band-passed noise that decays naturally.
+      // The crack: band-passed noise that decays naturally. `noiseDecay` lets it fade on its own
+      // clock, separate from the drum's tuned partials (as on the TR-909).
+      const noiseDecay = snare.noiseDecay ?? snare.decay;
       body.gain.setValueAtTime(clampLevel(level * 0.8), time);
-      body.gain.exponentialRampToValueAtTime(0.001, time + snare.decay);
+      body.gain.exponentialRampToValueAtTime(0.001, time + noiseDecay);
       noise.node.connect(filter);
       filter.connect(body);
       body.connect(out);
       collected.nodes.push(filter, body);
       collected.sources.push(noise);
-      let longest = snare.decay;
+      let longest = noiseDecay;
 
       // A gated snare adds the 80s gated-reverb tail under the crack: darker noise (400 Hz to 3.5 kHz)
       // that blooms in, holds a little under the crack, then is cut off by the "gate" over 40 ms.
@@ -854,18 +856,24 @@ export function playDrum(
 
       const tones = snare.tones ?? (snare.toneHz > 0 ? [snare.toneHz] : []);
       const toneDecay = snare.toneDecay ?? snare.decay * 0.5;
-      for (const toneHz of tones) {
+      for (let i = 0; i < tones.length; i += 1) {
+        const toneHz = tones[i];
+        const decay = snare.toneDecays?.[i] ?? toneDecay;
+        const toneLevel = snare.toneLevels?.[i] ?? 1;
         const tone = ctx.createOscillator();
         tone.type = 'triangle';
         tone.frequency.value = toneHz;
         const toneGain = ctx.createGain();
-        toneGain.gain.setValueAtTime(clampLevel(level * 0.5 / Math.sqrt(tones.length)), time);
-        toneGain.gain.exponentialRampToValueAtTime(0.001, time + toneDecay);
+        toneGain.gain.setValueAtTime(
+          clampLevel((level * 0.5 * toneLevel) / Math.sqrt(tones.length)),
+          time,
+        );
+        toneGain.gain.exponentialRampToValueAtTime(0.001, time + decay);
         tone.connect(toneGain);
         toneGain.connect(out);
         collected.nodes.push(tone, toneGain);
         collected.sources.push({ node: tone });
-        longest = Math.max(longest, toneDecay);
+        longest = Math.max(longest, decay);
       }
       return makeVoice(time + longest + 0.05, out, collected, time);
     }
@@ -880,7 +888,19 @@ export function playDrum(
       const body = ctx.createGain();
       body.gain.setValueAtTime(clampLevel(level * 0.45), time);
       body.gain.exponentialRampToValueAtTime(0.001, time + decay);
-      noise.node.connect(highpass);
+      if (hat.noise === 'metal') {
+        // The documented TR-808/606 path: the six squares go through a bandpass (~7.1 kHz) before
+        // the high-pass, which is what gives the metal its bright sizzle without the low buzz.
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 7100;
+        bandpass.Q.value = 1;
+        noise.node.connect(bandpass);
+        bandpass.connect(highpass);
+        collected.nodes.push(bandpass);
+      } else {
+        noise.node.connect(highpass);
+      }
       highpass.connect(body);
       body.connect(out);
       collected.nodes.push(highpass, body);
@@ -888,25 +908,42 @@ export function playDrum(
       return makeVoice(time + decay + 0.05, out, collected, time);
     }
     case 49: {
+      // The documented 808 cymbal metal path: the six squares through two parallel bandpasses
+      // (~7.1 kHz and ~3.44 kHz) so the shimmer has both a bright top and a lower ring, mixed under
+      // the wide high-passed white noise.
       const white = noiseSpec(kit, 'white');
       const metal = noiseSpec(kit, 'metal');
       const whiteGain = ctx.createGain();
       whiteGain.gain.value = 0.5;
-      const metalGain = ctx.createGain();
-      metalGain.gain.value = 0.5;
+      const upperGain = ctx.createGain();
+      upperGain.gain.value = 0.4;
+      const lowerGain = ctx.createGain();
+      lowerGain.gain.value = 0.2;
       const highpass = ctx.createBiquadFilter();
       highpass.type = 'highpass';
       highpass.frequency.value = 5000;
+      const upper = ctx.createBiquadFilter();
+      upper.type = 'bandpass';
+      upper.frequency.value = 7100;
+      upper.Q.value = 1;
+      const lower = ctx.createBiquadFilter();
+      lower.type = 'bandpass';
+      lower.frequency.value = 3440;
+      lower.Q.value = 1;
       const body = ctx.createGain();
       body.gain.setValueAtTime(clampLevel(level * 0.5), time);
       body.gain.exponentialRampToValueAtTime(0.001, time + drums.crashDecay);
-      white.node.connect(whiteGain);
-      metal.node.connect(metalGain);
-      whiteGain.connect(highpass);
-      metalGain.connect(highpass);
-      highpass.connect(body);
+      white.node.connect(highpass);
+      highpass.connect(whiteGain);
+      metal.node.connect(upper);
+      upper.connect(upperGain);
+      metal.node.connect(lower);
+      lower.connect(lowerGain);
+      whiteGain.connect(body);
+      upperGain.connect(body);
+      lowerGain.connect(body);
       body.connect(out);
-      collected.nodes.push(whiteGain, metalGain, highpass, body);
+      collected.nodes.push(whiteGain, upperGain, lowerGain, highpass, upper, lower, body);
       collected.sources.push(white, metal);
       return makeVoice(time + drums.crashDecay + 0.05, out, collected, time);
     }
@@ -993,6 +1030,32 @@ export function playDrum(
       collected.nodes.push(filter, body, knock, knockGain);
       collected.sources.push(noise, { node: knock });
       return makeVoice(time + 0.08, out, collected, time);
+    }
+    case 56: {
+      // Cowbell: the TR-808's 540 and 800 Hz square oscillators through a bright bandpass.
+      const cowbell = kitCowbell(drums);
+      const bandpass = ctx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.frequency.value = 1100;
+      bandpass.Q.value = 1.4;
+      const body = ctx.createGain();
+      body.gain.setValueAtTime(clampLevel(level * 0.55), time);
+      body.gain.exponentialRampToValueAtTime(0.001, time + cowbell.decay);
+      for (const hz of cowbell.hz) {
+        const osc = ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.value = hz;
+        const mix = ctx.createGain();
+        mix.gain.value = 0.5;
+        osc.connect(mix);
+        mix.connect(bandpass);
+        collected.nodes.push(osc, mix);
+        collected.sources.push({ node: osc });
+      }
+      bandpass.connect(body);
+      body.connect(out);
+      collected.nodes.push(bandpass, body);
+      return makeVoice(time + cowbell.decay + 0.05, out, collected, time);
     }
     default:
       out.disconnect();

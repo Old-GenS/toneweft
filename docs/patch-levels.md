@@ -89,6 +89,7 @@ one into the `vol` for a target loudness.
 | synth-bass | basses | -28 | synthwave, studio |
 | low-strings | basses | -28 | orchestral, studio |
 | orchestra-kit | kits | -24 | orchestral, studio |
+| 808-kit | kits | -24 | studio |
 | rock-kit | kits | -24 | altrock, studio |
 | gated-kit | kits | -25 | synthwave, studio |
 | studio-kit | kits | -25 | cinematic, studio |

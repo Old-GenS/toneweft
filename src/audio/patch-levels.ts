@@ -79,6 +79,7 @@ export const PATCH_LOUDNESS: Readonly<Record<string, number>> = {
   'gated-kit': -25.0,
   'chip-kit': -28.0,
   'orchestra-kit': -24.0,
+  '808-kit': -24.0,
   '909-kit': -26.0,
   'electro-kit': -28.0,
   'dusty-kit': -27.0,

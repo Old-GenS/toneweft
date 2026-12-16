@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLAP, DEFAULT_TOMS, drums, env, kitClap, kitToms, synth, VOWELS } from '../src/audio/patches';
+import { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, drums, env, kitClap, kitCowbell, kitToms, synth, VOWELS } from '../src/audio/patches';
 import type { DrumKit } from '../src/audio/patches';
 
 describe('vowel formants', () => {
@@ -36,7 +36,7 @@ describe('vowel formants', () => {
 });
 
 // A kit with only the required fields, for the optional-settings tests.
-function testKit(extra: Partial<Pick<DrumKit, 'toms' | 'clap'>> = {}): DrumKit {
+function testKit(extra: Partial<Pick<DrumKit, 'toms' | 'clap' | 'cowbell'>> = {}): DrumKit {
   return drums({
     name: 'Test kit',
     kick: { wave: 'sine', hz: 55, sweep: 2, sweepTime: 0.05, decay: 0.3, click: 0 },
@@ -142,5 +142,11 @@ describe('drum kit defaults', () => {
   it('gives a kit without clap the defaults', () => {
     expect(kitClap(testKit())).toEqual({ hz: 1100, q: 1.2, decay: 0.18 });
     expect(DEFAULT_CLAP).toEqual({ hz: 1100, q: 1.2, decay: 0.18 });
+  });
+
+  it('gives a kit without cowbell the 808 540/800 Hz defaults', () => {
+    expect(DEFAULT_COWBELL).toEqual({ hz: [540, 800], decay: 0.22 });
+    expect(kitCowbell(testKit())).toEqual({ hz: [540, 800], decay: 0.22 });
+    expect(kitCowbell(testKit({ cowbell: { hz: [500, 750], decay: 0.3 } }))).toEqual({ hz: [500, 750], decay: 0.3 });
   });
 });

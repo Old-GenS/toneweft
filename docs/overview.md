@@ -86,7 +86,7 @@ flowchart LR
 | **Plucked string** (Karplus-Strong) | a string through a pickup | `plugged-acoustic` |
 | **Breath noise** | flute air, breathy pads | `woodwind`, `concert-flute` |
 | **Measured** (AudioWorklet) | piano, guitars, basses, mallets, harp, bells, celesta | `grand-piano`, `clean-guitar`, `pick-bass`, `marimba` |
-| **Drum kits** | synthesized kits per style | `rock-kit`, `909-kit`, `chip-kit` |
+| **Drum kits** | synthesized kits per style | `rock-kit`, `909-kit`, `808-kit`, `chip-kit` |
 
 ### Measured instruments
 

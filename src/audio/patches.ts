@@ -164,6 +164,12 @@ export interface DrumKit {
     tones?: number[];
     /** Seconds for the tones to fade; default `decay * 0.5`. */
     toneDecay?: number;
+    /** Per-tone decay seconds, in `tones` order: the TR-909 snare's two partials decay separately. */
+    toneDecays?: number[];
+    /** Per-tone level multipliers, in `tones` order; default 1 each. */
+    toneLevels?: number[];
+    /** Seconds for the noise crack to fade; default `decay`. */
+    noiseDecay?: number;
     /** Adds an 80s gated-reverb tail under the crack: darker noise that holds this many seconds, then cuts in 40 ms. */
     gate?: number;
   };
@@ -178,6 +184,8 @@ export interface DrumKit {
   };
   /** The hand-clap's noise band, sharpness, and decay. */
   clap?: { hz: number; q: number; decay: number };
+  /** The cowbell's two square-wave pitches and decay; the 808's 540 and 800 Hz pair by default. */
+  cowbell?: { hz: [number, number]; decay: number };
   /** Distortion amount on every hit, 0 to 1: a tanh wave shaper. */
   drive?: number;
   /** A low-pass corner on every hit of the kit, in Hz. */
@@ -207,6 +215,14 @@ export function kitToms(kit: DrumKit): Required<NonNullable<DrumKit['toms']>> {
 /** The kit's clap, or the defaults. */
 export function kitClap(kit: DrumKit): NonNullable<DrumKit['clap']> {
   return kit.clap ?? DEFAULT_CLAP;
+}
+
+/** The cowbell a kit gets when it names none: the TR-808's 540 and 800 Hz square pair. */
+export const DEFAULT_COWBELL = { hz: [540, 800] as [number, number], decay: 0.22 };
+
+/** The kit's cowbell, or the 808 defaults. */
+export function kitCowbell(kit: DrumKit): { hz: [number, number]; decay: number } {
+  return kit.cowbell ?? { hz: [...DEFAULT_COWBELL.hz] as [number, number], decay: DEFAULT_COWBELL.decay };
 }
 
 export type Patch = SynthPatch | DrumKit;

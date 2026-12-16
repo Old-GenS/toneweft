@@ -46,7 +46,7 @@ export const LEADS: Record<string, Patch> = {
     oscs: [osc('pulse12', 0, 0, 1)],
     env: env(0.002, 0.1, 0.8, 0.06),
     vibrato: { rate: 6, cents: 10, delay: 0.3 },
-    gain: 0.22,
+    gain: 0.35,
   }),
   // Chiptune second voice: a plain square for harmonies and counter-melodies.
   'chip-square': synth({
@@ -162,14 +162,14 @@ export const KEYS: Record<string, Patch> = {
     name: 'Pulse chords',
     oscs: [osc('pulse25', 0, 0, 1)],
     env: env(0.002, 0.15, 0.4, 0.05),
-    gain: 0.12,
+    gain: 0.17,
   }),
   // Chiptune arp: fast pulse arpeggios.
   'pulse-arp': synth({
     name: 'Pulse arp',
     oscs: [osc('pulse12', 0, 0, 1)],
     env: env(0.001, 0.08, 0, 0.03),
-    gain: 0.16,
+    gain: 0.25,
   }),
   // Techno second lead: a short square stab.
   'square-stab': synth({
@@ -229,7 +229,7 @@ export const KEYS: Record<string, Patch> = {
   // Cinematic arp: a warm analog-style synth.
   'analog-synth': synth({ name: 'Analog synth', oscs: [osc('sawtooth', 0, -6, 0.5), osc('pulse25', 0, 6, 0.5)],
     env: env(0.005, 0.35, 0.2, 0.3), filter: { type: 'lowpass', hz: 1400, q: 3, envAmount: 3, envDecay: 0.18 },
-    gain: 0.16, sends: { reverb: 1, delay: 1.2 } }),
+    gain: 0.18, sends: { reverb: 1, delay: 1.2 } }),
   // A clean electric guitar measured from Karoryfer Emilyguitar (an Epiphone recorded
   // direct, CC0), an octave below the written note like the other guitars, through a gentle
   // amp-like roll-off.
@@ -349,7 +349,7 @@ export const PADS: Record<string, Patch> = {
     name: 'Square pad',
     oscs: [osc('pulse25', 0, 0, 1)],
     env: env(0.02, 0.3, 0.6, 0.2),
-    gain: 0.1,
+    gain: 0.16,
   }),
   // Orchestral lead: a bowed violin section. Formant bands give it a light body, a presence lift, and
   // the bright 3 kHz edge of a bow, with an expressive vibrato, so it cuts as a lead.
@@ -538,10 +538,22 @@ export const KITS: Record<string, Patch> = {
     gain: 0.85,
     sends: { reverb: 1.2, delay: 0 },
   }),
+  // TR-808-style drums: a long low bridged-T kick (~55 Hz), twin-oscillator snare, metallic hats
+  // from the documented six-square oscillator bank, a burst clap and the 540/800 Hz cowbell.
+  '808-kit': drums({ name: '808 kit',
+    kick: { wave: 'sine', hz: 55, sweep: 1.6, sweepTime: 0.04, decay: 0.65, click: 0.05 },
+    snare: { noise: 'white', filter: 'highpass', hz: 1800, toneHz: 0, tones: [180, 330], toneDecays: [0.12, 0.07], toneLevels: [1, 0.8], noiseDecay: 0.16, decay: 0.18 },
+    hat: { noise: 'metal', hz: 7500, decay: 0.05 },
+    toms: { hz: [100, 140, 180], sweep: 1.4, sweepTime: 0.05, decay: 0.35 },
+    clap: { hz: 1000, q: 1.1, decay: 0.22 },
+    cowbell: { hz: [540, 800], decay: 0.24 },
+    crashDecay: 1.0, gain: 0.9, sends: { reverb: 0.6, delay: 0 } }),
   // Techno drums: a 909-style kit, a clicky kick and a snappy two-tone snare.
   '909-kit': drums({ name: '909 kit',
     kick: { wave: 'sine', hz: 48, sweep: 4, sweepTime: 0.07, decay: 0.4, click: 0.55 },
-    snare: { noise: 'white', filter: 'highpass', hz: 2500, toneHz: 0, tones: [185, 330], toneDecay: 0.08, decay: 0.18 },
+    // The 909 snare's two ~185/330 Hz partials have their own amplitude and decay contours, and the
+    // noise crack fades on its own clock (Sound On Sound's TR-909 analysis).
+    snare: { noise: 'white', filter: 'highpass', hz: 2500, toneHz: 0, tones: [185, 330], toneDecays: [0.11, 0.05], toneLevels: [1, 0.75], noiseDecay: 0.16, decay: 0.18 },
     hat: { noise: 'metal', hz: 8000, decay: 0.04 },
     toms: { hz: [100, 140, 200], sweep: 1.4, sweepTime: 0.05, decay: 0.3 },
     clap: { hz: 1400, q: 1.5, decay: 0.22 },
