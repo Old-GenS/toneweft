@@ -98,7 +98,7 @@ export async function bakeCue(song: Song, options: BakeOptions = {}): Promise<Ba
       });
       engine.load(song);
       engine.setStyle(style);
-      engine.setTrim(options.trim ?? 0, true);
+      engine.setTrim(options.trim ?? 0);
       await engine.ready();
       engine.bookOfflinePart(ctx, part.fromBar, part.toBar, plan.preroll, layer);
       const buffer = await ctx.startRendering();

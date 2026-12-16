@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseSfx } from '../src/sfx/parse';
-import { STARTER_SFX } from '../src/sfx/starter';
 
 const root = resolve(import.meta.dirname, '..');
 const demo = readFileSync(resolve(root, 'examples/demo.sfx'), 'utf8');
@@ -96,34 +95,5 @@ describe('parseSfx', () => {
   it('collects errors instead of stopping at the first', () => {
     const found = errors('sfx a\n  tone sine 440 vol=0.1\n  noise bad 300 dur=0.1 vol=0.1\n');
     expect(found.length).toBeGreaterThanOrEqual(2);
-  });
-});
-
-describe('starter bank', () => {
-  it('parses and covers the common game sound names', () => {
-    const parsed = bank(STARTER_SFX);
-    expect(parsed.sounds.map((sound) => sound.name)).toEqual([
-      'click', 'hover', 'confirm', 'back', 'error',
-      'hit', 'crit', 'block', 'heal', 'powerup', 'ult',
-      'coin', 'pickup',
-      'jump', 'land', 'explode', 'laser', 'boss',
-      'victory', 'defeat',
-    ]);
-  });
-
-  it('keeps every starter sound one-shot length with a repeat limit', () => {
-    for (const sound of bank(STARTER_SFX).sounds) {
-      expect(sound.length).toBeGreaterThan(0);
-      expect(sound.length).toBeLessThanOrEqual(2);
-      expect(sound.gap).toBeGreaterThan(0);
-    }
-  });
-
-  it('varies the frequently repeated sounds', () => {
-    const sounds = bank(STARTER_SFX).sounds;
-    for (const name of ['click', 'hit', 'crit', 'explode', 'land']) {
-      const sound = sounds.find((item) => item.name === name)!;
-      expect(sound.vary.pitch > 0 || sound.vary.vol > 0).toBe(true);
-    }
   });
 });

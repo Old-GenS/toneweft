@@ -118,10 +118,10 @@ The initial extraction is complete:
 - library build with type declarations
 - game API: output routing, `dispose()`, bar loops and layer fades
 - game mode: `loop:` header, cue checks, `bakeCue()`, `BakedPlayer` and `Sfx.bake()`
-- sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool, `STARTER_SFX` starter bank
+- sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
-- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim, then 0.6.10 with the STARTER_SFX starter bank and the parked measured noise layer, then 0.6.11 with the game-mode getting-started section, the review fixes (instant baked trim, opt-in noise measurement, noise-playback fixes), CI and the starter-bank doc/packaging fixes, then 0.6.12 restoring the 0.6.10 noise-layer exports and fixing the game-mode master-chain example plus a baked-trim browser check, then 0.7.0 removing the parked measured noise layer (code, tests, docs and 0.6.10/0.6.12 exports)); a GitHub commit install still works, `prepare` builds `dist/`
+- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
 - agent skill in `skills/toneweft/`, shipped in the package
 - used from npm by Drumline Radio, Tabweft, Emberfall (all 7 songs and its sound effects) and Emberswarm
@@ -274,7 +274,6 @@ command and that its example song parses.
 
 ## Testing
 
-- CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`, `npm run typecheck` and `npm run build` on every push to `main` and every pull request. The publish workflow only runs on version tags.
 - Keep the existing pure tests passing.
 - Add tests for every new parser rule and pure audio helper.
 - Web Audio behavior needs a browser check; Vitest cannot test it.

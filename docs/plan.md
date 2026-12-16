@@ -141,7 +141,7 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, 0.6.3 on 2026-12-12 with the oscillator budget, 0.6.4 on 2026-12-12 with measured notes through an AudioWorklet, 0.6.5 on 2026-12-12 with background booking and the overview docs, 0.6.6 on 2026-12-13 with background booking removed and check:clicks --all, 0.6.7 on 2026-12-13 with Studio's counter on the concert flute, 0.6.8 on 2026-12-13 with click-free note cuts, 0.6.9 on 2026-12-13 with a gentle master and Engine.setTrim (music ~8–10 dB quieter than 0.6.8 with the default master chain; Sfx bypasses the master), 0.6.10 on 2026-12-15 with the STARTER_SFX starter bank and the parked measured noise layer, 0.6.11 on 2026-12-15 with the game-mode getting-started section, review fixes (instant baked trim, opt-in noise measurement, noise-playback and blend fixes), CI and starter-bank doc/packaging fixes, 0.6.12 on 2026-12-15 restoring the 0.6.10 NOISE_BANDS_HZ/NoiseLayer exports that 0.6.11 briefly removed, fixing the game-mode master-chain example and adding a baked-trim browser check, 0.7.0 on 2026-12-15 removing the parked measured noise layer):
+The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, 0.6.3 on 2026-12-12 with the oscillator budget, 0.6.4 on 2026-12-12 with measured notes through an AudioWorklet, 0.6.5 on 2026-12-12 with background booking and the overview docs, 0.6.6 on 2026-12-13 with background booking removed and check:clicks --all, 0.6.7 on 2026-12-13 with Studio's counter on the concert flute, 0.6.8 on 2026-12-13 with click-free note cuts, 0.6.9 on 2026-12-13 with a gentle master and Engine.setTrim):
 
 ```bash
 npm install --save-exact toneweft
@@ -655,15 +655,6 @@ sounding one. `dispose()` stops every voice and leaves the context open.
   buses. The player's envelope matches those helpers, so the next step is to move its effect
   definitions into `.sfx` files and call `Sfx` while keeping its mixer.
 
-### Starter bank
-
-`STARTER_SFX` ships as an exported `.sfx` text with 20 common game sounds across UI, combat,
-rewards, movement and endings. It gives new games a usable effect set in one line
-(`sfx.load(parseSfx(STARTER_SFX).bank)`) without a sound library or editor, matching the music side's
-instrument bank and styles; games still write and tune their own banks. `examples/demo.sfx` remains
-the small demo file. `load()` replaces the whole bank, so overriding a starter sound means editing
-the text or building a bank from the blocks you keep.
-
 ## 18. Measured instruments
 
 Full notes in [measured-instruments.md](measured-instruments.md).
@@ -685,8 +676,6 @@ Full notes in [measured-instruments.md](measured-instruments.md).
   enough.
 - **Hammer knock is hand-set.** Measuring it by separating noise from the partials at the strike
   was unreliable (it confused small partial-fit errors with the knock); it is tuned by ear instead.
-  (A measured per-band noise layer was built and parked, then removed in 0.7.0: it could not be
-  measured reliably on real recordings and no model ever used it.)
 - **It replaces `grand-piano`.** After listening (much better than the oscillator piano), the
   modelled piano took over the `grand-piano` id, so the Cinematic, Ambient and Studio styles and
   every song that names it get the new sound when they update. A host pinned to an older version

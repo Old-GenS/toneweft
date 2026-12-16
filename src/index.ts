@@ -12,7 +12,6 @@ export * from './music/roles';
 export * from './music/song';
 export * from './music/timing';
 export * from './sfx/parse';
-export { STARTER_SFX } from './sfx/starter';
 
 export { Engine, createMasterChain, renderSong } from './audio/engine';
 export type { MasterChain } from './audio/engine';

@@ -319,16 +319,12 @@ export class Engine {
   /**
    * Sets the song's level trim in dB (clamped to ±24), applied before the master chain, so songs
    * of different loudness play at the same level without being squashed. Hosts set it per song
-   * and style from a measured table; it glides over 50 ms unless `immediate` is true, which sets
-   * the level at once (baking offline steps need that: a glide from time 0 would fade in every
-   * rendered part).
+   * and style from a measured table; it glides over 50 ms.
    */
-  setTrim(db: number, immediate = false): void {
+  setTrim(db: number): void {
     if (this.disposedValue) return;
     this.trimValue = Math.min(Math.max(Number.isFinite(db) ? db : 0, -24), 24);
-    const gain = 10 ** (this.trimValue / 20);
-    if (immediate) this.trimGain.gain.setValueAtTime(gain, this.ctx.currentTime);
-    else this.trimGain.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.05);
+    this.trimGain.gain.setTargetAtTime(10 ** (this.trimValue / 20), this.ctx.currentTime, 0.05);
   }
 
   get duration(): number {
