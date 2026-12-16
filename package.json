@@ -33,6 +33,8 @@
     "docs/patch-levels.md",
     "docs/measured-instruments.md",
     "docs/overview.md",
+    "docs/song-levels.md",
+    "docs/song-levels.yml",
     "skills"
   ],
   "main": "./dist/toneweft.js",
@@ -55,6 +57,7 @@
     "balance": "node tools/browser/balance.mjs",
     "check:sfx": "node tools/browser/sfx-api.mjs",
     "sfx": "node tools/browser/sfx-levels.mjs",
+    "song-levels": "node tools/browser/song-levels.mjs",
     "check:late": "node tools/browser/late.mjs",
     "check:clicks": "node tools/browser/clicks.mjs",
     "check:cut": "node tools/browser/cut.mjs",

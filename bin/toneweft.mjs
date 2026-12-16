@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Toneweft command line: check and report songs, run the browser balance check, or start the
-// dev-only audition page for a folder of songs.
+// Toneweft command line: check and report songs, run the browser balance check, measure per-song
+// loudness trims, or start the dev-only audition page for a folder of songs.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +9,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = pathToFileURL(resolve(ROOT, 'dist/cli.js')).href;
 const BALANCE = resolve(ROOT, 'tools/browser/balance.mjs');
 const SFX = resolve(ROOT, 'tools/browser/sfx-levels.mjs');
+const SONG_LEVELS = resolve(ROOT, 'tools/browser/song-levels.mjs');
 const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 
 const USAGE = `Usage: toneweft <command> [arguments]
@@ -23,6 +24,11 @@ Commands:
   balance <song> [style|all] [bars]      Render a song offline and report track balance
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host]                Start the dev-only audition page for a song folder
+  song-levels <dir> [--table <file>]     Render every song in every style and print the trim
+        [--write] [--resume]             (dB) that brings it to -14 LUFS; --write saves the
+        [--songs a,b] [--styles a,b|home] table (.json or .ts) after every song
+        [--target <lufs>]
+  song-levels --merge <dir> --table <file>  Merge per-style tables from <dir>/<style>/<file>
 
 Options:
   -h, --help                             Show this help
@@ -40,7 +46,7 @@ async function loadCli() {
   }
 }
 
-/** `balance`, `sfx` and `audition` need the optional peer dependency. */
+/** `balance`, `sfx`, `song-levels` and `audition` need the optional peer dependency. */
 async function requireVite(command) {
   try {
     await import('vite');
@@ -107,6 +113,17 @@ async function main(argv) {
     if (!file) fail('toneweft sfx: missing <file.sfx>');
     await requireVite('sfx');
     const result = spawnSync(process.execPath, [SFX, resolve(process.cwd(), file), ...rest], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      env: process.env,
+    });
+    process.exitCode = result.status ?? 1;
+    return;
+  }
+  if (command === 'song-levels') {
+    if (args.length === 0) fail('toneweft song-levels: missing <dir>');
+    if (!args.includes('--merge')) await requireVite('song-levels');
+    const result = spawnSync(process.execPath, [SONG_LEVELS, ...args], {
       cwd: process.cwd(),
       stdio: 'inherit',
       env: process.env,

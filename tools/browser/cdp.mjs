@@ -104,7 +104,10 @@ async function stopBrowser(child) {
 }
 
 /** Launches headless Edge on a fresh profile and connects to its first page. */
-export async function openEdge({ port = 9400 + Math.floor(Math.random() * 400) } = {}) {
+export async function openEdge({
+  port = 9400 + Math.floor(Math.random() * 400),
+  startSeconds = Number(process.env.BROWSER_START_TIMEOUT) || 60,
+} = {}) {
   sweepOldProfiles();
   const profile = mkdtempSync(join(tmpdir(), PREFIX));
   writeFileSync(join(profile, OWNER), String(process.pid));
@@ -132,8 +135,13 @@ export async function openEdge({ port = 9400 + Math.floor(Math.random() * 400) }
   };
   open.add(quit);
 
+  // A fresh CI runner's first browser start can take about 30 s, so wait up to startSeconds
+  // (BROWSER_START_TIMEOUT, default 60); a browser that exits stops the wait at once.
+  let gone = false;
+  exited.then(() => { gone = true; });
+  const deadline = Date.now() + startSeconds * 1000;
   let targets;
-  for (let i = 0; i < 50 && !targets; i += 1) {
+  while (!targets && !gone && Date.now() < deadline) {
     try {
       targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
     } catch {
@@ -142,7 +150,7 @@ export async function openEdge({ port = 9400 + Math.floor(Math.random() * 400) }
   }
   if (!targets) {
     await quit();
-    throw new Error(`Edge did not start (${EDGE})`);
+    throw new Error(`Edge did not start (${EDGE}): ${gone ? 'it exited' : `no answer in ${startSeconds} s`}`);
   }
   const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
   await new Promise((resolve) => ws.addEventListener('open', resolve));

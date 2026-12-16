@@ -44,7 +44,7 @@ describe('docs coverage', () => {
 
   it('documents every CLI command in the README', () => {
     const readme = read('README.md');
-    const missing = ['check', 'report', 'balance', 'sfx', 'audition']
+    const missing = ['check', 'report', 'balance', 'sfx', 'audition', 'song-levels']
       .filter((command) => !readme.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
   });
@@ -52,7 +52,7 @@ describe('docs coverage', () => {
   it('ships an agent skill that matches the CLI and song format', () => {
     const skill = read('skills/toneweft/SKILL.md');
     expect(skill).toMatch(/^---\nname: toneweft\ndescription: .+\n---\n/);
-    const missing = ['check', 'report', 'balance', 'sfx', 'audition']
+    const missing = ['check', 'report', 'balance', 'sfx', 'audition', 'song-levels']
       .filter((command) => !skill.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
     const example = skill.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
@@ -83,5 +83,19 @@ describe('docs coverage', () => {
     const example = reference.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
     const parsed = parseSfx(example);
     expect(parsed.ok ? [] : parsed.errors).toEqual([]);
+  });
+
+  it('documents song-levels and ships its example workflow', () => {
+    const packageJson = JSON.parse(read('package.json')) as { files: string[] };
+    for (const file of ['docs/song-levels.md', 'docs/song-levels.yml']) {
+      expect(packageJson.files).toContain(file);
+      expect(read(file).length).toBeGreaterThan(200);
+    }
+    const workflow = read('docs/song-levels.yml');
+    for (const part of ['workflow_dispatch', 'concurrency:', 'matrix:', 'npx toneweft song-levels', '--merge', 'song-levels branch']) {
+      expect(workflow).toContain(part);
+    }
+    expect(workflow).not.toMatch(/^\s*(push|pull_request|schedule):/m);
+    expect(read('bin/toneweft.mjs')).toContain('song-levels');
   });
 });

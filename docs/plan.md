@@ -159,7 +159,17 @@ npx toneweft check <dir|song> [--detail]
 npx toneweft report <song> [--verbose]
 npx toneweft balance <song> [style|all] [bars]
 npx toneweft audition <dir> [--host]
+npx toneweft song-levels <dir> [--table <file>] [--write]
 ```
+
+`song-levels` (added 2026-12-16, ported from Drumline Radio's own tool) measures the per-song,
+per-style `setTrim()` table that apps use to match loudness, so Drumline Radio, Tabweft, Emberfall
+and Emberswarm share one measuring command instead of copies. The decision: the command lives here;
+each app keeps its own table and its own small CI workflow, started from the example in
+`docs/song-levels.yml` (manual only, one job per style, merged, pushed to a branch). It writes to a
+file the host names (JSON, or a TS module with `SONG_TRIMS` and `trimFor()`) and assumes no app
+layout. Trims are measured through the default master chain; a host that replaces the master
+(`masterChain: false`) gets close but not exact numbers.
 
 The tool modules that ship (`tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and
 `tools/analysis/report.ts`) resolve the package root from their own file location and start Vite

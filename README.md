@@ -55,6 +55,7 @@ npx toneweft balance music/theme.song lofi 16
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
 npx toneweft audition music --host
+npx toneweft song-levels music --table src/song-levels.ts --write
 ```
 
 - `check <dir|song|sfx>` parses every `.song` and `.sfx` directly in a folder (songs first, each
@@ -75,6 +76,13 @@ npx toneweft audition music --host
   accepted. It flags clipping and long sounds, and needs `vite`.
 - `audition <dir> [--host]` starts the dev-only audition page for a folder of songs. It needs
   `vite`; `--host` also listens on the LAN.
+- `song-levels <dir> [--table <file>] [--write]` renders every song in the folder in every style
+  (or `--styles a,b`, or `home` for each song's own style) through the default master and prints
+  the `setTrim()` dB that brings it to -14 LUFS. With `--table` it starts from the trims already
+  there; `--write` saves them (a `.json` table, or a `.ts` module with `SONG_TRIMS` and `trimFor()`)
+  after every song, and `--resume` finishes a stopped run. `--merge <dir>` combines per-style tables,
+  one per CI job. It needs `vite`. Usage, timeouts and an example GitHub Actions workflow:
+  [docs/song-levels.md](docs/song-levels.md).
 - `toneweft --help` lists the commands. Unknown commands exit with status 2.
 
 ## Quick start (working on Toneweft itself)
@@ -140,7 +148,7 @@ instead of one per note.
 | `ready()` | Resolves once the measured-note AudioWorklet has loaded, or once it is known this context cannot use it; `renderSong()` awaits it. |
 | `setStyle(id)` | Switches to a style id and rebooks upcoming notes. |
 | `setVolume(value)` | Sets the engine output volume from 0 to 1. |
-| `setTrim(db, immediate?)` | Sets the song's level trim in dB (±24), before the master chain: hosts match loudness between songs with it, from a measured table. It glides over 50 ms unless `immediate` is true (`bakeCue()` sets it at once). |
+| `setTrim(db, immediate?)` | Sets the song's level trim in dB (±24), before the master chain: hosts match loudness between songs with it, from a measured table (`npx toneweft song-levels`). It glides over 50 ms unless `immediate` is true (`bakeCue()` sets it at once). |
 | `trim` | The level trim last set with `setTrim()`, in dB; 0 before any call. |
 | `volume` | The master volume last set with `setVolume()`, from 0 to 1; 1 before any call. |
 | `setLoop({ fromBar, toBar })` | Loops the numbered bars, inclusive; `null` clears it. Throws `RangeError` for an invalid range. |
@@ -472,6 +480,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
 | `npm run check:sfx` | Browser check of the `Sfx` player and limits. |
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
+| `npm run song-levels -- <dir>` | Per-song `setTrim()` table to -14 LUFS, the same as `npx toneweft song-levels` ([docs/song-levels.md](docs/song-levels.md)). |
 | `npm run check:late` | Browser scheduler late-note check. |
 | `npm run check:clicks` | Browser check that every measured instrument starts and ends its notes without clicks; `-- --all` plays every note at every velocity step (the full pass for a new or re-measured instrument). |
 | `npm run check:cut` | Browser check that cutting notes short (pause, seek, a style change) fades them without a click and leaves the sound before the cut unchanged. |

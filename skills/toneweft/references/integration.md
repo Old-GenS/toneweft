@@ -31,6 +31,24 @@ engine.setLayerVolume('boss', 1, 1.5);
 engine.dispose();                          // leaves the AudioContext open
 ```
 
+## Several songs at one loudness
+
+Songs keep their own loudness through the gentle master. To play several at the same level, measure
+a trim table once and set it on every song or style change:
+
+```bash
+npx toneweft song-levels music --table src/song-levels.ts --write --styles home
+```
+
+```ts
+import { trimFor } from './song-levels';  // generated: SONG_TRIMS and trimFor(id, style)
+engine.load(song);
+engine.setTrim(trimFor('ashen', song.meta.style));
+```
+
+Rerun it after changing songs. Options and a CI workflow to copy:
+`node_modules/toneweft/docs/song-levels.md`.
+
 ## Game mode (baked)
 
 For a game that cannot spare CPU for the live synth, bake each cue at load and play the buffers:

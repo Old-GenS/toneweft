@@ -36,6 +36,7 @@ npm run report:song                  # per-track song report
 npm run balance -- examples/demo.song  # per-track offline balance check
 npm run check:sfx                    # browser check of the SFX player
 npm run sfx -- examples/demo.sfx     # per-sound length, peak, loudness and repeat check
+npm run song-levels -- examples      # per-song setTrim() table to -14 LUFS (docs/song-levels.md)
 npm run check:late                   # scheduler late-note browser check
 npm run check:clicks                 # every measured patch across its range: no clicks
 npm run check:stall                  # scheduler stall browser check
@@ -76,7 +77,8 @@ src/demo.ts   browser demo
 bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels
+docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels,
+              song levels and its example CI workflow
 skills/       agent skill (SKILL.md + references), shipped in the package
 tools/        song and sfx checks, audition page, browser balance/scheduler checks, CLI bodies
 tools/cli/    check and report command bodies used by the CLI bundle
@@ -122,7 +124,8 @@ The initial extraction is complete:
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
 - published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim, then 0.6.10 with the STARTER_SFX starter bank and the parked measured noise layer, then 0.6.11 with the game-mode getting-started section, the review fixes (instant baked trim, opt-in noise measurement, noise-playback fixes), CI and the starter-bank doc/packaging fixes, then 0.6.12 restoring the 0.6.10 noise-layer exports and fixing the game-mode master-chain example plus a baked-trim browser check, then 0.7.0 removing the parked measured noise layer (code, tests, docs and 0.6.10/0.6.12 exports), then 0.7.1 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit and fuller pulse waves); a GitHub commit install still works, `prepare` builds `dist/`
-- `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`
+- `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`, `song-levels` (the per-song
+  loudness-trim table apps feed to `Engine.setTrim()`, with an example CI workflow in `docs/song-levels.yml`)
 - agent skill in `skills/toneweft/`, shipped in the package
 - used from npm by Drumline Radio, Tabweft, Emberfall (all 7 songs and its sound effects) and Emberswarm
 

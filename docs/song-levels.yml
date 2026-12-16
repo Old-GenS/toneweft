@@ -1,0 +1,147 @@
+# Example GitHub Actions workflow for `toneweft song-levels` (docs/song-levels.md). Copy it to your
+# app's .github/workflows/song-levels.yml and set SONGS and TABLE below.
+#
+# It re-measures the per-song loudness trims on GitHub's runners, so a full run doesn't tie up a
+# laptop for an hour. Started by hand only (Actions > Song levels > Run workflow): it never runs on
+# a push, never touches main, and has its own concurrency group, so it can't hold up or cancel a
+# deploy. One job per style runs in parallel; the last job merges their tables and pushes the
+# result to the `song-levels` branch, with a link to open a pull request. Merge that PR when you
+# want the new trims live. Based on Drumline Radio's workflow.
+name: Song levels
+
+on:
+  workflow_dispatch:
+    inputs:
+      styles:
+        description: Styles to measure, comma-separated (blank = all; `home` = each song's own style only)
+        required: false
+        default: ''
+      songs:
+        description: Song ids to measure, comma-separated (blank = all)
+        required: false
+        default: ''
+
+env:
+  SONGS: src/songs              # the folder of .song files
+  TABLE: src/song-levels.ts     # the table: .ts (SONG_TRIMS and trimFor()) or .json
+
+permissions:
+  contents: read
+
+# A new run replaces one still going; no other workflow's group is touched.
+concurrency:
+  group: song-levels
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      styles: ${{ steps.styles.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: styles
+        env:
+          ONLY: ${{ inputs.styles }}
+        run: |
+          node --input-type=module -e "
+            const { STYLES } = await import('toneweft');
+            const only = process.env.ONLY.split(',').map((s) => s.trim()).filter(Boolean);
+            const bad = only.filter((s) => s !== 'home' && !STYLES.includes(s));
+            if (bad.length) { console.error('unknown styles: ' + bad.join(', ')); process.exit(1); }
+            const list = only.length ? only : [...STYLES];
+            console.log('list=' + JSON.stringify(list));
+          " >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        style: ${{ fromJSON(needs.plan.outputs.styles) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci    # the app needs toneweft and vite (a dev dependency) installed
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Starts Edge once and prints its own error if it can't start (the tool hides browser output).
+      # The first start on a fresh runner takes ~30 s; the tool waits up to BROWSER_START_TIMEOUT (60 s).
+      - name: Browser check
+        run: timeout 60 microsoft-edge --headless=new --no-first-run --dump-dom about:blank 2>&1 | tail -20
+      - name: Measure ${{ matrix.style }}
+        env:
+          ONLY_SONGS: ${{ inputs.songs }}
+        run: |
+          args=("$SONGS" --table "$TABLE" --styles "${{ matrix.style }}" --write)
+          if [ -n "$ONLY_SONGS" ]; then args+=(--songs "$ONLY_SONGS"); fi
+          npx toneweft song-levels "${args[@]}"
+      # Uploaded even after a failure: the tool saves after every song, so a partial table still counts.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trims-${{ matrix.style }}
+          path: ${{ env.TABLE }}
+          if-no-files-found: ignore
+          retention-days: 7
+
+  merge:
+    needs: measure
+    # Runs after failed jobs too (their partial tables still merge), but not after a cancel.
+    if: ${{ !cancelled() && needs.measure.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trims-*
+          path: measured
+      # download-artifact puts each in measured/trims-<style>/; the merge wants measured/<style>/.
+      - run: for d in measured/trims-*; do mv "$d" "measured/${d#measured/trims-}"; done
+      - name: Merge
+        env:
+          ONLY_SONGS: ${{ inputs.songs }}
+        run: |
+          args=(--merge measured --table "$TABLE")
+          if [ -n "$ONLY_SONGS" ]; then args+=(--songs "$ONLY_SONGS"); fi
+          npx toneweft song-levels "${args[@]}"
+      - name: Push to the song-levels branch
+        run: |
+          if git diff --quiet -- "$TABLE"; then
+            echo "No trim changed; nothing to push." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c song-levels
+          git add -- "$TABLE"
+          git commit -m "Re-measure song levels (run ${{ github.run_number }}, ${{ needs.measure.result }})"
+          git push --force origin song-levels
+          {
+            echo "### Song levels measured (${{ needs.measure.result }})"
+            echo
+            echo "\`\`\`"
+            git diff --stat HEAD~1
+            echo "\`\`\`"
+            echo
+            echo "[Open a pull request](${{ github.server_url }}/${{ github.repository }}/compare/${{ github.event.repository.default_branch }}...song-levels?expand=1) and merge it when you want the new trims live."
+          } >> "$GITHUB_STEP_SUMMARY"

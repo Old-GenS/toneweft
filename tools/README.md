@@ -15,7 +15,8 @@ tests do not ship.
 
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
-`npx toneweft sfx <file.sfx>` and `npx toneweft audition <dir> [--host]`. The `npm run` commands
+`npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
+`npx toneweft audition <dir> [--host]`. The `npm run` commands
 below are for working inside the Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
@@ -155,6 +156,20 @@ re-measure repeats it. `tests/measured-models.test.ts` fails on a lone partial m
 its neighbours, a measuring error: fix the tool and re-measure, never edit the model. After a
 re-measure, run `npm run check:clicks` and `npm run patch-levels`, and set back the gain of any patch
 whose loudness moved. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
+
+## Song levels
+
+```bash
+npm run song-levels -- examples
+npm run song-levels -- examples --table out/levels.json --write --styles lofi,home
+```
+
+Renders every song in a folder in every style through the real engine and default master, measures
+its integrated loudness (BS.1770-4, `gated-loudness.mjs`) with its current trim applied, and prints
+the trim that brings it to -14 LUFS, saving the table after every song with `--write`. It is
+`npx toneweft song-levels` in a host app; options, the table formats, `--resume`, `--merge` and the
+example GitHub Actions workflow are in [docs/song-levels.md](../docs/song-levels.md). The pure table
+helpers are in `browser/song-levels-table.mjs`, tested by `tests/song-levels.test.mjs`.
 
 ## Browser checks
 
