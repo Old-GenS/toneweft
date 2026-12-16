@@ -65,6 +65,11 @@ Tested on rendered notes (`tests/noise-layer.test.ts`):
   can be off by 10–15 dB where the band is quiet. `smoothNoise` over neighbouring notes is what
   stabilises a finished model.
 
+Known open items (harmless until a model carries noise): the oscillator fallback re-renders the
+noise samples for every note instead of caching them per note and velocity, and a note blended
+between an anchor with a noise layer and one without uses the hammer knock rather than blending
+the noise to zero.
+
 Real recordings: partial subtraction is not accurate enough yet to measure their noise. On the
 marimba takes the residual after subtracting the analyzer's partials is ~20 % of the note's
 amplitude (the anchor's modal list doubles up a mode or misses modes), and a spectral-peak list

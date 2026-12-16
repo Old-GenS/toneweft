@@ -147,6 +147,39 @@ try {
     console.log(JSON.stringify(result ?? { check: cue.name, pass: false, error: 'no result' }));
   }
 
+  // A baked cue with a non-zero trim must not fade in: compare stems baked at trim 0 and trim -6.
+  const trim = await b.ev(`(async () => {
+    try {
+      const T = await import(${JSON.stringify(base + 'src/index.ts')});
+      const parsed = T.parseSong(${JSON.stringify(demo)});
+      if (!parsed.ok) return { error: parsed.errors.join('; ') };
+      const plain = await T.bakeCue(parsed.song, { quality: 'game' });
+      const trimmed = await T.bakeCue(parsed.song, { quality: 'game', trim: -6 });
+      const layer = Object.keys(plain.loop.stems)[0];
+      const a = plain.loop.stems[layer].getChannelData(0);
+      const b = trimmed.loop.stems[layer].getChannelData(0);
+      const rate = plain.quality.sampleRate;
+      const rms = (data, from, to) => {
+        let sum = 0;
+        const s = Math.round(from * rate);
+        const e = Math.min(data.length, Math.round(to * rate));
+        for (let i = s; i < e; i += 1) sum += data[i] * data[i];
+        return Math.sqrt(sum / Math.max(1, e - s));
+      };
+      const db = (x, y) => 20 * Math.log10((x + 1e-12) / (y + 1e-12));
+      const p = plain.preroll;
+      const early = db(rms(b, p, p + 0.1), rms(a, p, p + 0.1));
+      const later = db(rms(b, p + 0.6, p + 0.7), rms(a, p + 0.6, p + 0.7));
+      // Both about -6 dB; an old fade-in would make the early window several dB quieter than the later one.
+      const pass = Math.abs(early + 6) < 0.75 && Math.abs(later + 6) < 0.75 && Math.abs(early - later) < 0.5;
+      return { check: 'baked-trim', pass, early: +early.toFixed(2), later: +later.toFixed(2) };
+    } catch (e) {
+      return { error: String(e && e.stack || e) };
+    }
+  })()`);
+  if (!trim || trim.pass !== true) ok = false;
+  console.log(JSON.stringify(trim ?? { check: 'baked-trim', pass: false, error: 'no result' }));
+
   // Baked sound effects must sound like the live ones: same loudness and peak per sound.
   const sfx = await b.ev(`(async () => {
     try {

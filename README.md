@@ -302,12 +302,16 @@ import { BakedPlayer, Sfx, bakeCue, parseSfx, parseSong, STARTER_SFX } from 'ton
 
 // 1. Create the context on a user gesture and the buses the game mixer owns.
 const ctx = new AudioContext();
+const master = ctx.createDynamicsCompressor();  // the game's own master chain (limiter/compressor)
+master.threshold.value = -1;
+master.ratio.value = 20;
 const musicBus = ctx.createGain();
 const sfxBus = ctx.createGain();
 const sfxReverb = ctx.createGain();          // the game's reverb input, or a convolver
-musicBus.connect(ctx.destination);
-sfxBus.connect(ctx.destination);
-sfxReverb.connect(ctx.destination);
+musicBus.connect(master);
+sfxBus.connect(master);
+sfxReverb.connect(master);
+master.connect(ctx.destination);
 
 // 2. Music: bake the cue once, or run an Engine live if load time matters more than CPU.
 const parsed = parseSong(songText);
@@ -333,8 +337,10 @@ music.dispose();
 - **Bake or play live.** `bakeCue()` renders each cue in about a second at load so playback is a
   few buffer sources (the tables below show the memory cost per quality); a live `Engine` starts
   instantly but synthesizes every note.
-- **Master chain.** Pass `masterChain: false` when the game already has its own compressor or
-  limiter; otherwise Toneweft's gentle master runs. Baked stems never include it.
+- **Master chain.** The sample passes `masterChain: false` because the game's own master chain (the
+  compressor above) is in the path; baked stems never include Toneweft's master. A game without its
+  own chain should omit `masterChain` (default `true`) and connect the buses straight to
+  `ctx.destination`, so Toneweft's gentle master runs.
 - **Starter effects.** `STARTER_SFX` is a text bank of 20 common game sounds (UI, combat, rewards,
   movement, endings). Load it as is, or copy the blocks you want into your own `.sfx` file and
   retune them; a repeated `sfx` name is a parse error, so delete or rename a starter block you
