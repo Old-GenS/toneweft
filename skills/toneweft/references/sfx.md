@@ -21,6 +21,14 @@ sfx click
   limit voices=2 gap=0.04
 ```
 
+## Starter bank
+
+`STARTER_SFX` (exported from `toneweft`) is a ready `.sfx` text with 20 common game sounds: `click`,
+`hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`,
+`pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`. Parse it with
+`parseSfx(STARTER_SFX)` and load the bank, or copy the blocks you need into the project's `.sfx`
+file and retune them.
+
 ## Workflow
 
 1. Read the installed `node_modules/toneweft/docs/sfx-format.md` before writing a bank. It lists

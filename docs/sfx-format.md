@@ -131,6 +131,15 @@ Each layer's gain goes to the output destination. When `verb > 0` and the `Sfx` 
 node, the gain also goes through a send gain of `verb` into that reverb. There is no built-in
 reverb.
 
+## Starter bank
+
+`STARTER_SFX` is exported from the package as a `.sfx` text with 20 common game sounds (`click`,
+`hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`,
+`pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`). Parse it with
+`parseSfx(STARTER_SFX)` and load the bank, or take the blocks you want into your own file. It is a
+starting point, not a fixed set: replace names, retune layers or add new blocks. A repeated sound
+name is a parse error, so edit or rename a starter block instead of overriding it by appending.
+
 ## Errors
 
 The parser collects all errors instead of stopping at the first. Every error starts with its line:
