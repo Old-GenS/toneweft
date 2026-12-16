@@ -351,7 +351,19 @@ Karoryfer Samples' Emilyguitar and Growlybass, and the celesta from stamperadam'
 - Unison-string beating (piano) is measured roughly, from what the decay fits leave over, and capped
   at 2 cents; treat it as a starting point to tune by ear.
 - The hammer or mallet knock is not measured: separating it from the partials at the strike proved
-  unreliable, so measured models take it from the hand-set piano model. Tune it by ear.
+  unreliable, so measured models take it from the hand-set piano model. Tune it by ear. What the
+  attack noise is, from the literature: a piano's action thump has a dominant low peak around
+  90 Hz (the soundboard mode) on top of broadband hammer-contact noise, with contact lasting about
+  0.5–5 ms (Cella, AES 2010); a marimba's is a broadband mallet "thwack" across the spectrum before
+  the bar's modes dominate (Haaheim & Merkle 1999); a guitar's is bright, short pick noise. A
+  deterministic partial model plus a noise residual modelled as filtered white noise is the
+  standard sines-plus-noise decomposition (SMS; Serra & Smith 1990). Measuring the knock by
+  subtracting the analyzer's partials left about 20 % of the note's amplitude as tonal residue on
+  the marimba takes (the anchor's modal partial list doubles up a mode or misses modes), and a
+  peak list detected from the note itself broke on the bar's coupled-resonator doublets (peaks
+  3–6 Hz apart, which need an analysis frame long enough to smear the onset). Measuring it
+  properly needs an adaptive sinusoidal tracker (SMS aHM/eaQHM-style per-partial AM/FM), not a
+  different envelope fit.
 - Not modelled: sympathetic resonance, the sustain pedal, soundboard or body resonance, damper noise
   and key or string release sounds. Reverb comes from the style's effects.
 - The extreme top of some ranges (the piano's top octave, the harp above about A6) measures poorly;
