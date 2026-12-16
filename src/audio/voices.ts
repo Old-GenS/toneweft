@@ -74,7 +74,9 @@ export function makeRoom(live: LiveNote[], time: number, need: number, budget = 
 }
 
 const CHIP_NOISE_HOLD = 14;
-const METAL_HZ = [80, 120, 166.4, 217.2, 271.6, 328.4];
+// The six square-wave oscillators of the classic TR-808/606 metallic voice: nominal documented
+// frequencies (the last two are factory trimmer-set, 540 and 800 Hz). Inharmonic on purpose.
+const METAL_HZ = [205.3, 304.4, 369.6, 522.7, 540, 800];
 
 export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
   const length = Math.max(1, Math.floor(ctx.sampleRate));
@@ -97,13 +99,15 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
   for (let i = 0; i < metalData.length; i += 1) {
     let sum = 0;
     for (const hz of METAL_HZ) {
-      sum += Math.sign(Math.sin((2 * Math.PI * hz * 16 * i) / ctx.sampleRate));
+      sum += Math.sign(Math.sin((2 * Math.PI * hz * i) / ctx.sampleRate));
     }
     metalData[i] = sum / METAL_HZ.length;
   }
 
-  const first = pulseCoefficients(0.125, 32);
-  const second = pulseCoefficients(0.25, 32);
+  // Enough harmonics for a low pulse note to reach Nyquist (about 340 at 65 Hz); 32 stopped at
+  // ~2 kHz on bass notes and sounded dull.
+  const first = pulseCoefficients(0.125, 256);
+  const second = pulseCoefficients(0.25, 256);
 
   const kit: VoiceKit = {
     ctx,
