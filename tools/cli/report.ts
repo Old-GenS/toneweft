@@ -1,15 +1,16 @@
 // `toneweft report`: prints the per-track density, register, dynamics and energy report for one song.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { reportSong } from '../analysis/report';
+import { parseSong } from '../../src/music/song';
+import { reportSong, songLoad } from '../analysis/report';
 
 export interface ReportResult {
   code: number;
   output: string;
 }
 
-/** Reports one `.song` file. */
-export function runReport(file: string, options: { verbose?: boolean } = {}): ReportResult {
+/** Reports one `.song` file. With `budget`, exits 1 when peak concurrent load exceeds it. */
+export function runReport(file: string, options: { verbose?: boolean; budget?: number } = {}): ReportResult {
   const path = resolve(file);
   let text: string;
   try {
@@ -18,7 +19,13 @@ export function runReport(file: string, options: { verbose?: boolean } = {}): Re
     return { code: 1, output: `cannot read ${path}: ${error instanceof Error ? error.message : String(error)}` };
   }
   try {
-    return { code: 0, output: reportSong(text, { verbose: options.verbose }) };
+    const output = reportSong(text, { verbose: options.verbose, budget: options.budget });
+    let code = 0;
+    if (options.budget !== undefined) {
+      const parsed = parseSong(text);
+      if (parsed.ok && songLoad(parsed.song).peak > options.budget) code = 1;
+    }
+    return { code, output };
   } catch (error) {
     return { code: 1, output: `${path} does not parse: ${error instanceof Error ? error.message : String(error)}` };
   }

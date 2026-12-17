@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, drums, env, kitClap, kitCowbell, kitToms, synth, VOWELS } from '../src/audio/patches';
+import { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, drums, env, isMeasured, kitClap, kitCowbell, kitToms, synth, VOWELS } from '../src/audio/patches';
 import type { DrumKit } from '../src/audio/patches';
+import { INSTRUMENTS } from '../src/audio/instruments';
+import { patchLoad } from '../src/audio/load';
 
 describe('vowel formants', () => {
   const vowels = Object.entries(VOWELS);
@@ -148,5 +150,38 @@ describe('drum kit defaults', () => {
     expect(DEFAULT_COWBELL).toEqual({ hz: [540, 800], decay: 0.22 });
     expect(kitCowbell(testKit())).toEqual({ hz: [540, 800], decay: 0.22 });
     expect(kitCowbell(testKit({ cowbell: { hz: [500, 750], decay: 0.3 } }))).toEqual({ hz: [500, 750], decay: 0.3 });
+  });
+});
+
+
+describe('patch source and load', () => {
+  const patches = Object.values(INSTRUMENTS);
+
+  it('tags measured, synth and drum patches structurally', () => {
+    expect(patches.filter(isMeasured)).toHaveLength(21);
+    expect(patches.filter((p) => p.source === 'drums')).toHaveLength(9);
+    expect(INSTRUMENTS['grand-piano'].source).toBe('measured');
+    expect(INSTRUMENTS['saw-lead'].source).toBe('synth');
+    expect(INSTRUMENTS['909-kit'].source).toBe('drums');
+    expect(patches.every((p) => p.source === 'measured' || p.source === 'synth' || p.source === 'drums')).toBe(true);
+  });
+
+  it('patchLoad reports measured partials versus synth oscillators', () => {
+    const piano = patchLoad(INSTRUMENTS['grand-piano'], 60, 90);
+    expect(piano).toBeGreaterThanOrEqual(12);
+    expect(piano).toBeLessThanOrEqual(36);
+    const guitar = patchLoad(INSTRUMENTS['clean-guitar'], 60, 90);
+    expect(guitar).toBeGreaterThan(0);
+    expect(guitar).toBeLessThanOrEqual(36);
+    const saw = patchLoad(INSTRUMENTS['saw-lead'], 60, 90);
+    expect(saw).toBeGreaterThan(0);
+    expect(saw).toBeLessThanOrEqual(5);
+    expect(piano).toBeGreaterThan(saw);
+  });
+
+  it('counts drum sources per hit', () => {
+    expect(patchLoad(INSTRUMENTS['909-kit'], 42, 100)).toBe(1);
+    expect(patchLoad(INSTRUMENTS['909-kit'], 56, 100)).toBe(2);
+    expect(patchLoad(INSTRUMENTS['909-kit'], 49, 100)).toBe(2);
   });
 });

@@ -50,6 +50,7 @@ npx toneweft check music --detail
 npx toneweft check music --max-loop-seconds=45
 npx toneweft report music/theme.song
 npx toneweft report music/theme.song --verbose
+npx toneweft report music/theme.song --budget 120
 npx toneweft balance music/theme.song
 npx toneweft balance music/theme.song lofi 16
 npx toneweft sfx music/hit.sfx
@@ -68,7 +69,9 @@ npx toneweft song-levels music --table src/song-levels.ts --write
   ending and a 90 s song, and `--max-loop-seconds=N`, `--max-intro-seconds=N`,
   `--max-ending-seconds=N` and `--max-song-seconds=N` change them.
 - `report <song>` prints the per-track density, register, velocity spread, repetition and energy
-  report. `--verbose` adds the track order.
+  report, plus the song's mean and peak concurrent oscillator/partial load and its measured-track
+  count (`load:`), with a load column per track. `--verbose` adds the track order. `--budget N`
+  flags the song and exits 1 when peak load exceeds N oscillators.
 - `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
   track's playing loudness per section, the same check as `npm run balance`. It needs `vite`.
 - `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
@@ -188,6 +191,10 @@ dynamic. Each measured note plays live through one `toneweft-measured-note` Audi
 - Synth notes share a budget of 200 sounding sources (`OSCILLATOR_BUDGET`). Past it, the quietest
   older notes fade out, so a dense or pedalled piece stays within what a phone renders. Drums are
   not counted.
+- Measured is the heavy path: up to 24 partials per note (36 with 3 unison strings), against 1–5
+  oscillators for a synth patch. Every patch has `source: 'measured' | 'synth' | 'drums'`; use
+  `isMeasured(patch)` and `patchLoad(patch, midi, velocity)` (also exported) to flag or budget
+  heavy arrangements before they reach the audio thread.
 
 How the instruments are measured, the sources and their licences are in
 [docs/measured-instruments.md](docs/measured-instruments.md). 

@@ -6,6 +6,17 @@ are measured once, and only the measurements ship, as a table of numbers per not
 rebuilds every note from those numbers by additive synthesis. The recordings are downloaded for
 analysis and never committed or shipped.
 
+**Measured patches in the bank (21):** `guitar`, `fuzz-lead`, `grand-piano`, `clean-guitar`, `shimmer-guitar`, `acoustic-guitar`, `crunch-guitar`, `fm-rhodes`, `fm-bells`, `music-box`, `celesta`, `glockenspiel`, `marimba`, `vibraphone`, `xylophone`, `concert-harp`, `pizzicato`, `nylon-guitar`, `guitar-wall`, `pick-bass`, `string-bass`.
+
+Measured is the heavy path. A measured note runs up to 24 partials (`LIVE_PARTIALS`), or up to 36
+when the first 6 partials split across 3 unison strings (`LIVE_UNISON_PARTIALS` × `pianoStrings`),
+each with its own sine and two fading stages, versus 1–5 native oscillators for a synth patch. One
+AudioWorklet per note removes node-graph overhead, not that per-partial arithmetic. Ask with
+`patch.source` / `isMeasured(patch)`, budget with `patchLoad(patch, midi, velocity)`, and report a
+song with `npx toneweft report <song>` (mean and peak concurrent oscillators/partials, measured
+tracks, per-track load; `--budget N` exits 1 when peak exceeds N). The `source` column in
+[patch-levels.md](patch-levels.md) lists every bank patch's measured/synth/drums source.
+
 | Bank id | Instrument | Measured from | Licence | Match |
 |---|---|---|---|---|
 | `grand-piano` | Grand piano | Salamander Grand Piano V3 (Yamaha C5, close-miked) | CC BY 3.0 | 3.5 dB |
@@ -128,7 +139,10 @@ faster with the same sound (levels within 0.02 dB, difference 53 dB down).
 
 **Budget.** Every synth note, measured or not, counts against a shared budget of 200 sounding
 sources (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`). Past it the quietest older notes fade out
-first; notes that start together are never cut, and drums are not counted.
+first; notes that start together are never cut, and drums are not counted. A measured note counts
+its live partials (up to 24–36), so five measured tracks can mean ~96 oscillators on average and a
+peak around 150 without reaching 200; `patchLoad` and `toneweft report` show that load before it
+becomes crackle on a slow or DPC-heavy machine.
 
 **Checks.** `npm run check:measured-cpu` renders a dense piano score both ways and fails unless the
 worklet is at least 3 times faster and matches the oscillator path. `npm run check:clicks` plays

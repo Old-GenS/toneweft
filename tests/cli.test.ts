@@ -122,7 +122,65 @@ describe('toneweft check on cues', () => {
   });
 });
 
+function loadSong(tracks: number): string {
+  const header = [
+    'title: Load test',
+    'composer: SZ',
+    'year: 2026',
+    'source: original',
+    'category: originals',
+    'style: studio',
+    'key: C major',
+    'tempo: 120',
+    'time: 4/4',
+  ].join('\n');
+  const body = Array.from(
+    { length: tracks },
+    (_, i) => `track g${i + 1} role=chords inst=clean-guitar\n| [C4 E4 G4]/1 |`,
+  ).join('\n\n');
+  return `${header}\n\n${body}\n`;
+}
+
 describe('toneweft report', () => {
+  it('reports load and measured tracks, heavier with five measured lines', () => {
+    const dir = tempDir();
+    const one = join(dir, 'one.song');
+    const five = join(dir, 'five.song');
+    writeFileSync(one, loadSong(1));
+    writeFileSync(five, loadSong(5));
+    const a = runReport(one);
+    const b = runReport(five);
+    expect(a.code).toBe(0);
+    expect(b.code).toBe(0);
+    expect(a.output).toContain('measured tracks 1 of 1');
+    expect(b.output).toContain('measured tracks 5 of 5');
+    const parse = (out: string) => {
+      const match = /load: mean ([\d.]+) osc, peak (\d+) osc/.exec(out);
+      expect(match).not.toBeNull();
+      return { mean: Number(match![1]), peak: Number(match![2]) };
+    };
+    const single = parse(a.output);
+    const heavy = parse(b.output);
+    expect(single.peak).toBeGreaterThan(0);
+    expect(heavy.peak).toBe(single.peak * 5);
+    expect(heavy.mean).toBeCloseTo(single.mean * 5, 1);
+  });
+
+  it('flags the budget and exits 1 when peak load exceeds it', () => {
+    const dir = tempDir();
+    const one = join(dir, 'one.song');
+    const five = join(dir, 'five.song');
+    writeFileSync(one, loadSong(1));
+    writeFileSync(five, loadSong(5));
+    const once = runReport(one);
+    const peak = Number(/load: mean [\d.]+ osc, peak (\d+) osc/.exec(once.output)![1]);
+    expect(runReport(one, { budget: peak }).code).toBe(0);
+    expect(runReport(one, { budget: peak }).output).not.toContain('over budget');
+    const over = runReport(five, { budget: peak });
+    expect(over.code).toBe(1);
+    expect(over.output).toContain(`over budget ${peak}`);
+  });
+
   it('reports every track id in the demo song', () => {
     const file = join(root, 'examples/demo.song');
     const result = runReport(file);

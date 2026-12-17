@@ -4,6 +4,9 @@
 import { parseSong } from '../../src/music/song';
 import type { Song, Track } from '../../src/music/song';
 import { buildTimeline } from '../../src/music/timing';
+import { isMeasured } from '../../src/audio/patches';
+import { patchLoad } from '../../src/audio/load';
+import { STYLE_DEFS, resolvePatch } from '../../src/audio/styles';
 
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const noteName = (n: number) => `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
@@ -63,20 +66,105 @@ function trackStats(song: Song, track: Track) {
   };
 }
 
+/** Per-track and total load over a song's timeline: booked oscillators/partials, averaged by time. */
+export interface TrackLoad {
+  id: string;
+  measured: boolean;
+  mean: number;
+  peak: number;
+}
+
+export interface SongLoad {
+  mean: number;
+  peak: number;
+  measuredTracks: number;
+  tracks: TrackLoad[];
+}
+
+interface LoadInterval {
+  start: number;
+  end: number;
+  load: number;
+}
+
+/**
+ * The concurrent oscillator/partial load a song books over its written note durations: each note
+ * event contributes `patchLoad` per pitch for as long as it sounds. Mean is the time average over
+ * the whole timeline; peak is the highest concurrent count at any instant. Tracks whose resolved
+ * patch is measured are counted; chords count every pitch.
+ */
+export function songLoad(song: Song): SongLoad {
+  const timeline = buildTimeline(song);
+  const style = STYLE_DEFS[song.meta.style];
+  const intervals: LoadInterval[] = [];
+  const trackIntervals: LoadInterval[][] = song.tracks.map(() => []);
+  const measured = song.tracks.map((track) => {
+    if (!style) return false;
+    return isMeasured(resolvePatch(style, track));
+  });
+  for (const note of timeline.notes) {
+    const track = song.tracks[note.track];
+    if (!style || !track) continue;
+    const patch = resolvePatch(style, track);
+    let load = 0;
+    for (const pitch of note.pitches) load += patchLoad(patch, pitch, note.velocity);
+    if (load <= 0) continue;
+    const interval = { start: note.start, end: note.start + note.duration, load };
+    intervals.push(interval);
+    trackIntervals[note.track].push(interval);
+  }
+  const sweep = (list: LoadInterval[]): { mean: number; peak: number } => {
+    const duration = timeline.duration;
+    if (duration <= 0) return { mean: 0, peak: 0 };
+    const changes: { t: number; d: number }[] = [];
+    let area = 0;
+    for (const { start, end, load } of list) {
+      area += load * Math.max(0, end - start);
+      changes.push({ t: start, d: load }, { t: end, d: -load });
+    }
+    changes.sort((a, b) => a.t - b.t);
+    let current = 0;
+    let peak = 0;
+    for (let i = 0; i < changes.length; ) {
+      const t = changes[i].t;
+      while (i < changes.length && changes[i].t === t) {
+        current += changes[i].d;
+        i += 1;
+      }
+      peak = Math.max(peak, current);
+    }
+    return { mean: area / duration, peak };
+  };
+  const total = sweep(intervals);
+  const tracks: TrackLoad[] = song.tracks.map((track, i) => ({
+    id: track.id,
+    measured: measured[i],
+    ...sweep(trackIntervals[i]),
+  }));
+  return {
+    ...total,
+    measuredTracks: measured.filter(Boolean).length,
+    tracks,
+  };
+}
+
 /** Builds the text report for one song. Throws an `Error` with the parse errors if it does not parse. */
-export function reportSong(text: string, options: { verbose?: boolean } = {}): string {
+export function reportSong(text: string, options: { verbose?: boolean; budget?: number } = {}): string {
   const result = parseSong(text);
   if (!result.ok) throw new Error(result.errors.join('; '));
   const song = result.song;
   const timeline = buildTimeline(song);
+  const load = songLoad(song);
   const bars = song.bars.length;
   const out: string[] = [];
 
   out.push(`${song.meta.title}  ·  ${song.meta.key}  ·  ${song.meta.style}  ·  ${song.meta.tempo} BPM  ·  ${song.meta.time[0]}/${song.meta.time[1]}`);
   out.push(`${bars} bars, ${mmss(timeline.duration)}, ${song.tracks.length} tracks, ${timeline.notes.length} note events`);
+  out.push(`load: mean ${load.mean.toFixed(1)} osc, peak ${load.peak} osc · measured tracks ${load.measuredTracks} of ${song.tracks.length}`);
   out.push('');
-  out.push('track      role     inst            events  ev/bar  active  range          vel mean±sd (min-max)  unique');
-  for (const track of song.tracks) {
+  out.push('track      role     inst            events  ev/bar  active  range          vel mean±sd (min-max)  unique  load');
+  for (let i = 0; i < song.tracks.length; i += 1) {
+    const track = song.tracks[i];
     const s = trackStats(song, track);
     const range = s.pitches ? `${noteName(s.lowest)}-${noteName(s.highest)}` : '—';
     out.push(
@@ -84,7 +172,7 @@ export function reportSong(text: string, options: { verbose?: boolean } = {}): s
         `${String(s.events).padStart(6)}  ${s.perBar.toFixed(2).padStart(6)}  ` +
         `${String(Math.round((100 * s.active) / bars)).padStart(4)}%  ${range.padEnd(13)}  ` +
         `${s.velMean.toFixed(0).padStart(4)}±${s.velSd.toFixed(0).padEnd(3)} (${s.velMin}-${s.velMax})`.padEnd(24) +
-        `${String(s.unique).padStart(5)}`,
+        `${String(s.unique).padStart(5)}  ${load.tracks[i].mean.toFixed(1).padStart(4)}`,
     );
   }
 
@@ -145,6 +233,9 @@ export function reportSong(text: string, options: { verbose?: boolean } = {}): s
     const m = mean(top);
     if (m > 72) flags.push(`melody: high register (mean ${noteName(Math.round(m))}, above C5)`);
     if (m < 55) flags.push(`melody: low register (mean ${noteName(Math.round(m))})`);
+  }
+  if (options.budget !== undefined && load.peak > options.budget) {
+    flags.push(`load: peak ${load.peak} osc over budget ${options.budget}`);
   }
   out.push('');
   out.push(flags.length ? `flags: ${flags.join(' · ')}` : 'flags: none');

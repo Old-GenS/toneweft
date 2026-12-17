@@ -46,11 +46,12 @@ export {
   withBankInstruments,
 } from './audio/styles';
 export type { StyleDef } from './audio/styles';
-export { DEFAULT_CLAP, DEFAULT_TOMS, VOWELS, drums, env, kitClap, kitToms, measuredPart, osc, synth } from './audio/patches';
-export type { DrumKit, Formant, MeasuredPart, Osc, Patch, SynthPatch, Wave } from './audio/patches';
+export { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, VOWELS, drums, env, isMeasured, kitClap, kitCowbell, kitToms, measuredPart, osc, synth } from './audio/patches';
+export type { DrumKit, Formant, MeasuredPart, Osc, Patch, PatchSource, SynthPatch, Wave } from './audio/patches';
+export { patchLoad } from './audio/load';
 export * from './audio/curves';
 export { STRING_SECONDS, pluckSamples } from './audio/strings';
-export { DEFAULT_PIANO, OUTER_STRING_LEVEL, MEASURED_MAX_SECONDS, packMeasuredModel, partialHz, partialRatio, measuredAnchorAt, measuredSamples, pianoStrings, measuredVelocityStep, stringShare, unpackMeasuredModel } from './audio/measured';
+export { DEFAULT_PIANO, OUTER_STRING_LEVEL, MEASURED_MAX_SECONDS, packMeasuredModel, partialHz, partialRatio, measuredAnchorAt, measuredOscillatorCount, measuredSamples, pianoStrings, measuredVelocityStep, stringShare, unpackMeasuredModel } from './audio/measured';
 export type { PackedMeasuredAnchor, PackedMeasuredModel, MeasuredAnchor, MeasuredModel, MeasuredPartial } from './audio/measured';
 export { GLOCKENSPIEL_MODEL } from './audio/measured-models/glockenspiel';
 export { MARIMBA_MODEL } from './audio/measured-models/marimba';

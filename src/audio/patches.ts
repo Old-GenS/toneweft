@@ -40,9 +40,14 @@ export const VOWELS: Record<'ah' | 'oh' | 'oo' | 'ee', Formant[]> = {
   ee: [{ hz: 270, q: 4.5, gain: 1 }, { hz: 2140, q: 23.8, gain: 0.3 }, { hz: 2950, q: 29.5, gain: 0.2 }],
 };
 
+/** How a patch's notes are generated: measured additive models, synth voices, or drum hits. */
+export type PatchSource = 'measured' | 'synth' | 'drums';
+
 export interface SynthPatch {
   /** Discriminates a synth patch from a drum kit. */
   kind: 'synth';
+  /** How the voice is generated: 'measured' (additive partials, the heavy path) or 'synth'. */
+  source: Exclude<PatchSource, 'drums'>;
   /** The display name, shown in the readout. */
   name: string;
   /** The oscillators layered into the voice; an empty list leaves only the plucked string. */
@@ -143,6 +148,8 @@ export interface SynthPatch {
 
 export interface DrumKit {
   kind: 'drums';
+  /** How the voice is generated: always 'drums'. */
+  source: 'drums';
   name: string;
   kick: {
     wave: 'sine' | 'square' | 'triangle';
@@ -227,6 +234,11 @@ export function kitCowbell(kit: DrumKit): { hz: [number, number]; decay: number 
 
 export type Patch = SynthPatch | DrumKit;
 
+/** Whether a patch is a measured instrument: the heavier additive path, up to 24–36 partials a note. */
+export function isMeasured(patch: Pick<Patch, 'source'>): boolean {
+  return patch.source === 'measured';
+}
+
 const DEFAULT_SENDS = { reverb: 1, delay: 1 };
 
 export function osc(wave: Wave, octave: number, detune: number, level: number): Osc {
@@ -237,18 +249,19 @@ export function env(attack: number, decay: number, sustain: number, release: num
   return { attack, decay, sustain, release };
 }
 
-type SynthInput = Omit<SynthPatch, 'kind' | 'sends'> & {
+type SynthInput = Omit<SynthPatch, 'kind' | 'source' | 'sends'> & {
   sends?: { reverb: number; delay: number };
 };
 
 export function synth(input: SynthInput): SynthPatch {
-  return { kind: 'synth', ...input, sends: input.sends ?? DEFAULT_SENDS };
+  const source = measuredPart(input) ? 'measured' : 'synth';
+  return { kind: 'synth', source, ...input, sends: input.sends ?? DEFAULT_SENDS };
 }
 
-type DrumInput = Omit<DrumKit, 'kind' | 'sends'> & {
+type DrumInput = Omit<DrumKit, 'kind' | 'source' | 'sends'> & {
   sends?: { reverb: number; delay: number };
 };
 
 export function drums(input: DrumInput): DrumKit {
-  return { kind: 'drums', ...input, sends: input.sends ?? DEFAULT_SENDS };
+  return { kind: 'drums', source: 'drums', ...input, sends: input.sends ?? DEFAULT_SENDS };
 }
