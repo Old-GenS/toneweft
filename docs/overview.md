@@ -101,7 +101,12 @@ flowchart LR
 The instruments that should sound like real ones are **measured**: a tool turns free recordings into
 tables of numbers, and each note is rebuilt live from those numbers by one AudioWorklet node. The
 worklet needs a secure page (HTTPS or localhost); elsewhere it falls back to one oscillator per
-partial, which sounds the same and costs far more CPU. Details:
+partial, which sounds the same and costs far more CPU. One node per note saves node-graph overhead,
+not arithmetic: a measured note is still the heavy path, up to 24 partials per note (36 when 3
+unison strings share the strongest 6), against 1–5 native oscillators for a synth patch. Every
+patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(patch)` and
+`patchLoad(patch, midi, velocity)` expose that cost, and the `source` column in
+[patch-levels.md](patch-levels.md) lists which bank patches are measured. Details:
 [measured-instruments.md](measured-instruments.md).
 
 ### Keeping it light
@@ -109,6 +114,10 @@ partial, which sounds the same and costs far more CPU. Details:
 - **Oscillator budget:** every synth note counts against a shared budget of 200 sounding sources.
   Past it, the quietest older notes fade out, so a dense or pedalled piece stays within what a phone
   renders.
+- **Measured load:** `patchLoad(patch, midi, velocity)` returns the oscillators/partials one note
+  books, and `npx toneweft report <song>` prints a song's mean and peak concurrent load, its
+  measured-track count and per-track load; `--budget N` flags the song and exits 1 when peak load
+  exceeds N.
 - **Booking ahead:** notes are booked 0.5 s ahead and playback starts 0.3 s after `play()`, so a busy
   page does not make notes late.
 - **Loudness table:** `PATCH_LOUDNESS` says how loud each instrument plays, so a song's track

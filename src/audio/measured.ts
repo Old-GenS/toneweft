@@ -440,7 +440,16 @@ export interface MeasuredVoice {
   hammer: { level: number; hz: number; decay: number };
 }
 
-export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
+interface LiveSelection {
+  anchor: MeasuredAnchor;
+  f0: number;
+  strings: number;
+  nyquist: number;
+  audible: { p: MeasuredPartial; n: number; hz: number }[];
+}
+
+/** The partials measuredVoice plays, strongest first: shared with measuredOscillatorCount. */
+function liveSelection(midi: number, velocity: number, model: MeasuredModel, sampleRate: number): LiveSelection {
   const anchor = measuredAnchorAt(model, midi, velocity);
   const f0 = 440 * 2 ** ((midi - 69) / 12) * 2 ** (anchor.cents / 1200);
   const strings = model.unison === false ? 1 : pianoStrings(midi);
@@ -450,6 +459,31 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
     .filter(({ p, hz }) => p.amp > 0.0005 && hz < nyquist)
     .sort((a, b) => b.p.amp - a.p.amp)
     .slice(0, LIVE_PARTIALS);
+  return { anchor, f0, strings, nyquist, audible };
+}
+
+/**
+ * How many oscillators (partials) a live measured note books: the same selection and unison-string
+ * rules measuredVoice uses, without rendering any samples. At most LIVE_PARTIALS (24), or up to
+ * 3× on the first LIVE_UNISON_PARTIALS (6) when the model has unison strings: max 36.
+ */
+export function measuredOscillatorCount(
+  model: MeasuredModel,
+  midi: number,
+  velocity: number,
+  sampleRate = 48000,
+): number {
+  const { strings, audible } = liveSelection(midi, velocity, model, sampleRate);
+  let count = 0;
+  audible.forEach(({ p }, rank) => {
+    const detuned = strings > 1 && rank < LIVE_UNISON_PARTIALS && p.amp * OUTER_STRING_LEVEL > 0.003;
+    count += detuned ? strings : 1;
+  });
+  return count;
+}
+
+export function measuredVoice(sampleRate: number, midi: number, velocity: number, model: MeasuredModel): MeasuredVoice {
+  const { anchor, f0, strings, nyquist, audible } = liveSelection(midi, velocity, model, sampleRate);
   const oscillators: LiveOscillator[] = [];
   audible.forEach(({ p, hz }, rank) => {
     const detuned = strings > 1 && rank < LIVE_UNISON_PARTIALS && p.amp * OUTER_STRING_LEVEL > 0.003;

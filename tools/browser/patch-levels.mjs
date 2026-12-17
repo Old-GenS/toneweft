@@ -46,7 +46,7 @@ try {
         return Object.values(def.patches).some((candidate) => candidate === patch)
           || Object.prototype.hasOwnProperty.call(def.bankSwaps, id);
       });
-      list.push({ id, name: patch.name, family, role: phrase.role, bars: phrase.bars, uses });
+      list.push({ id, name: patch.name, family, source: patch.source, role: phrase.role, bars: phrase.bars, uses });
     }
   }
 } finally {
@@ -119,10 +119,10 @@ const families = [...new Set(list.map((patch) => patch.family))];
 const rows = families.flatMap((family) => list
   .filter((patch) => patch.family === family && levels.has(patch.id))
   .sort((a, b) => levels.get(b.id) - levels.get(a.id))
-  .map((patch) => `| ${patch.id} | ${patch.family} | ${levels.get(patch.id)} | ${patch.uses.join(', ') || '—'} |`));
+  .map((patch) => `| ${patch.id} | ${patch.family} | ${patch.source} | ${levels.get(patch.id)} | ${patch.uses.join(', ') || '—'} |`));
 const table = [
-  '| patch | family | LU at vol 1 | styles that list it |',
-  '|---|---|---:|---|',
+  '| patch | family | source | LU at vol 1 | styles that list it |',
+  '|---|---|---|---:|---|',
   ...rows,
 ].join('\n');
 
@@ -144,6 +144,12 @@ if (write) {
     'louder here than a plucked or struck patch at the same peak, as they do in a mix. The same',
     'numbers are exported from the library as `PATCH_LOUDNESS`, and `volumeForLoudness()` turns',
     'one into the `vol` for a target loudness.',
+    '',
+    'The `source` column says how a patch makes sound: `measured` instruments are the heavy path',
+    '(additive partials rebuilt live, up to 24 per note, or 36 with unison strings), while `synth`',
+    'and `drums` patches use 1-5 native oscillators or noise sources. Use `isMeasured(patch)` and',
+    '`patchLoad(patch, midi, velocity)` from the library, or `npx toneweft report <song>` for a',
+    'song\'s mean/peak load and measured-track count.',
     '',
     table,
     '',

@@ -20,7 +20,8 @@ Commands:
         [--max-intro-seconds=N]          limits: loop 60, intro 15, ending 15, song 90 seconds
         [--max-ending-seconds=N]
         [--max-song-seconds=N]
-  report <song> [--verbose]              Report one song's density, register and energy
+  report <song> [--verbose] [--budget N] Report one song's density, register and load;
+                                         --budget exits 1 if peak load exceeds N oscillators
   balance <song> [style|all] [bars]      Render a song offline and report track balance
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host]                Start the dev-only audition page for a song folder
@@ -87,11 +88,20 @@ async function main(argv) {
     return;
   }
   if (command === 'report') {
-    const file = args.find((arg) => !arg.startsWith('-'));
+    const file = args.find((arg, i) => !arg.startsWith('-') && (i === 0 || args[i - 1] !== '--budget'));
     if (!file) fail('toneweft report: missing <song>');
     const verbose = args.includes('--verbose');
+    let budget;
+    for (let i = 0; i < args.length; i += 1) {
+      const arg = args[i];
+      const match = arg === '--budget' ? args[++i] : arg.startsWith('--budget=') ? arg.slice('--budget='.length) : null;
+      if (match === null || match === undefined) continue;
+      const value = Number(match);
+      if (!(value > 0)) fail(`toneweft report: --budget needs a number above 0`);
+      budget = value;
+    }
     const { runReport } = await loadCli();
-    const result = runReport(resolve(process.cwd(), file), { verbose });
+    const result = runReport(resolve(process.cwd(), file), { verbose, budget });
     console.log(result.output);
     process.exitCode = result.code;
     return;
