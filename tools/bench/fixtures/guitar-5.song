@@ -1,0 +1,40 @@
+title: Bench five measured guitars
+composer: Toneweft bench
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 120
+time: 4/4
+loop: 1-4
+
+track g1 role=chords inst=clean-guitar
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track g2 role=chords inst=clean-guitar
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track g3 role=chords inst=clean-guitar
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track g4 role=chords inst=clean-guitar
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track g5 role=chords inst=clean-guitar
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
