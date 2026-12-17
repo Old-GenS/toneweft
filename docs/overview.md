@@ -132,6 +132,8 @@ patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(patch)` 
 | `npm run check:clicks` | every measured instrument starts and ends its notes without clicks |
 | `npm run check:cut` | pausing or switching style fades notes out without a click |
 | `npm run check:measured-cpu` | the AudioWorklet matches the oscillator path and is at least 3 times faster |
+| `npm run bench:playback` | offline CPU work per audio second over fixture songs, compared against the `synth-5` control |
+| `npm run bench:realtime` / `bench:target` | live playback load: browser CPU, jank, audio-clock drift, render capacity/underruns (see [benchmarking.md](benchmarking.md)) |
 | `npm run check:game-api` / `check:bake` / `check:sfx` | the game API, baked cues and sound effects |
 | `npm run balance -- <song>` | no part buried under or louder than the lead |
 
@@ -142,6 +144,7 @@ patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(patch)` 
 - [sfx-format.md](sfx-format.md): writing sound effects
 - [measured-instruments.md](measured-instruments.md): measured instruments, the AudioWorklet, the
   measuring tools
+- [benchmarking.md](benchmarking.md): offline work, live render and target-machine playback benchmarks
 - [patch-levels.md](patch-levels.md): how loud each instrument plays
 - [workflow.md](workflow.md): writing and checking a song
 - [plan.md](plan.md): history and decisions

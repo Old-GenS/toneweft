@@ -1,0 +1,40 @@
+title: Bench five synth lines
+composer: Toneweft bench
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 120
+time: 4/4
+loop: 1-4
+
+track s1 role=lead inst=saw-lead
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+
+track s2 role=lead inst=saw-lead
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+
+track s3 role=lead inst=saw-lead
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+
+track s4 role=lead inst=saw-lead
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+
+track s5 role=lead inst=saw-lead
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |
+| C5/4 E5/4 G5/4 C5/4 |

@@ -1,0 +1,40 @@
+title: Bench five measured pianos
+composer: Toneweft bench
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 120
+time: 4/4
+loop: 1-4
+
+track p1 role=chords inst=grand-piano
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track p2 role=chords inst=grand-piano
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track p3 role=chords inst=grand-piano
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track p4 role=chords inst=grand-piano
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+
+track p5 role=chords inst=grand-piano
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |
+| [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 [C4 E4 G4]/4 |

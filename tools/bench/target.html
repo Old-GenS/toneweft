@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toneweft — live playback load test</title>
+<style>
+  :root { color-scheme: light dark; --line: #c9d3dd; --soft: #f2f6fa; }
+  @media (prefers-color-scheme: dark) { :root { --line: #3a4652; --soft: #1b232b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 22px 60px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  p { margin: 8px 0; }
+  .muted { opacity: .72; font-size: .92rem; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 16px 0; background: var(--soft); }
+  button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 8px; border: 1px solid #0f766e; background: #0f766e; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.secondary { background: transparent; color: inherit; border-color: var(--line); font-weight: 500; padding: 5px 10px; font-size: .88rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .95rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { width: 46%; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; }
+  .ok { color: #0f766e; font-weight: 600; }
+  .warn { color: #b45309; font-weight: 600; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: .78rem; line-height: 1.4; max-height: 420px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Toneweft live playback load test</h1>
+  <p class="muted">Plays the same 5-measured-track carol-like fixture as <code>bench:realtime</code> for <span id="duration">30</span> seconds and records audio render capacity, audio-clock drift, and main-thread jank on this machine. Use this on the machine that crackles (Windows/DPC, Mac, phone); nothing is uploaded.</p>
+  <p><button id="run">Run <span id="runSeconds">30</span> s test</button> <span id="status" class="muted"></span></p>
+  <div id="summary" class="card" hidden>
+    <table id="stats"></table>
+    <p id="verdict"></p>
+    <button id="copy" class="secondary">Copy JSON</button>
+  </div>
+  <p id="rcNote" class="muted"></p>
+  <pre id="json" hidden></pre>
+  <p class="muted">If <code>renderCapacity</code> is not available in this browser: play the same test and watch DevTools → <strong>More tools → Web Audio</strong> (or the DevTools command menu → “Show Web Audio”) for render capacity and callback interval while it plays. Chrome/Edge 146+ can expose the AudioRenderCapacity API behind its experimental flag; feature detection is automatic above.</p>
+  <script type="module">
+    import { parseSong } from '/src/music/song.ts';
+    import { Engine } from '/src/audio/engine.ts';
+    import songText from '/tools/bench/fixtures/carol-5.song?raw';
+
+    const $ = (id) => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const seconds = Math.max(2, Math.min(120, Number(params.get('seconds') ?? 30)));
+    $('duration').textContent = String(seconds);
+    $('runSeconds').textContent = String(seconds);
+    let running = false;
+    let lastResult = null;
+
+    const pct = (v) => (Number.isFinite(v) ? `${(v * 100).toFixed(2)}%` : '—');
+    const ms = (v) => (Number.isFinite(v) ? `${v.toFixed(1)} ms` : '—');
+
+    $('copy').addEventListener('click', async () => {
+      if (!lastResult) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(lastResult, null, 2));
+        $('copy').textContent = 'Copied';
+        setTimeout(() => { $('copy').textContent = 'Copy JSON'; }, 1500);
+      } catch {}
+    });
+
+    $('run').addEventListener('click', async () => {
+      if (running) return;
+      running = true;
+      $('run').disabled = true;
+      $('summary').hidden = true;
+      $('json').hidden = true;
+      $('rcNote').textContent = '';
+      $('status').textContent = 'Starting…';
+      try {
+        const parsed = parseSong(songText);
+        if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+        const ctx = new AudioContext({ latencyHint: 'interactive' });
+        await ctx.resume();
+        const sampleRate = ctx.sampleRate;
+        const baseLatency = ctx.baseLatency ?? null;
+        const outputLatency = ctx.outputLatency ?? 0;
+        const supportsRenderCapacity = 'renderCapacity' in AudioContext.prototype && typeof ctx.renderCapacity !== 'undefined' && typeof ctx.renderCapacity.start === 'function';
+        const engine = new Engine(ctx);
+        engine.load(parsed.song);
+        engine.setStyle(parsed.song.meta.style);
+        await engine.ready();
+
+        const samples = [];
+        let rc = null;
+        if (supportsRenderCapacity) {
+          try {
+            rc = ctx.renderCapacity;
+            rc.addEventListener('update', (e) => {
+              samples.push({ averageLoad: e.averageLoad, peakLoad: e.peakLoad, underrunRatio: e.underrunRatio });
+              $('status').textContent = `Running… ${samples.length}`;
+            });
+            rc.start({ updateInterval: 0.5 });
+          } catch (error) {
+            rc = null;
+            $('rcNote').textContent = `renderCapacity could not start: ${error}`;
+          }
+        }
+
+        let rafMax = 0;
+        let rafLast = 0;
+        let rafFrames = 0;
+        let rafId = 0;
+        const rafStep = (now) => {
+          if (rafLast) rafMax = Math.max(rafMax, now - rafLast);
+          rafLast = now;
+          rafFrames += 1;
+          rafId = requestAnimationFrame(rafStep);
+        };
+        rafId = requestAnimationFrame(rafStep);
+
+        engine.play();
+        const startedWall = performance.now();
+        const startedCtx = ctx.currentTime;
+        $('status').textContent = `Playing for ${seconds}s…`;
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+        const wallSeconds = (performance.now() - startedWall) / 1000;
+        const audioSeconds = ctx.currentTime - startedCtx;
+        cancelAnimationFrame(rafId);
+        if (rc) rc.stop();
+        try { engine.dispose(); } catch {}
+        await ctx.close().catch(() => {});
+
+        const loads = samples.map((s) => s.averageLoad).filter(Number.isFinite);
+        const peaks = samples.map((s) => s.peakLoad).filter(Number.isFinite);
+        const underruns = samples.map((s) => s.underrunRatio).filter(Number.isFinite);
+        const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+        const rcSummary = rc && samples.length
+          ? {
+              samples: samples.length,
+              averageLoadMean: mean(loads),
+              averageLoadMax: loads.length ? Math.max(...loads) : null,
+              peakLoadMax: peaks.length ? Math.max(...peaks) : null,
+              underrunRatioMean: mean(underruns),
+              underrunRatioMax: underruns.length ? Math.max(...underruns) : null,
+              anyUnderrun: underruns.some((v) => v > 0),
+            }
+          : null;
+        lastResult = {
+          fixture: 'carol-5',
+          seconds,
+          userAgent: navigator.userAgent,
+          context: {
+            sampleRate,
+            baseLatency,
+            outputLatency,
+            supportsRenderCapacity,
+          },
+          audioClock: {
+            audioSeconds,
+            wallSeconds,
+            ratio: wallSeconds > 0 ? audioSeconds / wallSeconds : null,
+          },
+          mainThread: { rafMaxGapMs: rafMax, rafFrames },
+          renderCapacity: rcSummary,
+        };
+
+        const rows = [
+          ['Browser', navigator.userAgent],
+          ['Audio context', `${sampleRate} Hz · base latency ${ms((baseLatency ?? 0) * 1000)} · output latency ${ms(outputLatency * 1000)}`],
+          ['Audio clock', `${audioSeconds.toFixed(2)} s audio / ${wallSeconds.toFixed(2)} s wall (ratio ${(audioSeconds / wallSeconds).toFixed(3)})`],
+          ['Main thread', `worst rAF gap ${ms(rafMax)} over ${rafFrames} frames`],
+        ];
+        if (rcSummary) {
+          rows.push(['Render capacity (avg)', pct(rcSummary.averageLoadMean)]);
+          rows.push(['Render capacity (peak)', pct(rcSummary.peakLoadMax)]);
+          rows.push(['Underruns (mean)', pct(rcSummary.underrunRatioMean)]);
+          rows.push(['Underruns (max)', pct(rcSummary.underrunRatioMax)]);
+        } else {
+          rows.push(['Render capacity', 'not available in this browser build']);
+        }
+        $('stats').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td class="num">${String(v)}</td></tr>`).join('');
+        const verdict = rcSummary
+          ? (rcSummary.anyUnderrun
+              ? '<span class="warn">Underruns were reported during playback — audio may have glitched.</span>'
+              : (rcSummary.peakLoadMax >= 0.8
+                  ? '<span class="warn">Peak render load is high (≥ 80% of the audio budget).</span>'
+                  : '<span class="ok">No underruns reported.</span>'))
+          : 'AudioRenderCapacity is not exposed here; use the DevTools Web Audio panel while the test plays, and note the clock ratio and main-thread jank above.';
+        $('verdict').innerHTML = verdict;
+        $('json').textContent = JSON.stringify(lastResult, null, 2);
+        $('summary').hidden = false;
+        $('json').hidden = false;
+        $('status').textContent = 'Done.';
+      } catch (error) {
+        $('status').textContent = `Failed: ${error && error.message ? error.message : error}`;
+      } finally {
+        running = false;
+        $('run').disabled = false;
+      }
+    });
+  </script>
+</main>
+</body>
+</html>

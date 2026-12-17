@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-17T22:07:21.261Z",
+  "runs": 3,
+  "sampleRate": 44100,
+  "tailSeconds": 2,
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.8127.18 Safari/537.36",
+  "fixtures": {
+    "rest": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        566.4,
+        539.1,
+        490.4
+      ],
+      "medianMs": 539.1,
+      "minMs": 490.4,
+      "msPerAudioSecond": 53.9,
+      "realtimeFactor": 18.55,
+      "load": {
+        "mean": 0,
+        "peak": 0,
+        "measuredTracks": 0
+      },
+      "ratioToSynth": 0.17
+    },
+    "guitar-1": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        2953.1,
+        2854.8,
+        3135.4
+      ],
+      "medianMs": 2953.1,
+      "minMs": 2854.8,
+      "msPerAudioSecond": 295.3,
+      "realtimeFactor": 3.39,
+      "load": {
+        "mean": 72,
+        "peak": 72,
+        "measuredTracks": 1
+      },
+      "ratioToSynth": 0.91
+    },
+    "guitar-5": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        10918,
+        10412.4,
+        9766.5
+      ],
+      "medianMs": 10412.4,
+      "minMs": 9766.5,
+      "msPerAudioSecond": 1041.2,
+      "realtimeFactor": 0.96,
+      "load": {
+        "mean": 360,
+        "peak": 360,
+        "measuredTracks": 5
+      },
+      "ratioToSynth": 3.21
+    },
+    "piano-1": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        2756.2,
+        2937.1,
+        2664.4
+      ],
+      "medianMs": 2756.2,
+      "minMs": 2664.4,
+      "msPerAudioSecond": 275.6,
+      "realtimeFactor": 3.63,
+      "load": {
+        "mean": 97,
+        "peak": 97,
+        "measuredTracks": 1
+      },
+      "ratioToSynth": 0.85
+    },
+    "piano-5": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        9047.5,
+        8461.7,
+        7766.4
+      ],
+      "medianMs": 8461.7,
+      "minMs": 7766.4,
+      "msPerAudioSecond": 846.2,
+      "realtimeFactor": 1.18,
+      "load": {
+        "mean": 485,
+        "peak": 485,
+        "measuredTracks": 5
+      },
+      "ratioToSynth": 2.61
+    },
+    "carol-5": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        4208,
+        4491.9,
+        4422
+      ],
+      "medianMs": 4422,
+      "minMs": 4208,
+      "msPerAudioSecond": 442.2,
+      "realtimeFactor": 2.26,
+      "load": {
+        "mean": 158.6,
+        "peak": 167,
+        "measuredTracks": 5
+      },
+      "ratioToSynth": 1.36
+    },
+    "synth-5": {
+      "audioSeconds": 8,
+      "renderedSeconds": 10,
+      "runsMs": [
+        3439.3,
+        3244.7,
+        2800.8
+      ],
+      "medianMs": 3244.7,
+      "minMs": 2800.8,
+      "msPerAudioSecond": 324.5,
+      "realtimeFactor": 3.08,
+      "load": {
+        "mean": 15,
+        "peak": 15,
+        "measuredTracks": 0
+      },
+      "ratioToSynth": null
+    }
+  }
+}

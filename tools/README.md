@@ -258,6 +258,20 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   `PATCH_LOUDNESS` data with `--write`: `npm run patch-levels -- --write` (default style Studio;
   name another style to measure there). See [Patch loudness](#patch-loudness).
 
+## Playback benchmarking
+
+Three layers, documented in [docs/benchmarking.md](../docs/benchmarking.md):
+
+- `npm run bench:playback` renders fixture songs offline (median of repeated runs) and reports
+  ms/audio-second and a hardware-independent ratio against the `synth-5` control; `--json <file>`
+  saves a baseline and `--compare <file>` fails on regressions above `--threshold` percent.
+- `npm run bench:realtime` plays a fixture in a live `AudioContext` and reports browser process-tree
+  CPU, worst main-thread rAF gap, audio-clock drift and callbacks jitter via CDP WebAudio metrics.
+- `npm run bench:target` starts Vite and opens `tools/bench/target.html` for the machine that
+  actually crackles: it plays the carol-like 5-measured-track fixture and shows
+  `AudioContext.renderCapacity` (average/peak load and underrun ratio when the browser exposes it),
+  clock drift, rAF jank and copyable JSON.
+
 `browser/cdp.mjs` is the shared helper. It launches headless Edge, or on Linux and macOS the first
 Chromium or Chrome it finds (set `BROWSER_PATH` to pick another), and talks to it over the DevTools
 protocol with the built-in WebSocket of Node 22 or later. `browser/server.mjs` starts the Vite

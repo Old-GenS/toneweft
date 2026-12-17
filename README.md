@@ -492,6 +492,9 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:clicks` | Browser check that every measured instrument starts and ends its notes without clicks; `-- --all` plays every note at every velocity step (the full pass for a new or re-measured instrument). |
 | `npm run check:cut` | Browser check that cutting notes short (pause, seek, a style change) fades them without a click and leaves the sound before the cut unchanged. |
 | `npm run check:measured-cpu` | Browser check that measured notes through the AudioWorklet match the oscillator path and render at least 3x faster. |
+| `npm run bench:playback` | Offline playback work benchmark over fixture songs; `--json`/`--compare` for ratio baselines ([docs/benchmarking.md](docs/benchmarking.md)). |
+| `npm run bench:realtime` | Live AudioContext playback benchmark: browser CPU, main-thread jank, audio-clock drift and callback jitter. |
+| `npm run bench:target` | Opens the target-machine measurement page (`tools/bench/target.html`) for render capacity/underruns. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |

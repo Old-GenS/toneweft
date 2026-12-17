@@ -185,6 +185,9 @@ export async function openEdge({
     send,
     ev,
     onEvent: (fn) => listeners.push(fn),
+    /** The browser process id and its DevTools port (useful for process-tree CPU sampling). */
+    pid: edge.pid,
+    port,
     /** Sets the viewport; widths under 700 emulate a phone. */
     viewport: (width, height, scale = 1) =>
       send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: width < 700 }),
