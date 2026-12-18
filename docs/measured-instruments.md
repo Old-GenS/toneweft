@@ -10,8 +10,8 @@ analysis and never committed or shipped.
 
 Measured is the heavy path. A measured note runs up to 24 partials (`LIVE_PARTIALS`), or up to 36
 when the first 6 partials split across 3 unison strings (`LIVE_UNISON_PARTIALS` × `pianoStrings`),
-each with its own sine and two fading stages, versus 1–5 native oscillators for a synth patch. One
-AudioWorklet per note removes node-graph overhead, not that per-partial arithmetic. Ask with
+each with its own sine and two fading stages, versus 1–5 native oscillators for a synth patch. The
+per-track voice bank removes the per-note node overhead, not that per-partial arithmetic. Ask with
 `patch.source` / `isMeasured(patch)`, budget with `patchLoad(patch, midi, velocity)`, and report a
 song with `npx toneweft report <song>` (mean and peak concurrent oscillators/partials, measured
 tracks, per-track load; `--budget N` exits 1 when peak exceeds N). The `source` column in
@@ -108,28 +108,33 @@ interpolated. In a patch, `measured: { level: 1, model }` plays a model (`measur
 the hand-set `DEFAULT_PIANO`), and `octave` shifts it for instruments written away from where they sound
 (`xylophone` and `glockenspiel` +1, `nylon-guitar` −1).
 
-## How a note plays: the AudioWorklet
+## How a note plays: the voice bank
 
-Each measured note plays live through one AudioWorklet node, `toneweft-measured-note`
-(`src/audio/measured-worklet.ts`). The node runs on the browser's audio thread and builds the note
-from the model's numbers:
+Measured notes in `Engine` play through one AudioWorklet node per measured track,
+`toneweft-measured-bank` (`src/audio/measured-worklet.ts`). One persistent processor holds every
+note that track plays, so a song builds no per-note nodes: the main thread sends a note's start and
+stop (live) or puts the whole offline schedule in the node's `processorOptions` (an offline render
+starts before port messages are reliably delivered). Each voice builds its note from the model's
+numbers inside the processor:
 
 - the strongest 24 partials (`LIVE_PARTIALS`), each a sine with an early and a late fading stage,
   after a 2 ms rise;
 - the detuned unison strings on the strongest few partials of a piano note;
-- the knock: seeded noise through a one-pole low-pass, rising over 1.5 ms.
+- the knock: seeded noise through a one-pole low-pass, rising over 1.5 ms;
+- the amp envelope (attack, decay/sustain, release), cut fade, pitch bends/vibrato and the patch's
+  lowpass filter with its per-note frequency envelope.
 
-A partial (and the knock) is dropped once its level through the voice's amp envelope is below -60 dB
-of the note's peak, and the processor stops itself when nothing is left; blocks before the note
-starts cost nothing. The engine passes the patch envelope timing (`attack`, decay/sustain, release)
-in `processorOptions.env` for this gating — the native envelope still shapes the sound.
+A partial (and the knock) is dropped once its level through the amp envelope is below -60 dB of the
+note's peak, and a voice stops when nothing is left. Patches that need a drive stage or native
+sources mixed in (the guitar leads, crunch and wall guitars, pick-bass) still play through the
+single-note worklet `toneweft-measured-note`, one node per note; direct `playSynth()` calls on an
+`OfflineAudioContext` use that path too.
 
 Per pitch and velocity step the engine keeps only the small list of partial settings
-(`measuredVoice`), which becomes the node's `processorOptions`. Nothing is rendered ahead in
+(`measuredVoice`), which becomes the bank's plan. Nothing is rendered ahead in
 JavaScript and no audio is cached. Its 50 ms peak estimate rotates a unit vector per partial instead
-of calling `Math.sin` per sample. Bends and vibrato move the node's `detune` parameter. Live notes
-match the rendered ones (`measuredSamples`, still used by the measuring tools) within about 0–2 dB of
-partial level on most notes.
+of calling `Math.sin` per sample. Live notes match the rendered ones (`measuredSamples`, still used
+by the measuring tools) within about 0–2 dB of partial level on most notes.
 
 **Secure pages only.** Browsers offer `audioWorklet` only on HTTPS or `localhost`. Without it (a
 dev server opened over plain `http://` on the LAN, an old browser), and for notes booked before the
@@ -141,7 +146,9 @@ two gain stages, plus filtered noise for the knock. It sounds the same and costs
 **Why.** The oscillator path made about 70 Web Audio nodes per note. A slow pedalled piece stacked
 hundreds of them (Clair de Lune: 621 oscillators at once), more than a phone's audio thread renders
 in time, heard as crackles on Android. One node per note renders a dense piano score 7.6 times
-faster with the same sound (levels within 0.02 dB, difference 53 dB down).
+faster with the same sound (levels within 0.02 dB, difference 53 dB down); the per-track voice bank
+then removes that per-note node's cost too (node setup, message port, keep-alive source and the
+native envelope/filter chain).
 
 **Budget.** Every synth note, measured or not, counts against a shared budget of 200 sounding
 sources (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`). Past it the quietest older notes fade out
@@ -156,7 +163,8 @@ every measured patch through the worklet and fails on any click.
 
 **History.** Until 2026-12-11 notes were rendered to buffers in JavaScript, which could make notes
 late at the start of a song or on slow devices and kept every rendered note in memory. From then to
-2026-12-12 (0.6.3) they played through the oscillator path.
+2026-12-12 (0.6.3) they played through the oscillator path. From 2026-12-17 the Engine plays
+bankable measured patches through the per-track voice bank.
 
 ## The instruments
 

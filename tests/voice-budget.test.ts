@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OSCILLATOR_BUDGET, makeRoom, type LiveNote } from '../src/audio/voices';
+import { OSCILLATOR_BUDGET, bankableMeasured, makeRoom, type LiveNote } from '../src/audio/voices';
+import { INSTRUMENTS } from '../src/audio/instruments';
 
 /** A booked note that fades from `level` with a 1 s time constant. */
 function note(start: number, end: number, count: number, level: number): LiveNote {
@@ -38,5 +39,21 @@ describe('oscillator budget', () => {
 
   it('keeps a phone-sized default', () => {
     expect(OSCILLATOR_BUDGET).toBeLessThanOrEqual(250);
+  });
+});
+
+describe('bankable measured patches', () => {
+  it('banks plain measured patches and keeps driven or mixed ones on the single-note path', () => {
+    for (const id of ['grand-piano', 'clean-guitar', 'shimmer-guitar', 'marimba', 'concert-harp', 'string-bass', 'fm-bells']) {
+      const patch = INSTRUMENTS[id];
+      if (patch.kind !== 'synth') throw new Error(`${id} is not a synth`);
+      expect(bankableMeasured(patch), id).not.toBeNull();
+    }
+    // Drive, extra oscillators and non-lowpass filters are not in the voice bank.
+    for (const id of ['guitar', 'fuzz-lead', 'crunch-guitar', 'guitar-wall', 'pick-bass', 'saw-lead']) {
+      const patch = INSTRUMENTS[id];
+      if (patch.kind !== 'synth') continue;
+      expect(bankableMeasured(patch), id).toBeNull();
+    }
   });
 });

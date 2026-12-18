@@ -14,15 +14,24 @@ try {
   await b.goto(server.url, 2500);
   const base = new URL(server.url).pathname;
   const rows = await b.ev(`(async () => { try {
-    const { createVoiceKit, playSynth } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
+    const { createVoiceKit, playSynth, bankableMeasured, bankableVoice, createOfflineMeasuredBank } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
     const { INSTRUMENTS } = await import(${JSON.stringify(base + 'src/audio/instruments.ts')});
     const rate = 48000, start = 0.1, cut = 0.8, hold = 1.5;
     const render = async (patch, stop) => {
       const ctx = new OfflineAudioContext(1, rate * 2, rate);
       const kit = createVoiceKit(ctx);
       if (!(await kit.measuredWorkletLoad)) throw new Error('the measured-note worklet did not load');
-      const voices = [60, 64, 67].map((m) => playSynth(kit, patch, m, start, hold, 0.3, ctx.destination, [], 90));
-      if (stop) voices.forEach((v) => v.stop(cut));
+      if (bankableMeasured(patch)) {
+        const voices = [60, 64, 67].map((m) => {
+          const bv = bankableVoice(kit, patch, m, start, hold, 0.3, 90, []);
+          if (stop) bv.record.stopAt = cut;
+          return { plan: bv.plan, record: bv.record };
+        });
+        createOfflineMeasuredBank(ctx, patch, ctx.destination, voices);
+      } else {
+        const voices = [60, 64, 67].map((m) => playSynth(kit, patch, m, start, hold, 0.3, ctx.destination, [], 90));
+        if (stop) voices.forEach((v) => v.stop(cut));
+      }
       return (await ctx.startRendering()).getChannelData(0);
     };
     const out = [];

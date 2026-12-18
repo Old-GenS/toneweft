@@ -69,7 +69,7 @@ flowchart LR
     O5["Breath<br/>band-passed noise"]
   end
   subgraph Meas["Measured instruments"]
-    W["AudioWorklet<br/>one node per note,<br/>partials from recordings"]
+    W["AudioWorklet voice bank<br/>one node per track,<br/>partials from recordings"]
   end
   K["Drum kits<br/>synthesized kick, snare,<br/>hats, toms, clap"]
   Synth --> P["Patch: envelope, filter,<br/>drive, chorus, vibrato"]
@@ -94,17 +94,18 @@ flowchart LR
 flowchart LR
   R["Free recordings<br/>(dev only, never shipped)"] --> A["npm run measure -- analyze"]
   A --> MM["Model table<br/>per note and dynamic:<br/>each partial's pitch,<br/>level, two-stage decay"]
-  MM --> WK["toneweft-measured-note<br/>AudioWorklet node"]
+  MM --> WK["toneweft-measured-bank<br/>AudioWorklet node"]
   WK --> N["A note, built live<br/>on the audio thread"]
 ```
 
 The instruments that should sound like real ones are **measured**: a tool turns free recordings into
-tables of numbers, and each note is rebuilt live from those numbers by one AudioWorklet node. The
+tables of numbers, and each note is rebuilt live from those numbers by a per-track AudioWorklet
+voice bank (one node per measured track; driven patches still use one node per note). The
 worklet needs a secure page (HTTPS or localhost); elsewhere it falls back to one oscillator per
-partial, which sounds the same and costs far more CPU. One node per note saves node-graph overhead,
-not arithmetic: a measured note is still the heavy path, up to 24 partials per note (36 when 3
-unison strings share the strongest 6), against 1–5 native oscillators for a synth patch. Every
-patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(patch)` and
+partial, which sounds the same and costs far more CPU. The voice bank removes per-note node
+overhead, not arithmetic: a measured note is still the heavy path, up to 24 partials per note (36
+when 3 unison strings share the strongest 6), against 1–5 native oscillators for a synth patch.
+Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(patch)` and
 `patchLoad(patch, midi, velocity)` expose that cost, and the `source` column in
 [patch-levels.md](patch-levels.md) lists which bank patches are measured. Details:
 [measured-instruments.md](measured-instruments.md).
