@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { MEASURED_BANK_PROCESSOR, MEASURED_BANK_SOURCE, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
+import { MEASURED_BANK_PROCESSOR, MEASURED_BANK_SOURCE, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE, TICKER_PROCESSOR, TICKER_SOURCE } from '../src/audio/measured-worklet';
 
 const RATE = 48000;
 const BLOCK = 128;
@@ -347,5 +347,30 @@ describe('measured voice bank processor', () => {
     // A 2-pole lowpass at 500 Hz attenuates a 2 kHz sine to roughly (500/2000)^2.
     expect(filteredAmp).toBeLessThan(dryAmp * 0.15);
     expect(filteredAmp).toBeGreaterThan(dryAmp * 0.02);
+  });
+});
+
+describe('scheduler ticker processor', () => {
+  it('posts a tick about every 25 ms of audio', () => {
+    let registered: ProcessorConstructor | null = null;
+    const posted: unknown[] = [];
+    const sandbox = createContext({
+      AudioWorkletProcessor: class {
+        port = { onmessage: null, postMessage: (message: unknown) => posted.push(message) };
+        constructor(_options?: unknown) {}
+      },
+      registerProcessor: (name: string, ctor: ProcessorConstructor) => {
+        expect(name).toBe(TICKER_PROCESSOR);
+        registered = ctor;
+      },
+      sampleRate: RATE,
+      currentTime: 0,
+    });
+    runInContext(TICKER_SOURCE, sandbox);
+    const Ctor: ProcessorConstructor = registered!;
+    const processor = new Ctor({ processorOptions: { sampleRate: RATE, interval: 0.025 } });
+    // round(0.025 * 48000 / 128) = 9 blocks per tick; 90 blocks give 10 ticks.
+    for (let block = 0; block < 90; block += 1) processor.process([], [[new Float32Array(BLOCK)]], {});
+    expect(posted).toHaveLength(10);
   });
 });

@@ -120,7 +120,8 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
   measured-track count and per-track load; `--budget N` flags the song and exits 1 when peak load
   exceeds N.
 - **Booking ahead:** notes are booked 0.5 s ahead and playback starts 0.3 s after `play()`, so a busy
-  page does not make notes late.
+  page does not make notes late. The booking tick runs on an AudioWorklet clock when available, so
+  a minimized Chromium window (whose timers are clamped to about 1 s) keeps booking on time.
 - **Loudness table:** `PATCH_LOUDNESS` says how loud each instrument plays, so a song's track
   volumes can be set from numbers ([patch-levels.md](patch-levels.md)).
 
