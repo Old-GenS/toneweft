@@ -32,10 +32,7 @@ test('recycled voice matches a fresh voice', () => {
   const both = render(a, 4).slice(3 * 48000, 3 * 48000 + 4800);
   const f = makeBank({ sampleRate: 48000, config, plans: [plan], schedule: [rec(3, 2)] });
   const fresh = render(f, 4).slice(3 * 48000, 3 * 48000 + 4800);
-  let maxDiff = 0; let peak = 0;
-  for (let i = 0; i < fresh.length; i += 1) { maxDiff = Math.max(maxDiff, Math.abs(both[i] - fresh[i])); peak = Math.max(peak, Math.abs(fresh[i])); }
-
-
-
+  let maxDiff = 0;
+  for (let i = 0; i < fresh.length; i += 1) maxDiff = Math.max(maxDiff, Math.abs(both[i] - fresh[i]));
   expect(maxDiff).toBeLessThan(1e-4);
 });
