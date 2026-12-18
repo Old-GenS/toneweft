@@ -626,7 +626,12 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
             const partial = partials[p];
             if ((partial.early * partial.e1 + partial.late * partial.e2) * envLast < GATE) {
               pCount -= 1;
-              if (p !== pCount) partials[p] = partials[pCount];
+              if (p !== pCount) {
+                // Swap, don't copy: the slots are reused when the voice comes back from the pool.
+                const dropped = partials[p];
+                partials[p] = partials[pCount];
+                partials[pCount] = dropped;
+              }
             }
           }
         }
