@@ -13,9 +13,24 @@ import {
   volumeCurve,
 } from '../music/timing';
 import type { LoopRegion, PlaySegment, ScheduledNote, Timeline, VolumePoint } from '../music/timing';
-import { createChorus, createVoiceKit, playDrum, playSynth, warmMeasuredNote } from './voices';
+import {
+  bankableMeasured,
+  bankableVoice,
+  budgetedVoice,
+  createChorus,
+  createOfflineMeasuredBank,
+  createVoiceKit,
+  disposeMeasuredBanks,
+  makeRoom,
+  measuredPlanFor,
+  playDrum,
+  playSynth,
+  warmMeasuredNote,
+} from './voices';
 import { measuredPart, type SynthPatch } from './patches';
-import type { Chorus, Voice, VoiceKit } from './voices';
+import type { MeasuredVoice } from './measured';
+import type { BankVoiceRecord } from './measured-worklet';
+import type { Chorus, LiveNote, Voice, VoiceKit } from './voices';
 
 interface SharedChorus {
   /** The chorus settings this graph was built for; a style change rebuilds it. */
@@ -173,6 +188,11 @@ export class Engine {
   private beds: { source: AudioBufferSourceNode; fade: GainNode }[] = [];
   /** Every sounding or booked voice, with the time it starts. */
   private readonly voices = new Map<Voice, number>();
+  /** Offline measured-voice bank nodes created by bookOffline/bookOfflinePart. */
+  private readonly offlineBankNodes: AudioWorkletNode[] = [];
+  /** Set once an offline render has banked its measured voices; scheduleNote then keeps the
+   * budget bookkeeping without creating nodes for them. */
+  private offlineBanked = false;
 
   onEnded: (() => void) | null = null;
 
@@ -479,6 +499,85 @@ export class Engine {
     return this.startPos + Math.max(0, this.ctx.currentTime - this.startCtx);
   }
 
+  /**
+   * Simulates offline booking in advance to build the measured voice banks: the budget decisions
+   * (makeRoom) depend on every track's voices in booking order, so this walks the same notes the
+   * chunked booking will walk and records the banked measured voices with their stop times, so the
+   * whole schedule can go into each bank node's processorOptions before rendering starts.
+   */
+  private prebookOfflineBanks(
+    ctx: OfflineAudioContext,
+    entries: { track: number; note: ScheduledNote; when: number }[],
+  ): void {
+    const kit = this.voiceKit;
+    if (!kit.measuredWorklet) return;
+    const drafts = new Map<number, { patch: SynthPatch; voices: { plan: MeasuredVoice; record: BankVoiceRecord }[] }>();
+    const simLive: LiveNote[] = [];
+    for (const { track, note, when } of entries) {
+      const channel = this.channels[track];
+      if (!channel) continue;
+      const patch = resolvePatch(STYLE_DEFS[this.styleValue], channel.track);
+      if (patch.kind !== 'synth') continue;
+      const gain = noteGain(patch.gain, note.velocity, note.pitches.length);
+      for (let index = 0; index < note.pitches.length; index += 1) {
+        const pitch = note.pitches[index];
+        const bends = (note.bends ?? []).map((bend) => {
+          const voiceBend: { time: number; pitch: number; glide?: number } = {
+            time: bend.time,
+            pitch: bend.pitches ? bend.pitches[index] : bend.pitch,
+          };
+          if (bend.glide !== undefined) voiceBend.glide = bend.glide;
+          return voiceBend;
+        });
+        if (bankableMeasured(patch)) {
+          const bankable = bankableVoice(kit, patch, pitch, when, note.duration, gain, note.velocity, bends);
+          if (bankable) {
+            let draft = drafts.get(track);
+            if (!draft) {
+              draft = { patch, voices: [] };
+              drafts.set(track, draft);
+            }
+            draft.voices.push({ plan: bankable.plan, record: bankable.record });
+            const record = bankable.record;
+            const booked: LiveNote = {
+              start: when,
+              end: bankable.spec.end,
+              count: bankable.spec.count,
+              level: bankable.spec.level,
+              stop(at: number): void {
+                if (record.stopAt === null || at < record.stopAt) record.stopAt = at;
+                booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+              },
+            };
+            for (const toStop of makeRoom(simLive, when, bankable.spec.count, kit.oscillatorBudget)) toStop.stop(when);
+            simLive.push(booked);
+            continue;
+          }
+        }
+        const plan = measuredPlanFor(kit, patch, pitch, note.velocity);
+        const spec = budgetedVoice(patch, pitch, when, note.duration, gain, plan, 0);
+        const booked: LiveNote = {
+          start: when,
+          end: spec.end,
+          count: spec.count,
+          level: spec.level,
+          stop(at: number): void {
+            booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+          },
+        };
+        for (const toStop of makeRoom(simLive, when, spec.count, kit.oscillatorBudget)) toStop.stop(when);
+        simLive.push(booked);
+      }
+    }
+    for (const [track, draft] of drafts) {
+      const channel = this.channels[track];
+      if (!channel) continue;
+      const node = createOfflineMeasuredBank(ctx, draft.patch, channel.gain, draft.voices);
+      this.offlineBankNodes.push(node);
+    }
+    if (drafts.size > 0) this.offlineBanked = true;
+  }
+
   /** @internal Books the loaded song for an offline render; used by `renderSong`. */
   bookOffline(ctx: OfflineAudioContext, onProgress?: (fraction: number) => void): void {
     const timeline = this.timelineValue;
@@ -496,6 +595,21 @@ export class Engine {
       bed.start(0);
       bed.stop(ctx.length / ctx.sampleRate);
     }
+
+    const entries: { track: number; note: ScheduledNote; when: number }[] = [];
+    const collect = (from: number, to: number): void => {
+      for (const note of notesBetween(timeline, from, to)) entries.push({ track: note.track, note, when: note.start });
+    };
+    collect(0, RENDER_CHUNK);
+    collect(RENDER_CHUNK, RENDER_CHUNK * 2);
+    if (typeof ctx.suspend !== 'function') {
+      collect(RENDER_CHUNK * 2, duration);
+    } else {
+      for (let k = 0; (k + 2) * RENDER_CHUNK < duration; k += 1) {
+        collect((k + 2) * RENDER_CHUNK, (k + 3) * RENDER_CHUNK);
+      }
+    }
+    this.prebookOfflineBanks(ctx, entries);
 
     const book = (from: number, to: number): void => {
       for (const note of notesBetween(timeline, from, to)) this.scheduleNote(note);
@@ -564,6 +678,22 @@ export class Engine {
       this.voices.clear();
     };
     const length = ctx.length / ctx.sampleRate;
+    const entries: { track: number; note: ScheduledNote; when: number }[] = [];
+    const collectPart = (from: number, to: number): void => {
+      for (const note of notes) {
+        const at = note.start - this.startPos;
+        if (at >= from && at < to) entries.push({ track: note.track, note, when: at });
+      }
+    };
+    collectPart(-Infinity, RENDER_CHUNK * 2);
+    if (typeof ctx.suspend !== 'function') {
+      collectPart(RENDER_CHUNK * 2, Infinity);
+    } else {
+      for (let k = 0; (k + 2) * RENDER_CHUNK < length; k += 1) {
+        collectPart((k + 2) * RENDER_CHUNK, (k + 3) * RENDER_CHUNK);
+      }
+    }
+    this.prebookOfflineBanks(ctx, entries);
     book(-Infinity, RENDER_CHUNK * 2);
     if (typeof ctx.suspend !== 'function') {
       book(RENDER_CHUNK * 2, Infinity);
@@ -671,6 +801,15 @@ export class Engine {
     for (const node of this.channelNodes) node.disconnect();
     this.channelNodes.clear();
     this.channels = [];
+    for (const node of this.offlineBankNodes) {
+      try {
+        node.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    }
+    this.offlineBankNodes.length = 0;
+    disposeMeasuredBanks(this.voiceKit);
     for (const node of this.ownedNodes) node.disconnect();
     this.ownedNodes.clear();
     this.onEnded = null;
@@ -700,6 +839,7 @@ export class Engine {
             node.disconnect();
             this.channelNodes.delete(node);
           }
+          disposeMeasuredBanks(this.voiceKit, channel.gain);
         }
       }, CHANNEL_GRACE_MS);
       this.channelTimers.add(timer);
@@ -880,6 +1020,26 @@ export class Engine {
         if (bend.glide !== undefined) voiceBend.glide = bend.glide;
         return voiceBend;
       });
+      // Offline renders already scheduled the banked measured voices in their bank node; keep the
+      // budget bookkeeping (source counts and levels) identical to the pre-pass, but build no
+      // nodes for them.
+      if (this.offlineBanked && patch.kind === 'synth' && this.voiceKit.measuredWorklet && bankableMeasured(patch)) {
+        const bankable = bankableVoice(this.voiceKit, patch, pitch, when, note.duration, gain, note.velocity, bends);
+        if (bankable) {
+          const booked: LiveNote = {
+            start: when,
+            end: bankable.spec.end,
+            count: bankable.spec.count,
+            level: bankable.spec.level,
+            stop(at: number): void {
+              booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+            },
+          };
+          for (const toStop of makeRoom(this.voiceKit.live, when, bankable.spec.count, this.voiceKit.oscillatorBudget)) toStop.stop(when);
+          this.voiceKit.live.push(booked);
+          continue;
+        }
+      }
       const voice =
         patch.kind === 'drums'
           ? playDrum(this.voiceKit, patch, pitch, when, gain, channel.gain)

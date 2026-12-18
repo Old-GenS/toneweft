@@ -4,7 +4,8 @@ import { kitClap, kitCowbell, kitToms, measuredPart, type MeasuredPart } from '.
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
 import { pluckSamples } from './strings';
 import { DEFAULT_PIANO, measuredVelocityStep, measuredVoice, type MeasuredVoice } from './measured';
-import { loadMeasuredWorklet, MEASURED_PROCESSOR } from './measured-worklet';
+import { loadMeasuredWorklet, MEASURED_BANK_PROCESSOR, MEASURED_PROCESSOR } from './measured-worklet';
+import type { BankConfig, BankPlanTemplate, BankVoiceRecord } from './measured-worklet';
 import { seededNoise } from './noise';
 
 export interface Voice {
@@ -32,6 +33,21 @@ export interface VoiceKit {
   measuredWorklet: boolean;
   /** Resolves once the worklet has loaded, or false if this context cannot use it. */
   measuredWorkletLoad: Promise<boolean>;
+  /** Live measured-voice banks: one node per (patch, destination) holding that track's voices. */
+  banks: MeasuredBank[];
+}
+
+/** One live measured voice bank: a persistent AudioWorkletNode replacing a node per note. */
+export interface MeasuredBank {
+  patch: SynthPatch;
+  out: AudioNode;
+  node: AudioWorkletNode;
+  nextId: number;
+  nextPlanId: number;
+  planIds: Map<MeasuredVoice, number>;
+  /** Context time after which no post message voice is expected to sound. */
+  busyUntil: number;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 /**
@@ -121,6 +137,7 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     oscillatorBudget: OSCILLATOR_BUDGET,
     measuredWorklet: false,
     measuredWorkletLoad: Promise.resolve(false),
+    banks: [],
   };
   kit.measuredWorkletLoad = loadMeasuredWorklet(ctx).then((loaded) => {
     kit.measuredWorklet = loaded;
@@ -313,6 +330,302 @@ function chorusStage(
   collected.sources.push({ node: chorus.lfo, started: true });
 }
 
+/** Whether the measured patch can play through the per-track voice bank: no native oscillators,
+ * strings, breath, formants, FM, chorus, highpass or drive, and at most a lowpass filter. Returns
+ * the measured part when bankable, null otherwise. */
+export function bankableMeasured(patch: SynthPatch): MeasuredPart | null {
+  if (patch.kind !== 'synth') return null;
+  const part = measuredPart(patch);
+  if (!part) return null;
+  if (patch.oscs.length > 0 || patch.string || patch.breath) return null;
+  if (patch.formants && patch.formants.length > 0) return null;
+  if (patch.fm || patch.chorus || patch.highpass) return null;
+  if ((patch.drive ?? 0) > 0) return null;
+  if (patch.filter && patch.filter.type !== 'lowpass') return null;
+  return part;
+}
+
+/** Whether `ctx` is a live AudioContext rather than an OfflineAudioContext. */
+function isLiveContext(ctx: BaseAudioContext): boolean {
+  return typeof (ctx as OfflineAudioContext).startRendering !== 'function';
+}
+
+/** The measured note plan for a patch's written `midi` and `velocity`, or null for a non-measured patch. */
+export function measuredPlanFor(kit: VoiceKit, patch: SynthPatch, midi: number, velocity: number): MeasuredVoice | null {
+  const part = measuredPart(patch);
+  if (!part) return null;
+  return measuredPlan(kit, part, midi + 12 * (part.octave ?? 0), velocity);
+}
+
+export interface BudgetedVoice {
+  count: number;
+  end: number;
+  level(t: number): number;
+}
+
+/** The note's budget description as playSynth books it: source count, end time and level at t. */
+export function budgetedVoice(
+  patch: SynthPatch,
+  midi: number,
+  time: number,
+  duration: number,
+  gain: number,
+  plan: MeasuredVoice | null,
+  extraSources = 0,
+): BudgetedVoice {
+  const freq = midiToFreq(midi);
+  const { decay, sustain, release } = patch.env;
+  const attack = attackTime(patch.env.attack, freq);
+  const relStart = time + Math.max(duration, attack);
+  const end = relStart + release * 2 + 0.05;
+  const ln1000 = Math.log(1000);
+  if (plan) {
+    const strongest = [...plan.oscillators].sort((a, b) => b.early + b.late - (a.early + a.late)).slice(0, 4);
+    const scale = gain * (measuredPart(patch)?.level ?? 1);
+    const held = (t: number): number => {
+      const age = Math.max(0, t - time);
+      let sum = 0;
+      for (const o of strongest) sum += o.early * Math.exp((-age * ln1000) / o.earlyDecay) + o.late * Math.exp((-age * ln1000) / o.lateDecay);
+      return scale * sustain * sum;
+    };
+    return {
+      count: plan.oscillators.length,
+      end,
+      level(t: number): number {
+        if (t <= relStart) return held(t);
+        return held(relStart) * Math.exp(-(t - relStart) / Math.max(0.001, release / 4));
+      },
+    };
+  }
+  let count = extraSources;
+  for (const spec of patch.oscs) if (audibleOsc(freq, spec.octave)) count += 1;
+  if (patch.string && audibleOsc(freq, patch.string.octave)) count += 1;
+  if (patch.breath && patch.breath.level > 0) count += 1;
+  if (patch.vibrato) count += 1;
+  if (patch.fm) count += 1;
+  const held = (t: number): number => {
+    const age = Math.max(0, t - time);
+    if (age < attack) return gain * (age / attack);
+    return gain * (sustain + (1 - sustain) * Math.exp(-(age - attack) / Math.max(0.001, decay / 3)));
+  };
+  return {
+    count,
+    end,
+    level(t: number): number {
+      if (t <= relStart) return held(t);
+      return held(relStart) * Math.exp(-(t - relStart) / Math.max(0.001, release / 4));
+    },
+  };
+}
+
+/** The bank's fixed settings for a bankable measured patch. */
+export function bankConfigFor(patch: SynthPatch): BankConfig {
+  const part = measuredPart(patch);
+  return {
+    decayTau: Math.max(0.001, patch.env.decay / 3),
+    sustain: patch.env.sustain,
+    releaseTau: Math.max(0.001, patch.env.release / 4),
+    releaseEnd: patch.env.release * 2 + 0.05,
+    level: part?.level ?? 1,
+    vibrato: patch.vibrato ? { rate: patch.vibrato.rate, cents: patch.vibrato.cents, delay: patch.vibrato.delay } : null,
+    filter: patch.filter ? { hz: patch.filter.hz, q: patch.filter.q, tau: Math.max(0.001, patch.filter.envDecay / 3) } : null,
+  };
+}
+
+export function bankPlanFor(plan: MeasuredVoice): BankPlanTemplate {
+  return {
+    partials: plan.oscillators.map((o) => ({
+      hz: o.hz,
+      early: o.early,
+      late: o.late,
+      earlyDecay: o.earlyDecay,
+      lateDecay: o.lateDecay,
+    })),
+    knock: plan.hammer.level > 0 ? { level: plan.hammer.level, hz: plan.hammer.hz, decay: plan.hammer.decay } : null,
+  };
+}
+
+export interface BankableVoice {
+  plan: MeasuredVoice;
+  /** Bank voice record without the bank-local `id` / `plan` index. */
+  record: BankVoiceRecord;
+  spec: BudgetedVoice;
+}
+
+/** Everything one measured note needs to play in the voice bank, or null when the patch is not
+ * bankable (the caller then uses the single-note worklet or oscillator path). */
+export function bankableVoice(
+  kit: VoiceKit,
+  patch: SynthPatch,
+  midi: number,
+  time: number,
+  duration: number,
+  gain: number,
+  velocity: number,
+  bends: { time: number; pitch: number; glide?: number }[],
+  plan?: MeasuredVoice | null,
+): BankableVoice | null {
+  if (!bankableMeasured(patch)) return null;
+  const chosen = plan ?? measuredPlanFor(kit, patch, midi, velocity);
+  if (!chosen) return null;
+  const freq = midiToFreq(midi);
+  const attack = attackTime(patch.env.attack, freq);
+  let filterStart: number | null = null;
+  if (patch.filter) {
+    const envelope = patch.velFilter
+      ? velocityFilterAmount(patch.filter.envAmount, velocity, patch.velFilter)
+      : patch.filter.envAmount;
+    filterStart = Math.min(patch.filter.hz * envelope, 18000);
+  }
+  return {
+    plan: chosen,
+    record: {
+      seed: midi,
+      start: time,
+      gain,
+      attack,
+      relAt: Math.max(duration, attack),
+      filterStart,
+      bends: bendRamp(bends, midi, duration, 0),
+      stopAt: null,
+    },
+    spec: budgetedVoice(patch, midi, time, duration, gain, chosen),
+  };
+}
+
+function registerBankPlan(bank: MeasuredBank, plan: MeasuredVoice): number {
+  const existing = bank.planIds.get(plan);
+  if (existing !== undefined) return existing;
+  const id = bank.nextPlanId++;
+  bank.planIds.set(plan, id);
+  bank.node.port.postMessage({ type: 'plan', id, plan: bankPlanFor(plan) });
+  return id;
+}
+
+/** Retires a bank node: disconnects it and removes it from the kit. */
+function retireBank(kit: VoiceKit, bank: MeasuredBank): void {
+  if (bank.timer !== null) {
+    clearTimeout(bank.timer);
+    bank.timer = null;
+  }
+  try {
+    bank.node.disconnect();
+  } catch {
+    // Already disconnected.
+  }
+  const index = kit.banks.indexOf(bank);
+  if (index >= 0) kit.banks.splice(index, 1);
+}
+
+function touchBank(kit: VoiceKit, bank: MeasuredBank, until: number): void {
+  if (until > bank.busyUntil) bank.busyUntil = until;
+  if (bank.timer !== null) clearTimeout(bank.timer);
+  const delay = Math.max(0.1, bank.busyUntil - kit.ctx.currentTime + 0.25);
+  bank.timer = setTimeout(() => {
+    bank.timer = null;
+    if (kit.ctx.currentTime < bank.busyUntil) {
+      touchBank(kit, bank, bank.busyUntil);
+      return;
+    }
+    retireBank(kit, bank);
+  }, delay * 1000);
+}
+
+function getLiveBank(kit: VoiceKit, patch: SynthPatch, out: AudioNode): MeasuredBank {
+  for (const bank of kit.banks) if (bank.patch === patch && bank.out === out) return bank;
+  const node = new AudioWorkletNode(kit.ctx, MEASURED_BANK_PROCESSOR, {
+    numberOfInputs: 0,
+    outputChannelCount: [1],
+    processorOptions: { sampleRate: kit.ctx.sampleRate, config: bankConfigFor(patch), plans: [], schedule: null },
+  });
+  node.connect(out);
+  const bank: MeasuredBank = {
+    patch,
+    out,
+    node,
+    nextId: 1,
+    nextPlanId: 0,
+    planIds: new Map(),
+    busyUntil: 0,
+    timer: null,
+  };
+  kit.banks.push(bank);
+  return bank;
+}
+
+function playBankedVoice(kit: VoiceKit, patch: SynthPatch, out: AudioNode, time: number, bankable: BankableVoice): Voice {
+  const bank = getLiveBank(kit, patch, out);
+  const id = bank.nextId++;
+  const planId = registerBankPlan(bank, bankable.plan);
+  bank.node.port.postMessage({ type: 'start', voice: { id, plan: planId, ...bankable.record } });
+  touchBank(kit, bank, Math.max(bankable.spec.end, time + 0.05));
+  const spec = bankable.spec;
+  const booked: LiveNote = {
+    start: time,
+    end: spec.end,
+    count: spec.count,
+    level: spec.level,
+    stop(at: number): void {
+      bank.node.port.postMessage({ type: 'stop', id, at });
+      booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+      touchBank(kit, bank, at + STOP_FADE + 0.02);
+    },
+  };
+  for (const note of makeRoom(kit.live, time, spec.count, kit.oscillatorBudget)) note.stop(time);
+  kit.live.push(booked);
+  return { end: spec.end, stop: booked.stop };
+}
+
+/** Stops and disconnects live measured banks (all, or only those attached to `out`). */
+export function disposeMeasuredBanks(kit: VoiceKit, out?: AudioNode): void {
+  for (let i = kit.banks.length - 1; i >= 0; i -= 1) {
+    const bank = kit.banks[i];
+    if (out && bank.out !== out) continue;
+    retireBank(kit, bank);
+  }
+}
+
+/** Creates an offline measured bank node with its whole schedule in processorOptions: offline
+ * port messages are not reliably delivered before rendering starts. */
+export function createOfflineMeasuredBank(
+  ctx: BaseAudioContext,
+  patch: SynthPatch,
+  out: AudioNode,
+  voices: { plan: MeasuredVoice; record: BankVoiceRecord }[],
+): AudioWorkletNode {
+  const planIndex = new Map<MeasuredVoice, number>();
+  const plans: BankPlanTemplate[] = [];
+  const schedule: BankVoiceRecord[] = [];
+  let id = 1;
+  for (const { plan, record } of voices) {
+    let index = planIndex.get(plan);
+    if (index === undefined) {
+      index = plans.length;
+      planIndex.set(plan, index);
+      plans.push(bankPlanFor(plan));
+    }
+    schedule.push({
+      id: id++,
+      plan: index,
+      seed: record.seed,
+      start: record.start,
+      gain: record.gain,
+      attack: record.attack,
+      relAt: record.relAt,
+      filterStart: record.filterStart,
+      bends: record.bends,
+      stopAt: record.stopAt ?? null,
+    });
+  }
+  const node = new AudioWorkletNode(ctx, MEASURED_BANK_PROCESSOR, {
+    numberOfInputs: 0,
+    outputChannelCount: [1],
+    processorOptions: { sampleRate: ctx.sampleRate, config: bankConfigFor(patch), plans, schedule },
+  });
+  node.connect(out);
+  return node;
+}
+
 export function playSynth(
   kit: VoiceKit,
   patch: SynthPatch,
@@ -327,6 +640,10 @@ export function playSynth(
 ): Voice {
   const { ctx } = kit;
   const freq = midiToFreq(midi);
+  if (kit.measuredWorklet && isLiveContext(ctx) && bankableMeasured(patch)) {
+    const bankable = bankableVoice(kit, patch, midi, time, duration, gain, velocity, bends);
+    if (bankable) return playBankedVoice(kit, patch, out, time, bankable);
+  }
   const collected = part();
 
   // Apply the bend events in order: hold the previous detune, then glide to the next target.
@@ -644,42 +961,23 @@ export function playSynth(
   const voice = makeVoice(end, cut, collected, time);
 
   // Book the note against the oscillator budget, fading the quietest older notes if it would not
-  // fit. Its level at t is an estimate, enough to rank notes: a measured note's from its four
-  // strongest partials' fades, any other note's from its envelope; both fall with the release. A
-  // measured note counts its plan's oscillators on both paths, so switching paths does not change
-  // what the budget does.
-  const count = measuredPlanned ? measuredPlanned.oscillators.length : collected.sources.length;
-  for (const note of makeRoom(kit.live, time, count, kit.oscillatorBudget)) note.stop(time);
-  const strongest = measuredPlanned
-    ? [...measuredPlanned.oscillators].sort((a, b) => b.early + b.late - (a.early + a.late)).slice(0, 4)
-    : [];
-  const scale = gain * (measured?.level ?? 1);
-  const ln1000 = Math.log(1000);
-  const held = (t: number): number => {
-    const age = Math.max(0, t - time);
-    if (measuredPlanned) {
-      let sum = 0;
-      for (const o of strongest) sum += o.early * Math.exp((-age * ln1000) / o.earlyDecay) + o.late * Math.exp((-age * ln1000) / o.lateDecay);
-      return scale * sustain * sum;
-    }
-    if (age < attack) return gain * (age / attack);
-    return gain * (sustain + (1 - sustain) * Math.exp(-(age - attack) / Math.max(0.001, decay / 3)));
-  };
+  // fit. A measured note counts its plan's oscillators on both paths, so switching paths does not
+  // change what the budget does.
+  const extraSources = patch.chorus && !chorusIn ? 1 : 0;
+  const spec = budgetedVoice(patch, midi, time, duration, gain, measuredPlanned, extraSources);
+  for (const note of makeRoom(kit.live, time, spec.count, kit.oscillatorBudget)) note.stop(time);
   const booked: LiveNote = {
     start: time,
-    end,
-    count,
-    level(t: number): number {
-      if (t <= relStart) return held(t);
-      return held(relStart) * Math.exp(-(t - relStart) / Math.max(0.001, release / 4));
-    },
+    end: spec.end,
+    count: spec.count,
+    level: spec.level,
     stop(at: number): void {
       voice.stop(at);
       booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
     },
   };
   kit.live.push(booked);
-  return { end, stop: booked.stop };
+  return { end: spec.end, stop: booked.stop };
 }
 
 /** A number per model object, so two models that share a name never share rendered notes. */

@@ -1,13 +1,15 @@
 /// <reference types="node" />
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
+import { MEASURED_BANK_PROCESSOR, MEASURED_BANK_SOURCE, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE } from '../src/audio/measured-worklet';
 
 const RATE = 48000;
 const BLOCK = 128;
 
 interface Port {
-  onmessage: ((event: { data: { stop?: number } }) => void) | null;
+  onmessage: ((event: {
+    data: { stop?: number; type?: string; id?: number; at?: number; voice?: unknown; plan?: unknown };
+  }) => void) | null;
 }
 
 interface Processor {
@@ -191,5 +193,159 @@ describe('measured-note worklet', () => {
       1,
     );
     expect(held.ended).toBe(false);
+  });
+});
+
+const BANK_CONFIG = {
+  decayTau: 0.033,
+  sustain: 1,
+  releaseTau: 0.1,
+  releaseEnd: 0.3,
+  level: 1,
+  vibrato: null,
+  filter: null,
+};
+
+/** Renders a bank processor block by block over `seconds`, returning the mono output. */
+function renderBank(processorOptions: Record<string, unknown>, seconds: number): Float32Array {
+  let registered: ProcessorConstructor | null = null;
+  const sandbox = createContext({
+    AudioWorkletProcessor: class {
+      port: Port = { onmessage: null };
+      constructor(_options?: unknown) {}
+    },
+    registerProcessor: (name: string, ctor: ProcessorConstructor) => {
+      expect(name).toBe(MEASURED_BANK_PROCESSOR);
+      registered = ctor;
+    },
+    sampleRate: RATE,
+    currentTime: 0,
+  });
+  runInContext(MEASURED_BANK_SOURCE, sandbox);
+  if (!registered) throw new Error('the bank source did not register a processor');
+  const Ctor: ProcessorConstructor = registered;
+  const processor = new Ctor({ processorOptions });
+  const samples = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK);
+  for (let block = 0; block < samples.length / BLOCK; block += 1) {
+    (sandbox as unknown as { currentTime: number }).currentTime = (block * BLOCK) / RATE;
+    const buffer = [new Float32Array(BLOCK)];
+    processor.process([], [buffer], {});
+    samples.set(buffer[0], block * BLOCK);
+  }
+  return samples;
+}
+
+/** Amplitude of the `hz` component in a 50 ms window from `seconds`. */
+function amplitudeAt(samples: Float32Array, seconds: number, hz: number): number {
+  const from = Math.round(seconds * RATE);
+  const count = Math.round(0.05 * RATE);
+  let sin = 0;
+  let cos = 0;
+  for (let i = 0; i < count; i += 1) {
+    const x = samples[from + i];
+    const phase = (2 * Math.PI * hz * i) / RATE;
+    sin += x * Math.sin(phase);
+    cos += x * Math.cos(phase);
+  }
+  return (2 * Math.hypot(sin, cos)) / count;
+}
+
+describe('measured voice bank processor', () => {
+  const plan = {
+    partials: [{ hz: 600, early: 0.5, late: 0, earlyDecay: 100, lateDecay: 100 }],
+    knock: null,
+  };
+  const voice = {
+    id: 1,
+    plan: 0,
+    seed: 60,
+    start: 0.02,
+    gain: 1,
+    attack: 0,
+    relAt: 0.2,
+    filterStart: null,
+    bends: null,
+    stopAt: null,
+  };
+
+  it('plays a scheduled voice at its start time and follows the release envelope', () => {
+    const samples = renderBank(
+      { sampleRate: RATE, config: BANK_CONFIG, plans: [plan], schedule: [voice] },
+      0.5,
+    );
+    expect(Math.max(...samples.slice(0, Math.round(0.02 * RATE) - 1))).toBe(0);
+    expect(Math.abs(amplitudeAt(samples, 0.1, 600) - 0.5)).toBeLessThan(0.01);
+    // Release starts at 0.02 + 0.2; the 50 ms window from 0.27 averages the exponential decay.
+    const decay = Math.exp(-0.05 / 0.1);
+    const expected = 0.5 * decay * ((1 - decay) / 0.5);
+    expect(Math.abs(amplitudeAt(samples, 0.27, 600) - expected)).toBeLessThan(0.01);
+  });
+
+  it('fades out and goes silent after a stop time or a live stop message', () => {
+    const stopped = renderBank(
+      { sampleRate: RATE, config: BANK_CONFIG, plans: [plan], schedule: [{ ...voice, stopAt: 0.15 }] },
+      0.4,
+    );
+    expect(Math.abs(amplitudeAt(stopped, 0.05, 600) - 0.5)).toBeLessThan(0.01);
+    // Fade runs 30 ms from 0.15, then the voice is gone.
+    expect(Math.max(...stopped.slice(Math.round(0.19 * RATE)))).toBe(0);
+
+    // Live messages: start then stop through the port.
+    let registered: ProcessorConstructor | null = null;
+    const sandbox = createContext({
+      AudioWorkletProcessor: class {
+        port: Port = { onmessage: null };
+        constructor(_options?: unknown) {}
+      },
+      registerProcessor: (name: string, ctor: ProcessorConstructor) => {
+        expect(name).toBe(MEASURED_BANK_PROCESSOR);
+        registered = ctor;
+      },
+      sampleRate: RATE,
+      currentTime: 0,
+    });
+    runInContext(MEASURED_BANK_SOURCE, sandbox);
+    const Ctor: ProcessorConstructor = registered!;
+    const processor = new Ctor({
+      processorOptions: { sampleRate: RATE, config: BANK_CONFIG, plans: [plan], schedule: null },
+    });
+    processor.port.onmessage?.({ data: { type: 'start', voice } });
+    const live = new Float32Array(Math.ceil((0.4 * RATE) / BLOCK) * BLOCK);
+    for (let block = 0; block < live.length / BLOCK; block += 1) {
+      const time = (block * BLOCK) / RATE;
+      (sandbox as unknown as { currentTime: number }).currentTime = time;
+      if (time >= 0.15 && time < 0.16) processor.port.onmessage?.({ data: { type: 'stop', id: 1, at: 0.15 } });
+      const buffer = [new Float32Array(BLOCK)];
+      processor.process([], [buffer], {});
+      live.set(buffer[0], block * BLOCK);
+    }
+    expect(Math.abs(amplitudeAt(live, 0.05, 600) - 0.5)).toBeLessThan(0.01);
+    expect(Math.max(...live.slice(Math.round(0.19 * RATE)))).toBe(0);
+  });
+
+  it('applies a static lowpass filter to the voice', () => {
+    const highPlan = {
+      partials: [{ hz: 2000, early: 0.5, late: 0, earlyDecay: 100, lateDecay: 100 }],
+      knock: null,
+    };
+    const dry = renderBank(
+      { sampleRate: RATE, config: BANK_CONFIG, plans: [highPlan], schedule: [{ ...voice, plan: 0 }] },
+      0.15,
+    );
+    const filtered = renderBank(
+      {
+        sampleRate: RATE,
+        config: { ...BANK_CONFIG, filter: { hz: 500, q: 0.7, tau: 0.05 } },
+        plans: [highPlan],
+        schedule: [{ ...voice, plan: 0, filterStart: 500 }],
+      },
+      0.15,
+    );
+    const dryAmp = amplitudeAt(dry, 0.05, 2000);
+    const filteredAmp = amplitudeAt(filtered, 0.05, 2000);
+    expect(Math.abs(dryAmp - 0.5)).toBeLessThan(0.01);
+    // A 2-pole lowpass at 500 Hz attenuates a 2 kHz sine to roughly (500/2000)^2.
+    expect(filteredAmp).toBeLessThan(dryAmp * 0.15);
+    expect(filteredAmp).toBeGreaterThan(dryAmp * 0.02);
   });
 });

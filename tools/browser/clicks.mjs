@@ -28,7 +28,7 @@ try {
   let clicked = 0;
   for (const id of chosen) {
     const result = await b.ev(`(async () => { try {
-      const { createVoiceKit, playSynth } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
+      const { createVoiceKit, playSynth, bankableMeasured, bankableVoice, createOfflineMeasuredBank } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
       const { INSTRUMENTS } = await import(${JSON.stringify(base + 'src/audio/instruments.ts')});
       const p = INSTRUMENTS[${JSON.stringify(id)}];
       const patch = { ...p, drive: 0, sends: { reverb: 0, delay: 0 } };
@@ -40,7 +40,16 @@ try {
       const kit = createVoiceKit(ctx);
       // Wait for the measured-note worklet, so the check plays the path the engine uses.
       if (!(await kit.measuredWorkletLoad)) return { error: 'the measured-note worklet did not load' };
-      notes.forEach(([m, v], k) => playSynth(kit, patch, m, lead + k * step, hold, (v / 127) * patch.gain, ctx.destination, [], v));
+      if (bankableMeasured(patch)) {
+        const voices = [];
+        notes.forEach(([m, v], k) => {
+          const bv = bankableVoice(kit, patch, m, lead + k * step, hold, (v / 127) * patch.gain, v, []);
+          voices.push({ plan: bv.plan, record: bv.record });
+        });
+        createOfflineMeasuredBank(ctx, patch, ctx.destination, voices);
+      } else {
+        notes.forEach(([m, v], k) => playSynth(kit, patch, m, lead + k * step, hold, (v / 127) * patch.gain, ctx.destination, [], v));
+      }
       const x = (await ctx.startRendering()).getChannelData(0);
       let peak = 0; for (const s of x) peak = Math.max(peak, Math.abs(s));
       const win = 480, hits = [];

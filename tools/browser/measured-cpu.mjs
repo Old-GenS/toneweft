@@ -18,7 +18,7 @@ try {
       const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
       const { buildTimeline } = await import(${JSON.stringify(base + 'src/music/timing.ts')});
       const { Engine } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
-      const { createVoiceKit, playSynth } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
+      const { createVoiceKit, playSynth, bankableVoice, createOfflineMeasuredBank } = await import(${JSON.stringify(base + 'src/audio/voices.ts')});
       const { INSTRUMENTS } = await import(${JSON.stringify(base + 'src/audio/instruments.ts')});
 
       // Six piano tracks, each playing a four-note chord every beat; /4 takes the beat and =/1
@@ -76,6 +76,20 @@ try {
         return rendered.getChannelData(0);
       };
 
+      const renderBankNote = async (id, midi) => {
+        const patch = INSTRUMENTS[id];
+        if (!patch || patch.kind !== 'synth') throw new Error('no synth patch ' + id);
+        const rate = 44100;
+        const ctx = new OfflineAudioContext(1, Math.ceil(rate * 2.2), rate);
+        const kit = createVoiceKit(ctx);
+        await kit.measuredWorkletLoad;
+        if (!kit.measuredWorklet) throw new Error('the measured worklet did not load');
+        const bv = bankableVoice(kit, patch, midi, 0.05, 1.5, (90 / 127) * patch.gain, 90, []);
+        createOfflineMeasuredBank(ctx, patch, ctx.destination, [{ plan: bv.plan, record: bv.record }]);
+        const rendered = await ctx.startRendering();
+        return rendered.getChannelData(0);
+      };
+
       const workletMs = await renderDense(true);
       const oscillatorMs = await renderDense(false);
       const speedup = oscillatorMs / workletMs;
@@ -91,6 +105,8 @@ try {
       const db = (value) => 20 * Math.log10(value + 1e-12);
       let worstLevelDb = 0;
       let worstDiffDb = -Infinity;
+      let worstBankLevelDb = 0;
+      let worstBankDiffDb = -Infinity;
       for (const id of ['grand-piano', 'clean-guitar', 'marimba']) {
         for (const midi of [48, 60, 72]) {
           const worklet = await renderNote(id, midi, true);
@@ -106,16 +122,34 @@ try {
           const differenceRms = Math.sqrt(sum / (to - from));
           const ratioDb = db(differenceRms) - db((workletRms + oscillatorRms) / 2);
           worstDiffDb = Math.max(worstDiffDb, ratioDb);
+          // The per-track voice bank (Engine's path) must match the oscillator fallback too.
+          const bank = await renderBankNote(id, midi);
+          const bankRms = rms(bank);
+          worstBankLevelDb = Math.max(worstBankLevelDb, Math.abs(db(bankRms) - db(oscillatorRms)));
+          let bankSum = 0;
+          for (let i = from; i < to; i += 1) {
+            const difference = bank[i] - oscillator[i];
+            bankSum += difference * difference;
+          }
+          const bankRatioDb = db(Math.sqrt(bankSum / (to - from))) - db((bankRms + oscillatorRms) / 2);
+          worstBankDiffDb = Math.max(worstBankDiffDb, bankRatioDb);
         }
       }
 
-      const ok = speedup >= 3 && worstLevelDb <= 0.5 && worstDiffDb <= -30;
+      const ok =
+        speedup >= 3 &&
+        worstLevelDb <= 0.5 &&
+        worstDiffDb <= -30 &&
+        worstBankLevelDb <= 0.5 &&
+        worstBankDiffDb <= -30;
       return {
         oscillatorMs: Number(oscillatorMs.toFixed(1)),
         workletMs: Number(workletMs.toFixed(1)),
         speedup: Number(speedup.toFixed(2)),
         worstLevelDb: Number(worstLevelDb.toFixed(2)),
         worstDiffDb: Number(worstDiffDb.toFixed(2)),
+        worstBankLevelDb: Number(worstBankLevelDb.toFixed(2)),
+        worstBankDiffDb: Number(worstBankDiffDb.toFixed(2)),
         ok,
       };
     } catch (error) {
