@@ -499,6 +499,15 @@ export function playSynth(
           partials: plan.oscillators,
           knock: level > 0 ? { level, hz, decay, seed: midi } : null,
           sampleRate: ctx.sampleRate,
+          // Relative to the note start, for the processor's partial gating and early stop. The
+          // native env below still applies this envelope to the sound.
+          env: {
+            attack,
+            decayTau: Math.max(0.001, decay / 3),
+            sustain,
+            releaseAt: Math.max(duration, attack),
+            releaseTau: Math.max(0.001, release / 4),
+          },
         },
       });
       node.connect(sum);

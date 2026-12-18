@@ -141,4 +141,55 @@ describe('measured-note worklet', () => {
     expect(stopped.lastTime).toBeLessThan(0.1);
     expect(stopped.lastTime).toBeGreaterThanOrEqual(0.05);
   });
+
+  it('drops a fast-decayed partial while keeping the slow one', () => {
+    const partials = [
+      { hz: 1000, early: 1, late: 0, earlyDecay: 0.05, lateDecay: 1 },
+      { hz: 300, early: 0.5, late: 0, earlyDecay: 100, lateDecay: 100 },
+    ];
+    const { samples, ended, lastTime } = render(
+      { start: 0, end: 5, rise: 0.002, partials, knock: null, sampleRate: RATE },
+      0.4,
+    );
+    expect(ended).toBe(false);
+    expect(lastTime).toBeGreaterThan(0.39);
+
+    // 0.05 s is a whole number of cycles of both 1000 Hz (50) and 300 Hz (15).
+    const at = (seconds: number, hz: number): number => {
+      const from = Math.round(seconds * RATE);
+      const count = Math.round(0.05 * RATE);
+      let sin = 0;
+      let cos = 0;
+      for (let i = 0; i < count; i += 1) {
+        const x = samples[from + i];
+        const phase = (2 * Math.PI * hz * i) / RATE;
+        sin += x * Math.sin(phase);
+        cos += x * Math.cos(phase);
+      }
+      return (2 * Math.hypot(sin, cos)) / count;
+    };
+    // The 1000 Hz partial is gone by 0.2 s; the 300 Hz one is still at its decayed level.
+    expect(at(0.2, 1000)).toBeLessThan(1e-4);
+    const expected = 0.5 * 10 ** ((-3 * 0.2) / 100);
+    expect(Math.abs(20 * Math.log10(at(0.2, 300) / expected))).toBeLessThan(0.5);
+  });
+
+  it('retires early once the release envelope makes the note inaudible', () => {
+    const partial = [{ hz: 440, early: 0.5, late: 0, earlyDecay: 100, lateDecay: 100 }];
+    const env = { attack: 0.003, decayTau: 0.033, sustain: 1, releaseAt: 0.1, releaseTau: 0.01 };
+    const gated = render(
+      { start: 0, end: 5, rise: 0.002, partials: partial, knock: null, sampleRate: RATE, env },
+      1,
+    );
+    expect(gated.ended).toBe(true);
+    expect(gated.lastTime).toBeGreaterThanOrEqual(0.1);
+    expect(gated.lastTime).toBeLessThan(0.4);
+
+    // Without the release timing the same long-ringing partial runs for the whole render.
+    const held = render(
+      { start: 0, end: 5, rise: 0.002, partials: partial, knock: null, sampleRate: RATE },
+      1,
+    );
+    expect(held.ended).toBe(false);
+  });
 });

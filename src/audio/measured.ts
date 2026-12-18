@@ -511,10 +511,18 @@ export function measuredVoice(sampleRate: number, midi: number, velocity: number
     const w = (2 * Math.PI * o.hz) / sampleRate;
     const k1 = Math.exp(-LN1000 / (o.earlyDecay * sampleRate));
     const k2 = Math.exp(-LN1000 / (o.lateDecay * sampleRate));
+    // Rotate a unit vector instead of calling Math.sin per sample: the same sine, far less work.
+    const c = Math.cos(w);
+    const s = Math.sin(w);
+    let re = Math.cos(phase);
+    let im = Math.sin(phase);
     let e1 = o.early;
     let e2 = o.late;
     for (let i = 0; i < length; i += 1) {
-      out[i] += Math.sin(phase + w * i) * (e1 + e2) * (i < rise ? i / rise : 1);
+      out[i] += im * (e1 + e2) * (i < rise ? i / rise : 1);
+      const nextRe = re * c - im * s;
+      im = re * s + im * c;
+      re = nextRe;
       e1 *= k1;
       e2 *= k2;
     }
