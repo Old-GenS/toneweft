@@ -31,6 +31,8 @@ export interface VoiceKit {
   oscillatorBudget: number;
   /** Whether the measured-note AudioWorklet is loaded and usable; false until it is. */
   measuredWorklet: boolean;
+  /** Whether the worklet module loaded, so the audio-thread scheduler ticker is available. */
+  tickerAvailable: boolean;
   /** Resolves once the worklet has loaded, or false if this context cannot use it. */
   measuredWorkletLoad: Promise<boolean>;
   /** Live measured-voice banks: one node per (patch, destination) holding that track's voices. */
@@ -136,11 +138,13 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     live: [],
     oscillatorBudget: OSCILLATOR_BUDGET,
     measuredWorklet: false,
+    tickerAvailable: false,
     measuredWorkletLoad: Promise.resolve(false),
     banks: [],
   };
   kit.measuredWorkletLoad = loadMeasuredWorklet(ctx).then((loaded) => {
     kit.measuredWorklet = loaded;
+    kit.tickerAvailable = loaded;
     return loaded;
   });
   return kit;

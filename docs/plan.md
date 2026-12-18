@@ -205,7 +205,10 @@ Key properties:
 - Voices are synthesized from patch data; there are no samples or runtime audio assets.
 - Styles map roles to bank instruments and set shared effects.
 - The engine routes its master chain to an injected destination node (default `ctx.destination`).
-- The engine uses a 25 ms scheduler timer and 0.5 s lookahead; notes more than 0.3 s late are skipped.
+- The engine's scheduler tick comes from an AudioWorklet clock on the audio thread (about 25 ms
+  cadence) when the worklet module is loaded, so hidden-page timer throttling cannot stall booking,
+  and falls back to a 25 ms interval otherwise; lookahead is 0.5 s and notes more than 0.3 s late
+  are skipped.
 - Offline rendering uses 44.1 kHz and a 3 s tail after the song.
 
 ### Current limitations to fix in Toneweft

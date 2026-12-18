@@ -29,7 +29,7 @@ import {
 } from './voices';
 import { measuredPart, type SynthPatch } from './patches';
 import type { MeasuredVoice } from './measured';
-import type { BankVoiceRecord } from './measured-worklet';
+import { TICKER_PROCESSOR, type BankVoiceRecord } from './measured-worklet';
 import type { Chorus, LiveNote, Voice, VoiceKit } from './voices';
 
 interface SharedChorus {
@@ -193,12 +193,27 @@ export class Engine {
   /** Set once an offline render has banked its measured voices; scheduleNote then keeps the
    * budget bookkeeping without creating nodes for them. */
   private offlineBanked = false;
+  /** The audio-thread scheduler clock: posts a tick about every 25 ms while playing, so hidden
+   * pages (which Chromium timer-throttles) keep booking notes on time. */
+  private tickerNode: AudioWorkletNode | null = null;
+  private tickerGain: GainNode | null = null;
+  private tickerRunning = false;
 
   onEnded: (() => void) | null = null;
 
   constructor(ctx: BaseAudioContext, options: EngineOptions = {}) {
     this.ctx = ctx;
     this.voiceKit = createVoiceKit(ctx);
+    // If playback started on the interval before the worklet module loaded, switch to the
+    // audio-thread ticker once it is ready.
+    void this.voiceKit.measuredWorkletLoad.then((loaded) => {
+      if (!loaded || this.disposedValue) return;
+      if (this.playingValue && this.timer !== null) {
+        clearInterval(this.timer);
+        this.timer = null;
+        this.startClock();
+      }
+    });
     const destination = options.destination ?? ctx.destination;
     const masterChain = options.masterChain ?? true;
     this.meters = options.meters ?? true;
@@ -453,7 +468,7 @@ export class Engine {
     this.startCtx = now;
     this.scheduledUntil = from;
     this.scheduleTrackVolumes(now, from, this.playingValue);
-    if (!this.playingValue || this.timer === null) return;
+    if (!this.playingValue || !this.clockRunning()) return;
     this.tick();
   }
 
@@ -718,7 +733,7 @@ export class Engine {
     this.scheduledUntil = this.positionValue;
 
     const begin = (): void => {
-      if (!this.playingValue || this.timer !== null) return;
+      if (!this.playingValue || this.clockRunning()) return;
       // Start a moment ahead, so the first notes are booked in the future and get their full
       // attack instead of starting late, already at full level, with a click.
       this.startCtx = this.ctx.currentTime + START_LEAD;
@@ -744,7 +759,7 @@ export class Engine {
         source.start();
         this.beds.push({ source, fade });
       }
-      this.timer = setInterval(() => this.tick(), TICK_MS);
+      this.startClock();
       this.tick();
     };
 
@@ -784,6 +799,19 @@ export class Engine {
     if (this.disposedValue) return;
     this.disposedValue = true;
     this.stopAll();
+    if (this.tickerNode) {
+      this.tickerNode.port.onmessage = null;
+      try {
+        this.tickerNode.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+      this.tickerNode = null;
+    }
+    if (this.tickerGain) {
+      this.tickerGain.disconnect();
+      this.tickerGain = null;
+    }
     if (this.warmTimer !== null) clearTimeout(this.warmTimer);
     this.warmTimer = null;
     this.warmQueue = [];
@@ -1094,11 +1122,63 @@ export class Engine {
     };
   }
 
-  private stopAll(): void {
+  /** Whether the booking clock is running (the audio-thread ticker or the interval fallback). */
+  private clockRunning(): boolean {
+    return this.timer !== null || this.tickerRunning;
+  }
+
+  /**
+   * Starts the booking clock. When the worklet module is loaded the ticks come from an
+   * AudioWorklet processor on the audio thread: its messages keep arriving when the page is
+   * hidden, unlike setInterval, which Chromium clamps to about once a second in a minimized
+   * window. Without the worklet (insecure page, old browser) the 25 ms interval is used.
+   */
+  private startClock(): void {
+    if (this.voiceKit.tickerAvailable && typeof AudioWorkletNode !== 'undefined') {
+      if (!this.tickerNode) {
+        const node = new AudioWorkletNode(this.ctx, TICKER_PROCESSOR, {
+          numberOfInputs: 0,
+          outputChannelCount: [1],
+          processorOptions: { sampleRate: this.ctx.sampleRate, interval: TICK_MS / 1000 },
+        });
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        node.connect(gain);
+        gain.connect(this.ctx.destination);
+        node.port.onmessage = () => {
+          if (this.playingValue && this.tickerRunning) this.tick();
+        };
+        this.tickerNode = node;
+        this.tickerGain = gain;
+      } else {
+        this.tickerNode.connect(this.tickerGain!);
+      }
+      this.tickerRunning = true;
+      return;
+    }
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  /** Stops the booking clock (both timers and the ticker node's connection). */
+  private stopClock(): void {
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
     }
+    if (this.tickerRunning) {
+      this.tickerRunning = false;
+      if (this.tickerNode) {
+        try {
+          this.tickerNode.disconnect();
+        } catch {
+          // Already disconnected.
+        }
+      }
+    }
+  }
+
+  private stopAll(): void {
+    this.stopClock();
     const now = this.ctx.currentTime;
     for (const { source, fade } of this.beds) {
       fade.gain.cancelScheduledValues(now);

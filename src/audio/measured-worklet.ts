@@ -645,6 +645,39 @@ registerProcessor('toneweft-measured-bank', ToneweftMeasuredBank);
 }
 `;
 
+/**
+ * The scheduler clock: a tiny processor whose `process()` runs on the audio thread every render
+ * quantum, so it keeps firing when Chromium throttles timers in a hidden/minimized page (the
+ * measured voice bank and other AudioWorklet processors load in the same module).
+ */
+export const TICKER_PROCESSOR = 'toneweft-ticker';
+
+export const TICKER_SOURCE = `
+{
+class ToneweftTicker extends AudioWorkletProcessor {
+  constructor(options) {
+    super(options);
+    const opts = (options && options.processorOptions) || {};
+    const rate = opts.sampleRate || sampleRate;
+    const seconds = typeof opts.interval === 'number' && opts.interval > 0 ? opts.interval : 0.025;
+    this.blocksPerTick = Math.max(1, Math.round((seconds * rate) / 128));
+    this.blocks = 0;
+  }
+  process(inputs, outputs) {
+    const out = outputs[0] && outputs[0][0];
+    if (out) out.fill(0);
+    this.blocks += 1;
+    if (this.blocks >= this.blocksPerTick) {
+      this.blocks = 0;
+      this.port.postMessage(0);
+    }
+    return true;
+  }
+}
+registerProcessor('toneweft-ticker', ToneweftTicker);
+}
+`;
+
 /** One load per context: the module registers its processor once in that context's scope. */
 const MEASURED_WORKLET_LOADS = new WeakMap<BaseAudioContext, Promise<boolean>>();
 
@@ -665,7 +698,7 @@ export function loadMeasuredWorklet(ctx: BaseAudioContext): Promise<boolean> {
     if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
       return false;
     }
-    const url = URL.createObjectURL(new Blob([`${MEASURED_WORKLET_SOURCE}\n${MEASURED_BANK_SOURCE}`], { type: 'application/javascript' }));
+    const url = URL.createObjectURL(new Blob([`${MEASURED_WORKLET_SOURCE}\n${MEASURED_BANK_SOURCE}\n${TICKER_SOURCE}`], { type: 'application/javascript' }));
     try {
       await audioWorklet.addModule(url);
       return true;
