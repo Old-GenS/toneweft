@@ -119,9 +119,15 @@ from the model's numbers:
 - the detuned unison strings on the strongest few partials of a piano note;
 - the knock: seeded noise through a one-pole low-pass, rising over 1.5 ms.
 
+A partial (and the knock) is dropped once its level through the voice's amp envelope is below -60 dB
+of the note's peak, and the processor stops itself when nothing is left; blocks before the note
+starts cost nothing. The engine passes the patch envelope timing (`attack`, decay/sustain, release)
+in `processorOptions.env` for this gating — the native envelope still shapes the sound.
+
 Per pitch and velocity step the engine keeps only the small list of partial settings
 (`measuredVoice`), which becomes the node's `processorOptions`. Nothing is rendered ahead in
-JavaScript and no audio is cached. Bends and vibrato move the node's `detune` parameter. Live notes
+JavaScript and no audio is cached. Its 50 ms peak estimate rotates a unit vector per partial instead
+of calling `Math.sin` per sample. Bends and vibrato move the node's `detune` parameter. Live notes
 match the rendered ones (`measuredSamples`, still used by the measuring tools) within about 0–2 dB of
 partial level on most notes.
 

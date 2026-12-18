@@ -5,8 +5,10 @@ import {
   packMeasuredModel,
   measuredAnchorAt,
   measuredSamples,
+  measuredVoice,
   pianoStrings,
   measuredVelocityStep,
+  seededNoise,
   stringShare,
   unpackMeasuredModel,
 } from '../src/audio/measured';
@@ -82,6 +84,38 @@ describe('piano synthesis', () => {
     expect(b.partials.length).toBe(a.partials.length);
     expect(b.partials[2].decay1).toBeCloseTo(a.partials[2].decay1, 1);
     expect(b.hammer.level).toBeCloseTo(a.hammer.level, 3);
+  });
+
+  it('scales the live measured plan to the same peak as the rendered note', () => {
+    // The 50 ms peak estimate in measuredVoice uses a rotation recurrence instead of Math.sin;
+    // rendering the returned plan directly with Math.sin must give the same peak.
+    for (const [model, midi] of [
+      [DEFAULT_PIANO, 60],
+      [SALAMANDER_MODEL, 48],
+      [CONCERT_HARP_MODEL, 72],
+    ] as const) {
+      const plan = measuredVoice(RATE, midi, 90, model);
+      const random = seededNoise(29 + midi);
+      const length = Math.ceil(0.05 * RATE);
+      const rise = Math.max(1, Math.round(0.002 * RATE));
+      const out = new Float64Array(length);
+      for (const o of plan.oscillators) {
+        const phase = random() * 2 * Math.PI;
+        const w = (2 * Math.PI * o.hz) / RATE;
+        const k1 = Math.exp(-Math.log(1000) / (o.earlyDecay * RATE));
+        const k2 = Math.exp(-Math.log(1000) / (o.lateDecay * RATE));
+        let e1 = o.early;
+        let e2 = o.late;
+        for (let i = 0; i < length; i += 1) {
+          out[i] += Math.sin(phase + w * i) * (e1 + e2) * (i < rise ? i / rise : 1);
+          e1 *= k1;
+          e2 *= k2;
+        }
+      }
+      let peak = 0;
+      for (let i = 0; i < length; i += 1) peak = Math.max(peak, Math.abs(out[i]));
+      expect(peak, `${model.name} ${midi}`).toBeCloseTo(1 - plan.hammer.level * 0.5, 3);
+    }
   });
 });
 
