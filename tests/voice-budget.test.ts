@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OSCILLATOR_BUDGET, bankableMeasured, makeRoom, type LiveNote } from '../src/audio/voices';
+import { OSCILLATOR_BUDGET, bankableMeasured, disposeMeasuredBanks, makeRoom, type LiveNote, type VoiceKit } from '../src/audio/voices';
 import { INSTRUMENTS } from '../src/audio/instruments';
 
 /** A booked note that fades from `level` with a 1 s time constant. */
@@ -55,5 +55,34 @@ describe('bankable measured patches', () => {
       if (patch.kind !== 'synth') continue;
       expect(bankableMeasured(patch), id).toBeNull();
     }
+  });
+});
+
+describe('retiring a measured bank', () => {
+  it('tells the bank processor to dispose, disconnects it and drops its plans', () => {
+    const posted: unknown[] = [];
+    let disconnected = 0;
+    const node = {
+      port: { postMessage: (message: unknown) => posted.push(message) },
+      disconnect: () => { disconnected += 1; },
+    };
+    const planIds = new Map<never, number>();
+    planIds.set({} as never, 1);
+    const bank = {
+      patch: {} as never,
+      out: {} as never,
+      node: node as never,
+      nextId: 1,
+      nextPlanId: 0,
+      planIds,
+      busyUntil: 0,
+      timer: null,
+    };
+    const kit = { banks: [bank] } as unknown as VoiceKit;
+    disposeMeasuredBanks(kit);
+    expect(posted).toEqual([{ type: 'dispose' }]);
+    expect(disconnected).toBe(1);
+    expect(kit.banks).toHaveLength(0);
+    expect(planIds.size).toBe(0);
   });
 });

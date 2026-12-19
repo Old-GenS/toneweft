@@ -194,6 +194,16 @@ describe('measured-note worklet', () => {
     );
     expect(held.ended).toBe(false);
   });
+
+  it('keeps quiet partials through a slow attack instead of gating them at the start', () => {
+    const partials = [{ hz: 600, early: 0.002, late: 0, earlyDecay: 1000, lateDecay: 1000 }];
+    const env = { attack: 0.1, decayTau: 0.05, sustain: 1, releaseAt: 1, releaseTau: 0.1 };
+    const { samples } = render(
+      { start: 0, end: 5, rise: 0.002, partials, knock: null, sampleRate: RATE, env },
+      0.3,
+    );
+    expect(amplitudeAt(samples, 0.15, 600)).toBeGreaterThan(0.001);
+  });
 });
 
 const BANK_CONFIG = {
@@ -374,6 +384,19 @@ describe('measured voice bank processor', () => {
     expect(processor.process([], block(), {})).toBe(true);
     processor.port.onmessage?.({ data: { type: 'dispose' } });
     expect(processor.process([], block(), {})).toBe(false);
+  });
+
+  it('keeps quiet partials through a slow attack instead of gating them at the start', () => {
+    const slowPlan = {
+      partials: [{ hz: 600, early: 0.002, late: 0, earlyDecay: 1000, lateDecay: 1000 }],
+      knock: null,
+    };
+    const slowVoice = { ...voice, attack: 0.1, relAt: 1 };
+    const samples = renderBank(
+      { sampleRate: RATE, config: BANK_CONFIG, plans: [slowPlan], schedule: [slowVoice] },
+      0.3,
+    );
+    expect(amplitudeAt(samples, 0.15, 600)).toBeGreaterThan(0.001);
   });
 });
 
