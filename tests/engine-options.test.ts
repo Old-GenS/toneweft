@@ -342,3 +342,22 @@ describe('the loop header', () => {
     expect(engine.loop).toBeNull();
   });
 });
+
+describe('dispose', () => {
+  it('tells the ticker worklet to stop before disconnecting it', () => {
+    const engine = makeEngine(makeContext());
+    const posted: unknown[] = [];
+    let disconnected = 0;
+    const ticker = {
+      port: {
+        onmessage: (() => {}) as unknown,
+        postMessage: (message: unknown) => posted.push(message),
+      },
+      disconnect: () => { disconnected += 1; },
+    };
+    (engine as unknown as { tickerNode: unknown }).tickerNode = ticker;
+    engine.dispose();
+    expect(posted).toEqual([{ type: 'stop' }]);
+    expect(disconnected).toBe(1);
+  });
+});

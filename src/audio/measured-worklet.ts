@@ -71,6 +71,9 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
         : sustain + (1 - sustain) * Math.exp(-Math.max(0, releaseAt - attack) / decayTau);
       this.env = { attack, decayTau, sustain, releaseAt, releaseTau, releaseLevel };
     }
+    // Gating waits for the attack to finish: while the amp envelope is still rising, a partial's
+    // level times the envelope can dip below the gate on its way up to an audible level.
+    this.attackSamples = this.env ? Math.max(0, Math.round(this.env.attack * rate)) : 0;
     this.knockRiseSamples = Math.max(1, Math.round(0.0015 * rate));
     this.knock = null;
     const knock = opts.knock;
@@ -177,13 +180,13 @@ class ToneweftMeasuredNote extends AudioWorkletProcessor {
     // paying for partial math instead of running to the booked end.
     if (lastLocal >= 0) {
       const env = this.envAt((lastLocal + 1) / rate);
-      if (lastLocal >= this.riseSamples) {
+      if (lastLocal >= this.riseSamples && lastLocal >= this.attackSamples) {
         for (let p = partials.length - 1; p >= 0; p -= 1) {
           const partial = partials[p];
           if ((partial.early * partial.e1 + partial.late * partial.e2) * env < GATE) partials.splice(p, 1);
         }
       }
-      if (this.knock && lastLocal >= this.knockRiseSamples) {
+      if (this.knock && lastLocal >= this.knockRiseSamples && lastLocal >= this.attackSamples) {
         if (this.knock.level * this.knock.env * env < GATE) this.knock = null;
       }
       if (partials.length === 0 && !this.knock) return false;
@@ -633,7 +636,7 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
       voice.relFactor = relFactor;
       voice.envLast = envLast;
       if (lastLocal >= 0) {
-        if (lastLocal >= riseSamples) {
+        if (lastLocal >= riseSamples && lastLocal >= attackSamples) {
           for (let p = pCount - 1; p >= 0; p -= 1) {
             const partial = partials[p];
             if ((partial.early * partial.e1 + partial.late * partial.e2) * envLast < GATE) {
@@ -647,7 +650,7 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
             }
           }
         }
-        if (voice.knockActive && lastLocal >= knockRiseSamples) {
+        if (voice.knockActive && lastLocal >= knockRiseSamples && lastLocal >= attackSamples) {
           if (voice.knock.level * voice.knock.env * envLast < GATE) voice.knockActive = false;
         }
         voice.partialCount = pCount;

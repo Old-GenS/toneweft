@@ -30,7 +30,7 @@ import {
 import { measuredPart, type SynthPatch } from './patches';
 import type { MeasuredVoice } from './measured';
 import { TICKER_PROCESSOR, type BankVoiceRecord } from './measured-worklet';
-import type { Chorus, LiveNote, Voice, VoiceKit } from './voices';
+import type { BudgetedVoice, Chorus, LiveNote, Voice, VoiceKit } from './voices';
 
 interface SharedChorus {
   /** The chorus settings this graph was built for; a style change rebuilds it. */
@@ -515,6 +515,25 @@ export class Engine {
   }
 
   /**
+   * Books one note into `live`: adds its budget entry and fades the oldest sounding notes first
+   * when the oscillator budget is full. `onStop` runs when a later note stops this entry.
+   */
+  private bookLive(live: LiveNote[], when: number, spec: BudgetedVoice, onStop?: (at: number) => void): void {
+    const booked: LiveNote = {
+      start: when,
+      end: spec.end,
+      count: spec.count,
+      level: spec.level,
+      stop(at: number): void {
+        if (onStop) onStop(at);
+        booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
+      },
+    };
+    for (const toStop of makeRoom(live, when, spec.count, this.voiceKit.oscillatorBudget)) toStop.stop(when);
+    live.push(booked);
+  }
+
+  /**
    * Simulates offline booking in advance to build the measured voice banks: the budget decisions
    * (makeRoom) depend on every track's voices in booking order, so this walks the same notes the
    * chunked booking will walk and records the banked measured voices with their stop times, so the
@@ -553,35 +572,15 @@ export class Engine {
               drafts.set(track, draft);
             }
             draft.voices.push({ plan: bankable.plan, record: bankable.record });
-            const record = bankable.record;
-            const booked: LiveNote = {
-              start: when,
-              end: bankable.spec.end,
-              count: bankable.spec.count,
-              level: bankable.spec.level,
-              stop(at: number): void {
-                if (record.stopAt === null || at < record.stopAt) record.stopAt = at;
-                booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
-              },
-            };
-            for (const toStop of makeRoom(simLive, when, bankable.spec.count, kit.oscillatorBudget)) toStop.stop(when);
-            simLive.push(booked);
+            this.bookLive(simLive, when, bankable.spec, (at) => {
+              if (bankable.record.stopAt === null || at < bankable.record.stopAt) bankable.record.stopAt = at;
+            });
             continue;
           }
         }
         const plan = measuredPlanFor(kit, patch, pitch, note.velocity);
         const spec = budgetedVoice(patch, pitch, when, note.duration, gain, plan, 0);
-        const booked: LiveNote = {
-          start: when,
-          end: spec.end,
-          count: spec.count,
-          level: spec.level,
-          stop(at: number): void {
-            booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
-          },
-        };
-        for (const toStop of makeRoom(simLive, when, spec.count, kit.oscillatorBudget)) toStop.stop(when);
-        simLive.push(booked);
+        this.bookLive(simLive, when, spec);
       }
     }
     for (const [track, draft] of drafts) {
@@ -1065,17 +1064,7 @@ export class Engine {
       if (this.offlineBanked && patch.kind === 'synth' && this.voiceKit.measuredWorklet && bankableMeasured(patch)) {
         const bankable = bankableVoice(this.voiceKit, patch, pitch, when, note.duration, gain, note.velocity, bends);
         if (bankable) {
-          const booked: LiveNote = {
-            start: when,
-            end: bankable.spec.end,
-            count: bankable.spec.count,
-            level: bankable.spec.level,
-            stop(at: number): void {
-              booked.end = Math.min(booked.end, at + STOP_FADE + 0.02);
-            },
-          };
-          for (const toStop of makeRoom(this.voiceKit.live, when, bankable.spec.count, this.voiceKit.oscillatorBudget)) toStop.stop(when);
-          this.voiceKit.live.push(booked);
+          this.bookLive(this.voiceKit.live, when, bankable.spec);
           continue;
         }
       }
