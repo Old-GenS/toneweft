@@ -276,6 +276,7 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
     this.pool = [];
     this.schedule = [];
     this.scheduleIndex = 0;
+    this.closed = false;
     if (opts.plans) for (let i = 0; i < opts.plans.length; i += 1) this.plans[i] = this.makePlan(opts.plans[i]);
     if (opts.schedule) {
       for (const record of opts.schedule) this.schedule.push(this.prepareRecord(record));
@@ -287,6 +288,16 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
       if (message.type === 'plan') this.plans[message.id] = this.makePlan(message.plan);
       else if (message.type === 'start') this.addVoice(this.prepareRecord(message.voice));
       else if (message.type === 'stop') this.stopVoice(message.id, message.at);
+      else if (message.type === 'dispose') {
+        // A disconnected node still has process() called on it until the processor returns false.
+        this.closed = true;
+        this.plans = [];
+        this.voices = [];
+        this.pool = [];
+        this.schedule = [];
+        this.scheduleIndex = 0;
+        this.port.onmessage = null;
+      }
     };
   }
 
@@ -452,6 +463,7 @@ class ToneweftMeasuredBank extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    if (this.closed) return false;
     const channels = outputs[0];
     const out = channels && channels[0];
     if (!out) return false;
@@ -667,8 +679,17 @@ class ToneweftTicker extends AudioWorkletProcessor {
     const seconds = typeof opts.interval === 'number' && opts.interval > 0 ? opts.interval : 0.025;
     this.blocksPerTick = Math.max(1, Math.round((seconds * rate) / 128));
     this.blocks = 0;
+    this.stopped = false;
+    this.port.onmessage = (event) => {
+      const message = event.data;
+      if (message && message.type === 'stop') {
+        this.stopped = true;
+        this.port.onmessage = null;
+      }
+    };
   }
   process(inputs, outputs) {
+    if (this.stopped) return false;
     const out = outputs[0] && outputs[0][0];
     if (out) out.fill(0);
     this.blocks += 1;

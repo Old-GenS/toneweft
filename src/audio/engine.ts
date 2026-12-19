@@ -802,6 +802,12 @@ export class Engine {
     if (this.tickerNode) {
       this.tickerNode.port.onmessage = null;
       try {
+        // Let the processor return false from process(), so a disconnected node stops running.
+        this.tickerNode.port.postMessage({ type: 'stop' });
+      } catch {
+        // Already closed.
+      }
+      try {
         this.tickerNode.disconnect();
       } catch {
         // Already disconnected.
@@ -830,6 +836,11 @@ export class Engine {
     this.channelNodes.clear();
     this.channels = [];
     for (const node of this.offlineBankNodes) {
+      try {
+        node.port.postMessage({ type: 'dispose' });
+      } catch {
+        // Already closed.
+      }
       try {
         node.disconnect();
       } catch {

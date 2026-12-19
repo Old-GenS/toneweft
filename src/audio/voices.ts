@@ -513,10 +513,18 @@ function retireBank(kit: VoiceKit, bank: MeasuredBank): void {
     bank.timer = null;
   }
   try {
+    // Tell the processor to retire too: a disconnected worklet node keeps getting process()
+    // calls in Chromium until its processor returns false.
+    bank.node.port.postMessage({ type: 'dispose' });
+  } catch {
+    // Already closed.
+  }
+  try {
     bank.node.disconnect();
   } catch {
     // Already disconnected.
   }
+  bank.planIds.clear();
   const index = kit.banks.indexOf(bank);
   if (index >= 0) kit.banks.splice(index, 1);
 }

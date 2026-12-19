@@ -206,8 +206,11 @@ const BANK_CONFIG = {
   filter: null,
 };
 
-/** Renders a bank processor block by block over `seconds`, returning the mono output. */
-function renderBank(processorOptions: Record<string, unknown>, seconds: number): Float32Array {
+/** Creates a bank processor and returns it with the sandbox whose currentTime drives it. */
+function createBankProcessor(processorOptions: Record<string, unknown>): {
+  processor: Processor;
+  setTime: (time: number) => void;
+} {
   let registered: ProcessorConstructor | null = null;
   const sandbox = createContext({
     AudioWorkletProcessor: class {
@@ -224,10 +227,20 @@ function renderBank(processorOptions: Record<string, unknown>, seconds: number):
   runInContext(MEASURED_BANK_SOURCE, sandbox);
   if (!registered) throw new Error('the bank source did not register a processor');
   const Ctor: ProcessorConstructor = registered;
-  const processor = new Ctor({ processorOptions });
+  return {
+    processor: new Ctor({ processorOptions }),
+    setTime: (time: number) => {
+      (sandbox as unknown as { currentTime: number }).currentTime = time;
+    },
+  };
+}
+
+/** Renders a bank processor block by block over `seconds`, returning the mono output. */
+function renderBank(processorOptions: Record<string, unknown>, seconds: number): Float32Array {
+  const { processor, setTime } = createBankProcessor(processorOptions);
   const samples = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK);
   for (let block = 0; block < samples.length / BLOCK; block += 1) {
-    (sandbox as unknown as { currentTime: number }).currentTime = (block * BLOCK) / RATE;
+    setTime((block * BLOCK) / RATE);
     const buffer = [new Float32Array(BLOCK)];
     processor.process([], [buffer], {});
     samples.set(buffer[0], block * BLOCK);
@@ -348,6 +361,20 @@ describe('measured voice bank processor', () => {
     expect(filteredAmp).toBeLessThan(dryAmp * 0.15);
     expect(filteredAmp).toBeGreaterThan(dryAmp * 0.02);
   });
+
+  it('stops processing once disposed so a disconnected bank does not keep running', () => {
+    const { processor, setTime } = createBankProcessor({
+      sampleRate: RATE,
+      config: BANK_CONFIG,
+      plans: [plan],
+      schedule: [voice],
+    });
+    const block = (): Float32Array[][] => [[new Float32Array(BLOCK)]];
+    setTime(0);
+    expect(processor.process([], block(), {})).toBe(true);
+    processor.port.onmessage?.({ data: { type: 'dispose' } });
+    expect(processor.process([], block(), {})).toBe(false);
+  });
 });
 
 describe('scheduler ticker processor', () => {
@@ -372,5 +399,32 @@ describe('scheduler ticker processor', () => {
     // round(0.025 * 48000 / 128) = 9 blocks per tick; 90 blocks give 10 ticks.
     for (let block = 0; block < 90; block += 1) processor.process([], [[new Float32Array(BLOCK)]], {});
     expect(posted).toHaveLength(10);
+  });
+
+  it('stops when told to, so a disposed engine does not leave its ticker running', () => {
+    let registered: ProcessorConstructor | null = null;
+    const posted: unknown[] = [];
+    const sandbox = createContext({
+      AudioWorkletProcessor: class {
+        port = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage: (message: unknown) => posted.push(message) };
+        constructor(_options?: unknown) {}
+      },
+      registerProcessor: (name: string, ctor: ProcessorConstructor) => {
+        expect(name).toBe(TICKER_PROCESSOR);
+        registered = ctor;
+      },
+      sampleRate: RATE,
+      currentTime: 0,
+    });
+    runInContext(TICKER_SOURCE, sandbox);
+    const Ctor: ProcessorConstructor = registered!;
+    const processor = new Ctor({ processorOptions: { sampleRate: RATE, interval: 0.025 } }) as Processor & {
+      port: { onmessage: ((event: { data: unknown }) => void) | null };
+    };
+    expect(processor.process([], [[new Float32Array(BLOCK)]], {})).toBe(true);
+    processor.port.onmessage?.({ data: { type: 'stop' } });
+    expect(processor.process([], [[new Float32Array(BLOCK)]], {})).toBe(false);
+    for (let block = 0; block < 90; block += 1) processor.process([], [[new Float32Array(BLOCK)]], {});
+    expect(posted).toHaveLength(0);
   });
 });
