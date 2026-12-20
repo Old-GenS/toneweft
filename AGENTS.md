@@ -39,6 +39,11 @@ npm run sfx -- examples/demo.sfx     # per-sound length, peak, loudness and repe
 npm run song-levels -- examples      # per-song setTrim() table to -14 LUFS (docs/song-levels.md)
 npm run check:late                   # scheduler late-note browser check
 npm run check:clicks                 # every measured patch across its range: no clicks
+npm run check:cut                    # cut/fade browser check
+npm run check:measured-cpu           # measured voice-bank parity/CPU browser check
+npm run bench:playback -- --compare tools/bench/baseline.json  # offline fixture benchmark
+npm run bench:realtime -- --fixture carol-5  # live browser CPU/rAF benchmark
+npm run bench:target                 # page for benchmarking on a target machine
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
 npm run check:bake                   # game mode: baked cue seams, ending, baked sfx vs live
@@ -50,8 +55,10 @@ npm run measure -- analyze <dir> --name <id>  # measure instrument takes into a 
 npm run measure -- compare <dir>       # listen: recordings vs rebuilt notes
 ```
 
-Releasing: bump `version` in `package.json` (semver; below 1.0 an API break is a minor bump), commit,
-push, then push a matching tag (`git tag v0.1.2 && git push origin v0.1.2`). The
+Releasing: bump `version` in `package.json` and `package-lock.json` (semver; below 1.0 an API break is
+a minor bump), commit on a `release/<version>` branch, open a PR, wait for the `test` check and
+merge it (`gh pr merge --merge --delete-branch`), then tag the merged commit
+(`git tag vX.Y.Z && git push origin vX.Y.Z`). The
 `.github/workflows/publish.yml` workflow runs the tests and publishes to npm; npm trusts that
 workflow (trusted publishing), so no login, token or 2FA is involved. A new version shows as staged
 for about a minute before it is live. Hosts then move with
@@ -123,7 +130,7 @@ The initial extraction is complete:
 - sound effects: plain-text `.sfx` format, `Sfx` one-shot player, CLI check and levels tool, `STARTER_SFX` starter bank
 - dev-only audition page for listening, notes and balance runs
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
-- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim, then 0.6.10 with the STARTER_SFX starter bank and the parked measured noise layer, then 0.6.11 with the game-mode getting-started section, the review fixes (instant baked trim, opt-in noise measurement, noise-playback fixes), CI and the starter-bank doc/packaging fixes, then 0.6.12 restoring the 0.6.10 noise-layer exports and fixing the game-mode master-chain example plus a baked-trim browser check, then 0.7.0 removing the parked measured noise layer (code, tests, docs and 0.6.10/0.6.12 exports), then 0.7.1 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit and fuller pulse waves, then 0.7.2 with the `song-levels` command for per-song loudness-trim tables and an example CI workflow); a GitHub commit install still works, `prepare` builds `dist/`
+- published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim, then 0.6.10 with the STARTER_SFX starter bank and the parked measured noise layer, then 0.6.11 with the game-mode getting-started section, the review fixes (instant baked trim, opt-in noise measurement, noise-playback fixes), CI and the starter-bank doc/packaging fixes, then 0.6.12 restoring the 0.6.10 noise-layer exports and fixing the game-mode master-chain example plus a baked-trim browser check, then 0.7.0 removing the parked measured noise layer (code, tests, docs and 0.6.10/0.6.12 exports), then 0.7.1 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit and fuller pulse waves, then 0.7.2 with the `song-levels` command for per-song loudness-trim tables and an example CI workflow, then 0.8.0 with the playback benchmark harness, measured-cost visibility (`patch.source`, `isMeasured`, `patchLoad`, report load and `--budget`), the measured voice-bank and ticker optimizations, then 0.8.1 fixing recycled-voice partials, 0.8.2 adding worklet dispose, and 0.8.3 with attack-aware partial gating, a shared booking helper and dispose-message tests); a GitHub commit install still works, `prepare` builds `dist/`
 - `toneweft` command: `check`, `report`, `balance`, `sfx`, `audition`, `song-levels` (the per-song
   loudness-trim table apps feed to `Engine.setTrim()`, with an example CI workflow in `docs/song-levels.yml`)
 - agent skill in `skills/toneweft/`, shipped in the package
@@ -213,11 +220,17 @@ command and that its example song parses.
   re-measure, run `check:clicks -- --all` (every note at every velocity step; the quick
   `check:clicks` skips most notes) and `patch-levels`, and set back the gain of any patch whose
   loudness moved. A new measured instrument ships only after `check:clicks -- --all <patch>` passes. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
+- Patches carry a stored `source` field (`'measured'` when the patch has a `measured` part,
+  `'synth'` for ordinary oscillator patches; drum kits use `'drums'`). `isMeasured(patch)` and
+  `patchLoad(patch, midi, velocity)` read it, and `toneweft report` shows it. Keep `source` stored
+  on the patch — do not remove it or compute it from `measuredPart()`: the explicit value is what
+  lets reports and future models identify a patch's kind directly.
 
 ## Audio changes
 
-- Scheduling currently uses a 25 ms timer with 0.5 s lookahead; notes more than 0.3 s late are
-  skipped. Preserve that behavior unless the change is deliberate and documented.
+- Scheduling uses the `toneweft-ticker` AudioWorklet clock (a tick about every 25 ms from the audio
+  thread; a 25 ms `setInterval` fallback until the worklet loads) with 0.5 s lookahead; notes more
+  than 0.3 s late are skipped. Preserve that behavior unless the change is deliberate and documented.
 - Offline rendering uses 44.1 kHz and a tail after the song.
 - Synth notes share an oscillator budget (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`, 200 sources):
   past it the quietest older notes fade out, so a dense or pedalled piece stays within what a phone renders.
@@ -259,7 +272,11 @@ command and that its example song parses.
   playback time, which made notes late and grew memory. Offline renders put the whole bank schedule
   in the node's `processorOptions`, because offline port messages are not reliably delivered before
   rendering starts. `load()` and `setStyle()` still prepare each note's small oscillator plan in
-  the background (8 ms slices); `dispose()` must stop that timer.
+  the background (8 ms slices); `dispose()` must stop that timer. The bank and ticker processors
+  handle a dispose/stop message (clearing state and returning false from `process()`), posted by
+  `retireBank`, `Engine.dispose` and offline-bank cleanup, so a disconnected worklet stops running.
+  Partial/knock gating waits until the voice attack has finished, so a quiet overtone is not
+  dropped while the envelope is still rising.
 - Playback starts `START_LEAD` (0.3 s) after `play()`, a seek or a station change, so the first notes
   are booked ahead even when the page or the audio device is slow to start. `npm run check:late`
   must report 0 late; it watches oscillators and buffer sources.
@@ -302,7 +319,9 @@ command and that its example song parses.
 
 ## Git and repo
 
-- Work on `main` unless the user asks for a branch.
+- Work on a feature branch off `origin/main` and open a PR; remote `main` is PR-only (direct pushes
+  are rejected). Wait for the `test` check and merge with `gh pr merge --merge --delete-branch`
+  (squash merges are not allowed).
 - Commit messages should be imperative and focused.
 - The remote is `origin` at `Old-GenS/toneweft`.
 - Drumline Radio is a separate project. Do not modify it from this repo.
