@@ -19,7 +19,6 @@
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gatedLoudness } from './gated-loudness.mjs';
-import { kWeighting } from './k-weighting.mjs';
 import {
   DEFAULT_TARGET_LUFS, collectStyleTables, nextTrim, readTable, writeTable,
 } from './song-levels-table.mjs';
@@ -108,18 +107,19 @@ function measure(text, style, trims) {
   return page.ev(`(async () => { try {
     const { parseSong, buildTimeline, Engine } = await import(${JSON.stringify(`${base}src/index.ts`)});
     const gatedLoudness = ${gatedLoudness.toString()};
-    const kWeighting = ${kWeighting.toString()};
     const parsed = parseSong(${JSON.stringify(text)});
     if (!parsed.ok) return { error: parsed.errors[0] };
     const style = ${JSON.stringify(style)} === 'home' ? parsed.song.meta.style : ${JSON.stringify(style)};
     const trim = ${JSON.stringify(trims)}[style] ?? 0;
     const rate = 22050, duration = buildTimeline(parsed.song).duration + 2;
     const ctx = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
-    // The engine plays into a K-weighting pair per channel before the destination.
+    // The engine plays into a K-weighting pair per channel (BS.1770: +4 dB shelf above about
+    // 1.7 kHz, high-pass below about 40 Hz) before the destination.
     const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
     for (const c of [0, 1]) {
-      const weighting = kWeighting(ctx);
-      split.connect(weighting.input, c); weighting.output.connect(merge, 0, c);
+      const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1681.97; shelf.gain.value = 4;
+      const high = ctx.createBiquadFilter(); high.type = 'highpass'; high.frequency.value = 38.13; high.Q.value = 0.5;
+      split.connect(shelf, c); shelf.connect(high); high.connect(merge, 0, c);
     }
     merge.connect(ctx.destination);
     const engine = new Engine(ctx, { destination: split, meters: false });

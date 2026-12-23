@@ -139,9 +139,7 @@ by the measuring tools) within about 0–2 dB of partial level on most notes.
 **Secure pages only.** Browsers offer `audioWorklet` only on HTTPS or `localhost`. Without it (a
 dev server opened over plain `http://` on the LAN, an old browser), and for notes booked before the
 worklet module has loaded, notes fall back to the oscillator path: one oscillator per partial with
-two gain stages, plus filtered noise for the knock. It sounds the same and costs far more CPU. When
-the worklet can't be used at all, the engine logs one console warning per page. To audition on a
-phone, serve a secure page with `npx toneweft audition <dir> --host --https`.
+two gain stages, plus filtered noise for the knock. It sounds the same and costs far more CPU.
 `await engine.ready()` before `play()` so the first notes use the worklet; `renderSong()` and
 `bakeCue()` await it.
 

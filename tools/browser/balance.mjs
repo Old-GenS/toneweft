@@ -33,7 +33,6 @@ import { readFileSync, existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import { openEdge } from './cdp.mjs';
 import { gatedLoudness } from './gated-loudness.mjs';
-import { kWeighting } from './k-weighting.mjs';
 import { startServer } from './server.mjs';
 
 const [arg = 'examples/demo.song', style = '', perArg = '8'] = process.argv.slice(2);
@@ -126,14 +125,21 @@ function render(base, style) {
       BaseAudioContext.prototype.createStereoPanner = original;
       const taps = panners.slice(-tracks.length);
       const merger = ctx.createChannelMerger(channels);
-      const kWeighting = ${kWeighting.toString()};
       // Each track's tap is K-weighted before its own merger channel: the two BS.1770 filters, a
       // +4 dB shelf above about 1.7 kHz and a gentle high-pass below 40 Hz, so the numbers follow
       // what a listener hears. The low-band chain below keeps the unfiltered tap, still plain RMS.
       taps.forEach((p, i) => {
-        const weighting = kWeighting(ctx);
-        p.connect(weighting.input);
-        weighting.output.connect(merger, 0, i + 2);
+        const shelf = ctx.createBiquadFilter();
+        shelf.type = 'highshelf';
+        shelf.frequency.value = 1681.97;
+        shelf.gain.value = 4.0;
+        const high = ctx.createBiquadFilter();
+        high.type = 'highpass';
+        high.frequency.value = 38.13;
+        high.Q.value = 0.5;
+        p.connect(shelf);
+        shelf.connect(high);
+        high.connect(merger, 0, i + 2);
       });
       const lowChannel = new Map();
       lowTracks.forEach((i, k) => {
