@@ -118,7 +118,7 @@ function measure(text, style, trims) {
     const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
     for (const c of [0, 1]) {
       const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1681.97; shelf.gain.value = 4;
-      const high = ctx.createBiquadFilter(); high.type = 'highpass'; high.frequency.value = 38.13; high.Q.value = 0.5;
+      const high = ctx.createBiquadFilter(); high.type = 'highpass'; high.frequency.value = 38.13; high.Q.value = 20 * Math.log10(0.5); // Web Audio reads this in dB, not linear
       split.connect(shelf, c); shelf.connect(high); high.connect(merge, 0, c);
     }
     merge.connect(ctx.destination);

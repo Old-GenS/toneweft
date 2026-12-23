@@ -136,7 +136,7 @@ function render(base, style) {
         const high = ctx.createBiquadFilter();
         high.type = 'highpass';
         high.frequency.value = 38.13;
-        high.Q.value = 0.5;
+        high.Q.value = 20 * Math.log10(0.5); // Web Audio reads this in dB, not linear
         p.connect(shelf);
         shelf.connect(high);
         high.connect(merger, 0, i + 2);
