@@ -1,6 +1,7 @@
 // Pure song report builder shared by the report command and the repo's report:song script.
 // This file must not import from `node:` or vitest, because it ships in the package and is used by
 // the CLI bundle.
+import { midiName, NOTE_NAMES } from '../../src/music/pitch';
 import { parseSong } from '../../src/music/song';
 import type { Song, Track } from '../../src/music/song';
 import { buildTimeline } from '../../src/music/timing';
@@ -8,8 +9,7 @@ import { isMeasured } from '../../src/audio/patches';
 import { patchLoad } from '../../src/audio/load';
 import { STYLE_DEFS, resolvePatch } from '../../src/audio/styles';
 
-const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const noteName = (n: number) => `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
+const noteName = (midi: number): string => midiName(midi, NOTE_NAMES.mixed);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const bar = (v: number, max: number, width = 24) => '#'.repeat(Math.max(0, Math.round((v / max) * width)));
 

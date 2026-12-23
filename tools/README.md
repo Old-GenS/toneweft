@@ -1,9 +1,8 @@
 # Tools
 
 Dev scripts for writing and checking Toneweft songs. They are not part of the library bundle.
-`tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and `tools/analysis/report.ts` do ship
-in the package so its CLI can use them; `tools/check/songs.check.ts`, the vitest configs and the
-tests do not ship.
+`tools/audition/`, `tools/browser/`, `tools/copies.mjs`, `tools/check/analyze.ts` and
+`tools/analysis/report.ts` ship in the package so its CLI can use them.
 
 | Folder | What it does |
 |---|---|
@@ -30,34 +29,33 @@ stopped.
 npm run check:songs
 ```
 
-It parses every song in `examples/`, or in `CHECK_DIR` if set, and fails on any parse error. Set
-`SONG` to a song's name or path (for example `SONG=demo npm run check:songs`) to check only that
-song. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
+It runs `toneweft check` on `examples/` and fails on any parse error; `npx toneweft check <song>`
+checks one song. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
 each song's length and any long note in a pitched part (every track except the pad, bass, and
 drums) a semitone away from the pad or bass under them. That count is a report, not a failure:
 passing notes and a maj7 against its root are fine, but a new spike is worth a listen. Each clash
-line names its track, and the summary breaks the count down by track. Set `CHECK_DETAIL=1` to list
+line names its track, and the summary breaks the count down by track. Add `--detail` to list
 every clash with its time, the track, note, and its length, and the pad or bass note under it. A
 deliberate clash or off-chord note can be explained in the song with a
 `# ok @<bar> <track> <note>: <reason>` comment line on its own line: every note whose bar, track id
 and pitch match one counts as explained (one line covers a held note that clashes with both the pad
 and the bass), printed as `(+N explained)` on the song's line instead of as a problem, and listed
-with its `ok: <reason>` in detail. With `CHECK_DETAIL=1`, an `# ok` line that matches nothing is
+with its `ok: <reason>` in detail. With `--detail`, an `# ok` line that matches nothing is
 listed as `unused ok @<bar> <track> <note>`. Explained and unused lines never fail the check. Songs
 that declare their progression in `# chords:` comment lines (one symbol per bar, cycling;
 `# chords @N:` changes from bar N, `-` is no chord) also get an off-chord count: long notes that
 start on a beat with a pitch outside the bar's chord. The supported qualities are major, `m`,
 `dim`, `aug`, `sus2`, `sus4`/`sus`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `6`, `m6`, `add9`, `madd9`,
 `9`, `m9`, and `maj9`, with an optional `/` bass note. That count is a report too.
-`SIBLINGS=techno npm run check:songs` lists each song in a style with its key, tempo, bars, length,
+`npx toneweft check <dir> --siblings techno` lists each song in a style with its key, tempo, bars, length,
 kit, bass, its lead instrument and every part it uses (`lead:` and the deduplicated `parts:` patch
 names), so a new song can be kept from taking the same lineup.
 
 ## Song report
 
 ```bash
-SONG=examples/demo.song npm run report:song
-SONG=out/draft.song VERBOSE=1 npm run report:song
+npm run report:song -- examples/demo.song
+npm run report:song -- out/draft.song --verbose
 ```
 
 It prints, per track, the note count, events per bar, the share of bars it plays in, its register,
@@ -124,7 +122,7 @@ wants about twice the vol; past 1, raise the velocities or use `vol.<style>=` (u
 
 With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels.ts`, the library's
 `PATCH_LOUDNESS` table. Rerun it after changing a patch's gain or the audition phrases in
-`browser/patch-phrases.mjs`. The default style is Studio; name another style to measure there.
+`AUDITION_PHRASES` (`src/audio/catalog.ts`). The default style is Studio; name another style to measure there.
 
 ## Measured instruments
 
@@ -246,6 +244,8 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   volumes on every tick, a boss layer fades off and on, and `dispose()` silences the engine and
   ignores later calls. It prints one JSON line per sub-check and a final `{ "ok": true|false }`:
   `npm run check:game-api`.
+- **game-audio:** the shared game mixer, `GameAudio`: themes, boss layer, mute, effects, suspend and
+  dispose, measured on its buses: `npm run check:game-audio`.
 - **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
   repeat limits, variation, disposal and replacement on load. It prints one JSON line per
   sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.

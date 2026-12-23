@@ -23,8 +23,8 @@ try {
 
       // Six piano tracks, each playing a four-note chord every beat; /4 takes the beat and =/1
       // rings for a whole note, so many measured notes overlap.
-      const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-      const note = (midi) => NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+      const { midiName } = await import(${JSON.stringify(base + 'src/music/pitch.ts')});
+      const note = (midi) => midiName(midi);
       const roots = [36, 40, 45, 50, 55, 60];
       let text = 'title: Measured CPU\\ncomposer: original\\nyear: 2026\\nsource: original\\ncategory: originals\\n' +
         'style: cinematic\\nkey: C major\\ntempo: 60\\ntime: 4/4\\n';

@@ -7,6 +7,7 @@
 
 export * from './music/chords';
 export * from './music/cue';
+export { DURATIONS, durationText, splitDuration } from './music/durations';
 export * from './music/pitch';
 export * from './music/roles';
 export * from './music/song';
@@ -20,6 +21,10 @@ export { BAKE_QUALITIES, bakeCue, resolveBakeQuality } from './audio/bake';
 export type { BakeOptions, BakeQuality, BakeQualitySettings, BakedCue, BakedPart } from './audio/bake';
 export { BakedPlayer } from './audio/baked-player';
 export type { BakedPlayOptions, BakedPlayerOptions, BakedStopOptions } from './audio/baked-player';
+export { AUDITION_PHRASES, instrumentCatalog } from './audio/catalog';
+export type { CatalogEntry, Family, InstrumentUse } from './audio/catalog';
+export { GameAudio } from './audio/game-audio';
+export type { GameAudioOptions, GameTheme } from './audio/game-audio';
 export { PATCH_LOUDNESS } from './audio/patch-levels';
 export { volumeForLoudness } from './audio/loudness';
 export { Sfx } from './audio/sfx';
@@ -46,7 +51,7 @@ export {
   withBankInstruments,
 } from './audio/styles';
 export type { StyleDef } from './audio/styles';
-export { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, VOWELS, drums, env, isMeasured, kitClap, kitCowbell, kitToms, measuredPart, osc, synth } from './audio/patches';
+export { DEFAULT_CLAP, DEFAULT_COWBELL, DEFAULT_TOMS, VOWELS, drums, env, isMeasured, kitClap, kitCowbell, kitToms, measuredPart, osc, patchOctave, synth } from './audio/patches';
 export type { DrumKit, Formant, MeasuredPart, Osc, Patch, PatchSource, SynthPatch, Wave } from './audio/patches';
 export { patchLoad } from './audio/load';
 export * from './audio/curves';

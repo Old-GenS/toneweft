@@ -32,7 +32,7 @@ npx toneweft check examples         # check songs and sfx from outside the repo 
 npm run audition -- examples         # dev-only audition page for a song folder
 npm run check:audition               # browser check of the audition page
 npm run check:songs                  # parse every song, report clashes and off-chord notes
-npm run report:song                  # per-track song report
+npm run report:song -- <song>        # per-track song report
 npm run balance -- examples/demo.song  # per-track offline balance check
 npm run render -- examples/demo.song --out tmp/demo.mp3  # save a song as MP3 or WAV
 npm run check:sfx                    # browser check of the SFX player
@@ -47,6 +47,7 @@ npm run bench:realtime -- --fixture carol-5  # live browser CPU/rAF benchmark
 npm run bench:target                 # page for benchmarking on a target machine
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
+npm run check:game-audio             # GameAudio mixer browser check
 npm run check:bake                   # game mode: baked cue seams, ending, baked sfx vs live
 npm run levels -- saw-lead:67        # patch level check
 npm run patch-levels                 # playing loudness of every patch at vol=1
@@ -103,7 +104,9 @@ Toneweft owns:
 - live playback scheduling
 - offline rendering and WAV encoding
 - one-shot synthesized sound effects and the `.sfx` format
-- game-facing features such as output routing, loops and layers
+- game-facing features such as output routing, loops and layers, and the `GameAudio` mixer games share
+- writing score text: note spelling, durations, chord symbols, General MIDI drums
+- the song, balance and loudness tools apps run through the `toneweft` command
 
 Toneweft does **not** own:
 
@@ -116,6 +119,14 @@ Toneweft does **not** own:
 
 Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
 this repo.
+
+## One copy of everything
+
+Toneweft holds the only copy of anything an app needs for parsing, writing, playing, measuring or
+checking music and sound. When an app needs something Toneweft lacks and a second app could use it,
+add it here and import it; never paste code between the repos. `toneweft copies <dir...>` finds pasted
+code, and each app runs it in its tests. It misses code that does the same job in different words, so
+when reviewing an app, ask of each music or audio function whether it belongs here.
 
 ## Current state
 

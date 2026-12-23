@@ -572,10 +572,10 @@ ship in the package.
   reload, check results, an on-demand balance run and per-song notes saved to `notes.md`. The page
   imports `src/` and the shared `tools/check/analyze.ts`, never ships in the library bundle, and is
   a listening/review tool rather than an editor.
-- **Song check** (`npm run check:songs`): parses every song in `examples/` (or `CHECK_DIR`), fails
+- **Song check** (`npm run check:songs`): parses every song in `examples/` , fails
   on parse errors, and reports semitone clashes between pitched parts and the pad or bass under
   them. `# chords:` comment maps add an off-chord report; `# ok` comments explain deliberate notes.
-  `SONG`, `CHECK_DETAIL`, and `SIBLINGS` narrow or expand the report.
+  `--detail` and `--siblings` expand the report.
 - **Song report** (`npm run report:song`): prints one song's per-track density, register, velocity
   spread, repetition, melody shape, and 8-bar energy map. `SONG` picks the file; `VERBOSE=1` adds
   track order. It is a report, not a pass/fail gate.

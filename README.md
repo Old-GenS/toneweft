@@ -47,6 +47,7 @@ from the current directory, so these examples work from a game repository:
 ```bash
 npx toneweft check music
 npx toneweft check music --detail
+npx toneweft check music --siblings techno
 npx toneweft check music --max-loop-seconds=45
 npx toneweft report music/theme.song
 npx toneweft report music/theme.song --verbose
@@ -58,12 +59,18 @@ npx toneweft sfx music/hit.sfx
 npx toneweft audition music
 npx toneweft audition music --host --https
 npx toneweft song-levels music --table src/song-levels.ts --write
+npx toneweft patch-levels
+npx toneweft levels saw-lead:67,oboe:67
+npx toneweft timbre synthwave saw-lead
+npx toneweft copies src tools
 ```
 
 - `check <dir|song|sfx>` parses every `.song` and `.sfx` directly in a folder (songs first, each
   sorted) or one song or sfx file, reports each song's length, clashes, explained clashes and
   off-chord count, and each sfx file's sound count. It exits nonzero on a parse error or when the
-  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line. Under a
+  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line, and
+  `--siblings <style>` lists each song in that style with its key, tempo, length and instruments, so
+  a new song can avoid the same lineup. Under a
   song with a `loop:` header it prints a `cue:` line (intro, loop and ending seconds, layers, and
   the estimated size once baked at game quality) and a `warning:` line for each length limit the
   cue breaks; warnings never fail the command. The limits default to a 60 s loop, a 15 s intro and
@@ -98,6 +105,11 @@ npx toneweft song-levels music --table src/song-levels.ts --write
   after every song, and `--resume` finishes a stopped run. `--merge <dir>` combines per-style tables,
   one per CI job. It needs `vite`. Usage, timeouts and an example GitHub Actions workflow:
   [docs/song-levels.md](docs/song-levels.md).
+- `patch-levels [style]`, `levels <id:note,...>` and `timbre <style> <instrument,...> [note]` compare
+  instruments: playing loudness at `vol=1`, level and energy split, and harmonics. They need `vite`.
+- `copies <dir...>` exits 1 when an app holds code pasted from Toneweft (six or more matching lines),
+  naming the file to import instead. Run it in the app's tests. It can't find code that does the same
+  job in different words.
 - `toneweft --help` lists the commands. Unknown commands exit with status 2.
 
 ## Quick start (working on Toneweft itself)
@@ -220,6 +232,10 @@ hosts mixing music and effects across that upgrade should re-check their balance
 `masterChain: false` and use the game's own master chain). Drumline Radio's song-level trims and
 baked cue `trim` absorb the difference.
 
+`instrumentCatalog()` describes the bank for a picker: each instrument's family, how it is made and
+the styles that use it. `AUDITION_PHRASES` has two bars to hear each family with, and
+`patchOctave(patch)` says how many octaves from the written note a patch sounds.
+
 ### Level-matching instruments
 
 `PATCH_LOUDNESS` maps every bank instrument id to its measured playing loudness at `vol=1`, and
@@ -234,6 +250,18 @@ const vol = volumeForLoudness('saw-lead', -24); // about 2.0
 The table is measured before the style's effects, so the numbers hold in every style. A `vol` above
 1 needs `vol.<style>=` (up to 4) in the song. See [docs/patch-levels.md](docs/patch-levels.md) for
 the table and how to regenerate it.
+
+### Writing score text
+
+For importers and generators that write `.song` text, these are the reverse of the parser:
+`midiName(midi, NOTE_NAMES.flats)` spells a note, `durationText(ticks)` and `splitDuration(ticks)`
+write lengths (3840 ticks a whole note), `parseChordSymbol('Am7')` reads a chord into its root,
+intervals and bass, and `drumForMidi(38)` names the drum for a General MIDI number.
+
+### Browser checks for your app
+
+`toneweft/tools/browser` exports `openEdge()` (a headless browser with audio muted) and `sleep()`;
+`toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
 
 ### Cues
 
@@ -434,7 +462,29 @@ checks the seams, the passes, the ending and the baked sound effects.
 
 ## Game integration
 
-Create the `AudioContext` and music bus in the host, resume the context on the first user gesture,
+`GameAudio` is the whole setup for a game: a mixer with music and effects buses, a looping song per
+theme, a boss layer, a sound bank with reverb, and volume levels.
+
+```ts
+import { GameAudio } from 'toneweft';
+import menu from '../music/menu.song?raw';
+import fight from '../music/fight.song?raw';
+import sfx from '../sfx/game.sfx?raw';
+
+const audio = new GameAudio({
+  themes: { menu: { song: menu }, fight: { song: fight, gainDb: -3 } },
+  sfx,
+});
+audio.playMusic('menu');          // remembered until init()
+button.onclick = () => audio.init();
+audio.playMusic('fight', true);   // with the boss layer; setIntensity(false) fades it out
+audio.sfx('hit');
+audio.setMusicLevel(0.5);         // 0 pauses the engine, so muted music costs no CPU
+await audio.suspend();            // hidden page; resume() carries on
+```
+
+`engine`, `player`, `musicBus`, `sfxBus` and `counts` are there for tests and metering. To build your
+own mixer instead, create the `AudioContext` and music bus in the host, resume the context on the first user gesture,
 and route the engine into the bus. Keep SFX on a separate bus.
 
 ```ts
@@ -501,7 +551,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run prepare` | Build the library and CLI, as a git install does. |
 | `npm run prepublishOnly` | Unit tests and typecheck; `npm publish` runs it first, then `prepare` builds. |
 | `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
-| `npm run report:song` | Per-track density, register, dynamics and energy report. |
+| `npm run report:song -- <song>` | Per-track density, register, dynamics and energy report. |
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
 | `npm run render -- <song>` | Save a song as an MP3 or WAV file, the same as `npx toneweft render`. |
 | `npm run check:sfx` | Browser check of the `Sfx` player and limits. |
@@ -516,6 +566,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run bench:target` | Opens the target-machine measurement page (`tools/bench/target.html`) for render capacity/underruns. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
+| `npm run check:game-audio` | Browser check of `GameAudio`: themes, boss layer, mute, effects, suspend and dispose. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |
