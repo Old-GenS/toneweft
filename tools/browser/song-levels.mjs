@@ -23,8 +23,7 @@ import { kWeighting } from './k-weighting.mjs';
 import {
   DEFAULT_TARGET_LUFS, collectStyleTables, nextTrim, readTable, writeTable,
 } from './song-levels-table.mjs';
-
-const STYLES = ['synthwave', 'chiptune', 'orchestral', 'techno', 'lofi', 'cinematic', 'altrock', 'ambient', 'studio'];
+import { STYLES } from './styles.mjs';
 
 const VALUE_OPTIONS = ['--table', '--songs', '--styles', '--target', '--merge'];
 const FLAGS = ['--write', '--resume'];

@@ -5,12 +5,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
+import { STYLES } from '../browser/styles.mjs';
 import { mergeNote, parseNotes } from './notes.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
 const INDEX = join(REPO, 'tools/audition/index.html');
 const BALANCE = join(REPO, 'tools/browser/balance.mjs');
-const STYLES = ['synthwave', 'chiptune', 'orchestral', 'techno', 'lofi', 'cinematic', 'altrock', 'ambient', 'studio'];
 
 function json(res, status, value) {
   const body = JSON.stringify(value);

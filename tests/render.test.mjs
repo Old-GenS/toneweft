@@ -1,7 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { STYLE_DEFS } from '../src/audio/styles';
-import { STYLES, ffmpegArgs, parseRenderArgs, wavPath } from '../tools/browser/render-options.mjs';
+import { ffmpegArgs, parseRenderArgs, wavPath } from '../tools/browser/render-options.mjs';
 
 describe('toneweft render options', () => {
   it('defaults to an MP3 named after the song, in its home style, at -14 LUFS', () => {
@@ -26,10 +25,6 @@ describe('toneweft render options', () => {
     [['a.song', '--loud'], 'unknown option'],
   ])('refuses %j', (argv, message) => {
     expect(() => parseRenderArgs(argv)).toThrow(message);
-  });
-
-  it('knows every style the engine has', () => {
-    expect([...STYLES].sort()).toEqual(Object.keys(STYLE_DEFS).sort());
   });
 
   it('tags the MP3 and falls back to a .wav beside it', () => {

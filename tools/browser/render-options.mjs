@@ -2,8 +2,7 @@
 // Tested by tests/render.test.mjs.
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { DEFAULT_TARGET_LUFS } from './song-levels-table.mjs';
-
-export const STYLES = ['synthwave', 'chiptune', 'orchestral', 'techno', 'lofi', 'cinematic', 'altrock', 'ambient', 'studio'];
+import { STYLES } from './styles.mjs';
 
 /** Reads the command line; throws an Error with a message for the user when it makes no sense. */
 export function parseRenderArgs(argv) {
