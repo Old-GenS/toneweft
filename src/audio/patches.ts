@@ -12,6 +12,20 @@ export function measuredPart(patch: { measured?: MeasuredPart; piano?: MeasuredP
   return patch.measured ?? patch.piano;
 }
 
+/**
+ * How many octaves from the written note a patch sounds: its plucked string's or measured
+ * instrument's octave, or its loudest oscillator's (the first on a tie). Drum kits are 0.
+ */
+export function patchOctave(patch: Patch): number {
+  if (patch.kind !== 'synth') return 0;
+  if (patch.string) return patch.string.octave;
+  const measured = measuredPart(patch);
+  if (measured) return measured.octave ?? 0;
+  let loudest: Osc | undefined;
+  for (const osc of patch.oscs) if (!loudest || osc.level > loudest.level) loudest = osc;
+  return loudest?.octave ?? 0;
+}
+
 export type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'pulse12' | 'pulse25';
 
 export interface Osc {

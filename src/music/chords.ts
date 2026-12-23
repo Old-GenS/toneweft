@@ -2,19 +2,24 @@
 // one symbol per bar, and the song checker reports long notes that fall outside the bar's chord
 // (an "off-chord" report, like the clash count). Free of the DOM and Web Audio.
 
-/** Pitch classes (0 = C … 11 = B) of a chord symbol, or null for no chord ("-" or "N.C.").
+export interface ChordSymbol {
+  /** Pitch class of the root (0 = C … 11 = B). */
+  root: number;
+  /** Semitones above the root of each chord note, ascending from 0. */
+  intervals: readonly number[];
+  /** Pitch class of the bass: the note after a slash, else the root. */
+  bass: number;
+}
+
+/** Reads a chord symbol such as `Am7` or `C/E`; null for no chord ("-" or "N.C.").
  *  Throws an Error naming the symbol if it can't be read. */
-export function chordTones(symbol: string): number[] | null {
+export function parseChordSymbol(symbol: string): ChordSymbol | null {
   const text = symbol.trim();
   if (text === '-' || text === 'N.C.') return null;
 
   const slash = text.indexOf('/');
   const head = slash < 0 ? text : text.slice(0, slash);
-  if (slash >= 0) {
-    const bass = text.slice(slash + 1);
-    // The slash bass note is ignored for the chord tones, but it must be a valid root.
-    rootPitch(bass, symbol);
-  }
+  const slashBass = slash < 0 ? null : rootPitch(text.slice(slash + 1), symbol);
 
   const match = /^([A-G][#b]?)(.*)$/.exec(head);
   if (!match) throw new Error(`cannot read chord symbol '${symbol}'`);
@@ -23,7 +28,15 @@ export function chordTones(symbol: string): number[] | null {
   const intervals = QUALITIES[quality];
   if (!intervals) throw new Error(`unknown chord quality '${quality}' in '${symbol}'`);
 
-  const tones = intervals.map((interval) => (root + interval) % 12);
+  return { root, intervals, bass: slashBass ?? root };
+}
+
+/** Pitch classes (0 = C … 11 = B) of a chord symbol, or null for no chord ("-" or "N.C.").
+ *  A slash bass is not one of them. Throws an Error naming the symbol if it can't be read. */
+export function chordTones(symbol: string): number[] | null {
+  const chord = parseChordSymbol(symbol);
+  if (!chord) return null;
+  const tones = chord.intervals.map((interval) => (chord.root + interval) % 12);
   return Array.from(new Set(tones)).sort((a, b) => a - b);
 }
 

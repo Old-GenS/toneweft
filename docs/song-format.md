@@ -237,7 +237,7 @@ A deliberate clash or off-chord note can be explained with a line of its own:
 
 Every counted note whose bar, track id and pitch match counts as explained; one line covers a held
 note that clashes with both the pad and the bass. The song checker prints these as
-`(+N explained)` and lists them with `ok: <reason>`, never as a failure. With `CHECK_DETAIL=1`, an
+`(+N explained)` and lists them with `ok: <reason>`, never as a failure. With `--detail`, an
 `# ok` line that matches nothing is listed as `unused ok @<bar> <track> <note>`.
 
 A deliberate balance exception is written in the song as:

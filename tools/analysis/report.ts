@@ -1,6 +1,7 @@
 // Pure song report builder shared by the report command and the repo's report:song script.
 // This file must not import from `node:` or vitest, because it ships in the package and is used by
 // the CLI bundle.
+import { midiName, NOTE_NAMES } from '../../src/music/pitch';
 import { parseSong } from '../../src/music/song';
 import type { Song, Track } from '../../src/music/song';
 import { buildTimeline } from '../../src/music/timing';
@@ -8,8 +9,7 @@ import { isMeasured } from '../../src/audio/patches';
 import { patchLoad } from '../../src/audio/load';
 import { STYLE_DEFS, resolvePatch } from '../../src/audio/styles';
 
-const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const noteName = (n: number) => `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 1}`;
+const noteName = (midi: number): string => midiName(midi, NOTE_NAMES.mixed);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const bar = (v: number, max: number, width = 24) => '#'.repeat(Math.max(0, Math.round((v / max) * width)));
 
@@ -64,6 +64,37 @@ function trackStats(song: Song, track: Track) {
     unique: new Set(sounding).size,
     soundingBars: sounding.length,
   };
+}
+
+// The lead's phrases: runs of notes split wherever the line rests a whole bar or more. Each
+// phrase's rhythm is its note lengths in order, so microtiming offsets don't hide a repeat.
+function phrases(song: Song, track: Track) {
+  const bar = song.bars[0]?.ticks ?? 3840;
+  const notes = [...track.notes].sort((a, b) => a.tick - b.tick);
+  const out: { rhythm: string; shape: string }[] = [];
+  let run: typeof notes = [];
+  const close = () => {
+    if (run.length < 2) { run = []; return; }
+    const top = run.map((n) => Math.max(...n.pitches));
+    out.push({
+      rhythm: run.map((n) => n.ticks).join(' '),
+      shape: top.slice(1).map((p, i) => p - top[i]).join(' '),
+    });
+    run = [];
+  };
+  let end = -Infinity;
+  for (const n of notes) {
+    if (n.tick - end >= bar) close();
+    run.push(n);
+    end = Math.max(end, n.tick + n.ticks);
+  }
+  close();
+  return out;
+}
+function mostCommon(xs: string[]): number {
+  const counts = new Map<string, number>();
+  for (const x of xs) counts.set(x, (counts.get(x) ?? 0) + 1);
+  return Math.max(0, ...counts.values());
 }
 
 /** Per-track and total load over a song's timeline: booked oscillators/partials, averaged by time. */
@@ -224,7 +255,9 @@ export function reportSong(text: string, options: { verbose?: boolean; budget?: 
     const s = trackStats(song, track);
     if (s.events === 0) flags.push(`${track.id}: empty`);
     if (s.events >= 8 && s.perBar >= 5) flags.push(`${track.id}: busy (${s.perBar.toFixed(1)} events/bar)`);
-    if (s.events >= 8 && s.velSd < 6) flags.push(`${track.id}: flat velocity (sd ${s.velSd.toFixed(0)})`);
+    // Flat means one level throughout. Parts in mixes accepted by ear sit at sd 2-5 in pads, basses and
+    // counters: varied, just gently, so those are not flagged. The table prints every track's sd.
+    if (s.events >= 8 && Number(s.velSd.toFixed(1)) < 2) flags.push(`${track.id}: flat velocity (sd ${s.velSd.toFixed(1)})`);
     if (s.events >= 8 && s.active === bars) flags.push(`${track.id}: never rests`);
     if (track.role !== 'drums' && s.pitches && s.lowest < 24) flags.push(`${track.id}: below the bass range`);
   }
@@ -233,6 +266,15 @@ export function reportSong(text: string, options: { verbose?: boolean; budget?: 
     const m = mean(top);
     if (m > 72) flags.push(`melody: high register (mean ${noteName(Math.round(m))}, above C5)`);
     if (m < 55) flags.push(`melody: low register (mean ${noteName(Math.round(m))})`);
+    // A lead whose phrases mostly share one rhythm, or one contour, sounds like the same phrase on
+    // repeat even when every check passes (night-window's first draft: 11 of 12 phrases alike).
+    const ph = phrases(song, melody);
+    if (ph.length >= 4) {
+      const rhythm = mostCommon(ph.map((p) => p.rhythm));
+      const shape = mostCommon(ph.map((p) => p.shape));
+      if (rhythm / ph.length >= 0.6) flags.push(`melody: ${rhythm} of ${ph.length} phrases share one rhythm`);
+      if (shape / ph.length >= 0.5) flags.push(`melody: ${shape} of ${ph.length} phrases share one contour`);
+    }
   }
   if (options.budget !== undefined && load.peak > options.budget) {
     flags.push(`load: peak ${load.peak} osc over budget ${options.budget}`);

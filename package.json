@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.8.3",
+  "version": "0.10.0",
   "description": "A small Web Audio engine that plays plain-text music scores in the browser, for music apps, games and sound effects.",
   "license": "MIT",
   "author": "SZ",
@@ -23,6 +23,7 @@
     "src",
     "tools/audition",
     "tools/browser",
+    "tools/copies.mjs",
     "tools/check/analyze.ts",
     "tools/analysis/report.ts",
     "README.md",
@@ -44,7 +45,9 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/toneweft.js"
-    }
+    },
+    "./tools/browser": "./tools/browser/cdp.mjs",
+    "./tools/loudness": "./tools/browser/loudness.mjs"
   },
   "scripts": {
     "dev": "vite",
@@ -52,9 +55,10 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "preview": "vite preview",
-    "check:songs": "vitest run --config tools/check/vitest.config.mjs",
-    "report:song": "vitest run --config tools/analysis/vitest.config.mjs",
+    "check:songs": "npm run -s build:cli && node bin/toneweft.mjs check examples",
+    "report:song": "npm run -s build:cli && node bin/toneweft.mjs report",
     "balance": "node tools/browser/balance.mjs",
+    "render": "node tools/browser/render.mjs",
     "check:sfx": "node tools/browser/sfx-api.mjs",
     "sfx": "node tools/browser/sfx-levels.mjs",
     "song-levels": "node tools/browser/song-levels.mjs",
@@ -71,6 +75,7 @@
     "timbre": "node tools/browser/timbre.mjs",
     "measure": "node tools/measure/cli.ts",
     "check:game-api": "node tools/browser/game-api.mjs",
+    "check:game-audio": "node tools/browser/game-audio.mjs",
     "check:bake": "node tools/browser/bake.mjs",
     "audition": "node tools/audition/server.mjs",
     "check:audition": "node tools/browser/audition.mjs",
@@ -81,6 +86,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.2",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "5.0.5"
@@ -97,9 +103,13 @@
     "toneweft": "bin/toneweft.mjs"
   },
   "peerDependencies": {
+    "@vitejs/plugin-basic-ssl": ">=2",
     "vite": ">=6"
   },
   "peerDependenciesMeta": {
+    "@vitejs/plugin-basic-ssl": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }

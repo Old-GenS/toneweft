@@ -80,8 +80,7 @@ npx toneweft balance music/ashen-gate.song
   Toneweft repo): two patches that differ by d LU need volumes in the ratio 10^(d/20).
 
 Inside the Toneweft repo itself, the equivalents are `npm run check:songs`,
-`npm run report:song`, and `npm run balance -- <song>`, with `SONG`, `CHECK_DIR` and
-`CHECK_DETAIL` narrowing the first two.
+`npm run report:song -- <song>`, and `npm run balance -- <song>`.
 
 A clash or off-chord count is a report, not a failure. If a note is intentional, explain it in the
 song with a `# ok @<bar> <track> <note>: <reason>` line. The reason should say what the note is

@@ -1,9 +1,8 @@
 # Tools
 
 Dev scripts for writing and checking Toneweft songs. They are not part of the library bundle.
-`tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and `tools/analysis/report.ts` do ship
-in the package so its CLI can use them; `tools/check/songs.check.ts`, the vitest configs and the
-tests do not ship.
+`tools/audition/`, `tools/browser/`, `tools/copies.mjs`, `tools/check/analyze.ts` and
+`tools/analysis/report.ts` ship in the package so its CLI can use them.
 
 | Folder | What it does |
 |---|---|
@@ -15,8 +14,9 @@ tests do not ship.
 
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
+`npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
-`npx toneweft audition <dir> [--host]`. The `npm run` commands
+`npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
 below are for working inside the Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
@@ -29,34 +29,33 @@ stopped.
 npm run check:songs
 ```
 
-It parses every song in `examples/`, or in `CHECK_DIR` if set, and fails on any parse error. Set
-`SONG` to a song's name or path (for example `SONG=demo npm run check:songs`) to check only that
-song. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
+It runs `toneweft check` on `examples/` and fails on any parse error; `npx toneweft check <song>`
+checks one song. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
 each song's length and any long note in a pitched part (every track except the pad, bass, and
 drums) a semitone away from the pad or bass under them. That count is a report, not a failure:
 passing notes and a maj7 against its root are fine, but a new spike is worth a listen. Each clash
-line names its track, and the summary breaks the count down by track. Set `CHECK_DETAIL=1` to list
+line names its track, and the summary breaks the count down by track. Add `--detail` to list
 every clash with its time, the track, note, and its length, and the pad or bass note under it. A
 deliberate clash or off-chord note can be explained in the song with a
 `# ok @<bar> <track> <note>: <reason>` comment line on its own line: every note whose bar, track id
 and pitch match one counts as explained (one line covers a held note that clashes with both the pad
 and the bass), printed as `(+N explained)` on the song's line instead of as a problem, and listed
-with its `ok: <reason>` in detail. With `CHECK_DETAIL=1`, an `# ok` line that matches nothing is
+with its `ok: <reason>` in detail. With `--detail`, an `# ok` line that matches nothing is
 listed as `unused ok @<bar> <track> <note>`. Explained and unused lines never fail the check. Songs
 that declare their progression in `# chords:` comment lines (one symbol per bar, cycling;
 `# chords @N:` changes from bar N, `-` is no chord) also get an off-chord count: long notes that
 start on a beat with a pitch outside the bar's chord. The supported qualities are major, `m`,
 `dim`, `aug`, `sus2`, `sus4`/`sus`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `6`, `m6`, `add9`, `madd9`,
 `9`, `m9`, and `maj9`, with an optional `/` bass note. That count is a report too.
-`SIBLINGS=techno npm run check:songs` lists each song in a style with its key, tempo, bars, length,
+`npx toneweft check <dir> --siblings techno` lists each song in a style with its key, tempo, bars, length,
 kit, bass, its lead instrument and every part it uses (`lead:` and the deduplicated `parts:` patch
 names), so a new song can be kept from taking the same lineup.
 
 ## Song report
 
 ```bash
-SONG=examples/demo.song npm run report:song
-SONG=out/draft.song VERBOSE=1 npm run report:song
+npm run report:song -- examples/demo.song
+npm run report:song -- out/draft.song --verbose
 ```
 
 It prints, per track, the note count, events per bar, the share of bars it plays in, its register,
@@ -90,7 +89,10 @@ npm run audition -- examples
 
 It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
 `Audition: <url>` and the folder, and runs until Ctrl+C. Add `--host`
-(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` and `.sfx` files and
+(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`.
+Add `--https` as well for a phone: without a secure page it gets no AudioWorklet and plays through
+the slower oscillator fallback. The certificate is self-signed, so accept the browser's warning once
+on each device. The page reads the `.song` and `.sfx` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
@@ -120,7 +122,7 @@ wants about twice the vol; past 1, raise the velocities or use `vol.<style>=` (u
 
 With `--write` it regenerates `docs/patch-levels.md` and `src/audio/patch-levels.ts`, the library's
 `PATCH_LOUDNESS` table. Rerun it after changing a patch's gain or the audition phrases in
-`browser/patch-phrases.mjs`. The default style is Studio; name another style to measure there.
+`AUDITION_PHRASES` (`src/audio/catalog.ts`). The default style is Studio; name another style to measure there.
 
 ## Measured instruments
 
@@ -157,6 +159,19 @@ its neighbours, a measuring error: fix the tool and re-measure, never edit the m
 re-measure, run `npm run check:clicks` and `npm run patch-levels`, and set back the gain of any patch
 whose loudness moved. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
 
+## Rendering a song to a file
+
+```bash
+npm run render -- examples/demo.song --out tmp/demo.mp3
+npm run render -- examples/demo.song --out tmp/demo.wav --style lofi --target -16
+```
+
+Saves one song as an MP3 (through `ffmpeg`) or WAV, the same as `npx toneweft render`. It measures
+the loudness on a half-rate render, sets the trim, renders the file, and corrects it once more if the
+result is over 1 LU off.
+The options and `ffmpeg` arguments are in `browser/render-options.mjs`, tested by
+`tests/render.test.mjs`.
+
 ## Song levels
 
 ```bash
@@ -165,7 +180,7 @@ npm run song-levels -- examples --table out/levels.json --write --styles lofi,ho
 ```
 
 Renders every song in a folder in every style through the real engine and default master, measures
-its integrated loudness (BS.1770-4, `gated-loudness.mjs`) with its current trim applied, and prints
+its integrated loudness (BS.1770-4, `k-weighting.mjs` then `gated-loudness.mjs`) with its current trim applied, and prints
 the trim that brings it to -14 LUFS, saving the table after every song with `--write`. It is
 `npx toneweft song-levels` in a host app; options, the table formats, `--resume`, `--merge` and the
 example GitHub Actions workflow are in [docs/song-levels.md](../docs/song-levels.md). The pure table
@@ -173,6 +188,8 @@ helpers are in `browser/song-levels-table.mjs`, tested by `tests/song-levels.tes
 
 ## Browser checks
 
+The browser is the first Chromium, Chrome or Edge found, including one Playwright downloaded on
+Linux; `BROWSER_PATH` overrides it. As root, as in most containers, it runs with `--no-sandbox`.
 The headless browser always runs muted. Each check runs the browser on a fresh profile in the temp
 folder and deletes it when the check ends, crashes, or is stopped. Each check also first deletes any
 profiles (`toneweft-browser-*`) that earlier runs left behind.
@@ -227,6 +244,8 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   volumes on every tick, a boss layer fades off and on, and `dispose()` silences the engine and
   ignores later calls. It prints one JSON line per sub-check and a final `{ "ok": true|false }`:
   `npm run check:game-api`.
+- **game-audio:** the shared game mixer, `GameAudio`: themes, boss layer, mute, effects, suspend and
+  dispose, measured on its buses: `npm run check:game-audio`.
 - **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
   repeat limits, variation, disposal and replacement on load. It prints one JSON line per
   sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.

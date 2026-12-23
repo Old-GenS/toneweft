@@ -1,5 +1,7 @@
 // Audition page browser check: copies the demo song into a temp folder, starts the audition
-// server on it, and drives the page for cards, playback, layers, notes and live reload.
+// server on it, and drives the page for cards, playback, layers, notes and live reload. Then it
+// opens the page from the machine's LAN address: over http, where there is no AudioWorklet, a
+// measured piano must still play and warn once; over https it must play through the worklet.
 //   npm run check:audition
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +10,20 @@ import { openEdge, sleep } from './cdp.mjs';
 import { startAudition } from '../audition/server.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
+// A measured instrument, so the fallback check covers more than plain synth patches.
+const PIANO = `title: Piano
+composer: SZ
+year: 2026
+source: original
+category: originals
+style: studio
+key: C major
+tempo: 120
+time: 4/4
+
+track piano role=lead inst=grand-piano
+| C4/4 E4/4 G4/4 C5/4 | C4/4 E4/4 G4/4 C5/4 |
+`;
 const dir = mkdtempSync(join(tmpdir(), 'toneweft-audition-'));
 const notesFile = join(dir, 'notes.md');
 const songFile = join(dir, 'demo.song');
@@ -132,6 +148,58 @@ try {
     if (reloaded && stillPlaying) break;
   }
   report('reload', reloaded && stillPlaying, { reloaded, playing: stillPlaying });
+
+  for (const https of [false, true]) {
+    const name = https ? 'lan-https' : 'lan-http';
+    const lan = await startAudition(dir, { host: true, https });
+    try {
+      const url = lan.networkUrls[0];
+      if (!url) {
+        console.log(JSON.stringify({ check: name, skipped: 'no LAN address on this machine' }));
+        continue;
+      }
+      // Accepts the self-signed certificate, as a person does once on their phone.
+      await browser.send('Security.setIgnoreCertificateErrors', { ignore: true });
+      await browser.goto(url, 2500);
+      const state = await browser.ev(`(async () => {
+        const { parseSong } = await import('/src/music/song.ts');
+        const { Engine } = await import('/src/audio/engine.ts');
+        const warnings = [];
+        const warn = console.warn;
+        console.warn = (...args) => { warnings.push(args.join(' ')); warn(...args); };
+        const parsed = parseSong(${JSON.stringify(PIANO)});
+        if (!parsed.ok) return { error: JSON.stringify(parsed.errors) };
+        const ctx = new AudioContext();
+        await ctx.resume();
+        const engine = new Engine(ctx);
+        await engine.ready();
+        const again = new Engine(ctx);
+        await again.ready();
+        const tap = ctx.createAnalyser();
+        engine.master.connect(tap);
+        const data = new Float32Array(tap.fftSize);
+        engine.load(parsed.song);
+        engine.play();
+        let peak = 0;
+        for (let i = 0; i < 20; i += 1) {
+          await new Promise((done) => setTimeout(done, 75));
+          tap.getFloatTimeDomainData(data);
+          for (const x of data) peak = Math.max(peak, Math.abs(x));
+        }
+        return {
+          secure: isSecureContext, worklet: Boolean(ctx.audioWorklet), ticker: engine.tickerRunning,
+          position: engine.position, peak, warnings: warnings.filter((text) => text.startsWith('toneweft:')),
+        };
+      })()`);
+      const plays = state?.position > 0.5 && state.peak > 0.01;
+      const path = https
+        ? state?.secure === true && state.ticker === true && state.warnings.length === 0
+        : state?.secure === false && state.worklet === false && state.ticker === false && state.warnings.length === 1;
+      report(name, Boolean(plays && path), state);
+    } finally {
+      await lan.close();
+    }
+  }
 
   const ok = results.every((result) => result.pass);
   console.log(JSON.stringify({ ok }));

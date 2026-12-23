@@ -2,14 +2,13 @@
 // from `node:` or vitest, because the browser page bundles it.
 import { chordTones, parseChordMap } from '../../src/music/chords';
 import type { ChordMap } from '../../src/music/chords';
-import { parsePitch } from '../../src/music/pitch';
+import { midiName, NOTE_NAMES, parsePitch } from '../../src/music/pitch';
 import { parseSong, TICKS_PER_WHOLE } from '../../src/music/song';
 import type { Song } from '../../src/music/song';
 import { barAt, buildTimeline, secondsToTick, tickToSeconds } from '../../src/music/timing';
 
 const MIN_SECONDS = 0.3;
-const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-const noteName = (n: number): string => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
+const noteName = (midi: number): string => midiName(midi, NOTE_NAMES.mixed);
 // A song explains a deliberate clash or off-chord note with `# ok @<bar> <track> <note>: <reason>`,
 // on its own line anywhere in the file. A counted note whose bar, track id and pitch match one of
 // these lines counts as explained instead; the line is then no longer "unused".
@@ -37,7 +36,7 @@ export interface SongAnalysis {
   /** `null` when the song has no `# chords:` map. */
   offChord: number | null;
   clashByTrack: Record<string, number>;
-  /** The `CHECK_DETAIL` lines: clashes first, then off-chord notes. */
+  /** The `--detail` lines: clashes first, then off-chord notes. */
   details: string[];
   unusedOk: string[];
   /** Extra fields the song checker needs to print exactly what it printed before this extraction. */

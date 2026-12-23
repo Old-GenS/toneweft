@@ -3,7 +3,7 @@
 // tools/browser/patch-levels.mjs (MIT, same author); the headers use Toneweft's song format.
 //
 // It writes songs with one track per bank instrument; each track plays its family's audition phrase
-// (tools/browser/patch-phrases.mjs, the same phrase the instrument page plays) twice in its own
+// (AUDITION_PHRASES in src/audio/catalog.ts, the phrase instrument pages play) twice in its own
 // six-bar slot and rests otherwise. The balance check renders them through the real engine, and its
 // playing loudness (BS.1770 gated, so the rests don't count) is the number in the table. The balance
 // check taps each track before the style's effects and master chain, so the number is the same in
@@ -20,35 +20,30 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
-import { PHRASES } from './patch-phrases.mjs';
+import { STYLES } from './styles.mjs';
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
 const style = args.find((arg) => !arg.startsWith('--')) ?? 'studio';
 const root = resolve(import.meta.dirname, '../..');
+if (write && root.includes('node_modules')) {
+  console.error('--write updates the table Toneweft ships, so run it in a Toneweft checkout');
+  process.exit(2);
+}
 
 // The instrument bank and styles are TypeScript, so a Vite server loads them the way the app does.
 const server = await createServer({ root, configFile: false, logLevel: 'error', server: { middlewareMode: true } });
 let list;
 try {
-  const I = await server.ssrLoadModule('/src/audio/instruments.ts');
-  const S = await server.ssrLoadModule('/src/audio/styles.ts');
-  const R = await server.ssrLoadModule('/src/music/roles.ts');
-  if (!R.STYLES.includes(style)) throw new Error(`unknown style ${style}`);
+  const { AUDITION_PHRASES, instrumentCatalog } = await server.ssrLoadModule('/src/audio/catalog.ts');
+  const { INSTRUMENTS } = await server.ssrLoadModule('/src/audio/instruments.ts');
+  const { STYLE_DEFS } = await server.ssrLoadModule('/src/audio/styles.ts');
+  if (!STYLES.includes(style)) throw new Error(`unknown style ${style}`);
   // Every patch, not only the ones the style lists: any song can use `inst=bank:<id>`.
-  list = [];
-  for (const [family, patches] of Object.entries(I.FAMILIES)) {
-    const phrase = PHRASES[family];
-    if (!phrase) throw new Error(`no audition phrase for family '${family}'`);
-    for (const [id, patch] of Object.entries(patches)) {
-      const uses = R.STYLES.filter((one) => {
-        const def = S.STYLE_DEFS[one];
-        return Object.values(def.patches).some((candidate) => candidate === patch)
-          || Object.prototype.hasOwnProperty.call(def.bankSwaps, id);
-      });
-      list.push({ id, name: patch.name, family, source: patch.source, role: phrase.role, bars: phrase.bars, uses });
-    }
-  }
+  list = instrumentCatalog().map(({ id, name, family, uses }) => ({
+    id, name, family, source: INSTRUMENTS[id].source, ...AUDITION_PHRASES[family],
+    uses: STYLES.filter((one) => uses.some((use) => use.style === one) || Object.hasOwn(STYLE_DEFS[one].bankSwaps, id)),
+  }));
 } finally {
   await server.close();
 }

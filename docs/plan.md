@@ -1,7 +1,7 @@
 # Toneweft: design, research and delivery plan
 
 Status: game API, game mode, sound effects, audition page, npm package, CLI and agent skill done; used by Drumline Radio, Tabweft, Emberfall and Emberswarm; custom styles next
-Last updated: 2026-12-06
+Last updated: 2026-12-23
 
 ## 1. What Toneweft is
 
@@ -9,7 +9,7 @@ Toneweft is a small browser-first music engine for music apps, games and sound e
 plain-text score; the engine parses it, builds a timeline, and plays it through a Web Audio synth
 using an instrument bank and a style. The same core can render a song offline to an `AudioBuffer`.
 
-It was extracted from [Drumline Radio](https://github.com/stansz/drumline-radio), but it is not the
+It was extracted from [Drumline Radio](https://github.com/Old-GenS/drumline-radio), but it is not the
 radio app. Toneweft is the runtime engine that the radio, Tabweft, games and tools consume.
 
 ## 2. Decision summary
@@ -141,7 +141,7 @@ Rejected names and why:
 
 ### 5.4 Packaging and CLI
 
-The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, 0.6.3 on 2026-12-12 with the oscillator budget, 0.6.4 on 2026-12-12 with measured notes through an AudioWorklet, 0.6.5 on 2026-12-12 with background booking and the overview docs, 0.6.6 on 2026-12-13 with background booking removed and check:clicks --all, 0.6.7 on 2026-12-13 with Studio's counter on the concert flute, 0.6.8 on 2026-12-13 with click-free note cuts, 0.6.9 on 2026-12-13 with a gentle master and Engine.setTrim (music ~8–10 dB quieter than 0.6.8 with the default master chain; Sfx bypasses the master), 0.6.10 on 2026-12-15 with the STARTER_SFX starter bank and the parked measured noise layer, 0.6.11 on 2026-12-15 with the game-mode getting-started section, review fixes (instant baked trim, opt-in noise measurement, noise-playback and blend fixes), CI and starter-bank doc/packaging fixes, 0.6.12 on 2026-12-15 restoring the 0.6.10 NOISE_BANDS_HZ/NoiseLayer exports that 0.6.11 briefly removed, fixing the game-mode master-chain example and adding a baked-trim browser check, 0.7.0 on 2026-12-15 removing the parked measured noise layer, 0.7.1 on 2026-12-16 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit (existing kits' hats, crashes and rides sound different) and pulse waves to 256 harmonics, 0.7.2 on 2026-12-16 with `toneweft song-levels` (per-song loudness-trim tables for any host, `--merge` for per-style CI jobs, an example workflow) and a longer browser start wait):
+The package is published to npm (0.1.0 on 2026-12-05, 0.1.1 on 2026-12-06, 0.2.0 on 2026-12-09 with the modelled piano, 0.3.0 on 2026-12-09 with the measured instruments, 0.4.0 on 2026-12-10 with measured pizzicato and string bass and the piano-to-measured rename, 0.5.0 on 2026-12-11 with measured instruments played live by oscillators, a celesta and comparison patches, 0.6.0 on 2026-12-11 with the measured guitars, electric bass, electric piano and music box as the defaults, 0.6.1 on 2026-12-11 with brighter guitars and pick bass, 0.6.2 on 2026-12-11 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, 0.6.3 on 2026-12-12 with the oscillator budget, 0.6.4 on 2026-12-12 with measured notes through an AudioWorklet, 0.6.5 on 2026-12-12 with background booking and the overview docs, 0.6.6 on 2026-12-13 with background booking removed and check:clicks --all, 0.6.7 on 2026-12-13 with Studio's counter on the concert flute, 0.6.8 on 2026-12-13 with click-free note cuts, 0.6.9 on 2026-12-13 with a gentle master and Engine.setTrim (music ~8–10 dB quieter than 0.6.8 with the default master chain; Sfx bypasses the master), 0.6.10 on 2026-12-15 with the STARTER_SFX starter bank and the parked measured noise layer, 0.6.11 on 2026-12-15 with the game-mode getting-started section, review fixes (instant baked trim, opt-in noise measurement, noise-playback and blend fixes), CI and starter-bank doc/packaging fixes, 0.6.12 on 2026-12-15 restoring the 0.6.10 NOISE_BANDS_HZ/NoiseLayer exports that 0.6.11 briefly removed, fixing the game-mode master-chain example and adding a baked-trim browser check, 0.7.0 on 2026-12-15 removing the parked measured noise layer, 0.7.1 on 2026-12-16 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit (existing kits' hats, crashes and rides sound different) and pulse waves to 256 harmonics, 0.7.2 on 2026-12-16 with `toneweft song-levels` (per-song loudness-trim tables for any host, `--merge` for per-style CI jobs, an example workflow) and a longer browser start wait, 0.8.0 with the playback benchmarks, measured-cost reporting and the per-track measured voice bank, 0.8.1 to 0.8.3 with voice-bank fixes and worklet dispose, 0.9.0 on 2026-12-23 with `toneweft render`, `audition --https` and the worklet fallback warning, 0.9.1 on 2026-12-23 with the K-weighting fix in `song-levels` and `balance`, 0.9.2 on 2026-12-23 with the patch levels measured again and the radio's song report rules):
 
 ```bash
 npm install --save-exact toneweft
@@ -150,7 +150,7 @@ npm install --save-exact toneweft
 An unreleased commit can still be installed with `npm install github:Old-GenS/toneweft#<commit>`. A
 Git install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
 `dist/cli.js`; the committed source has no built output. Vite stays an optional peer dependency:
-the library never imports it, and only `balance` and `audition` need it.
+the library never imports it, and only the browser commands (`balance`, `render`, `sfx`, `song-levels`, `audition`) need it.
 
 `bin/toneweft.mjs` is plain ESM and exposes the tools against the consumer's files:
 
@@ -158,7 +158,9 @@ the library never imports it, and only `balance` and `audition` need it.
 npx toneweft check <dir|song> [--detail]
 npx toneweft report <song> [--verbose]
 npx toneweft balance <song> [style|all] [bars]
-npx toneweft audition <dir> [--host]
+npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>] [--target <lufs>]
+npx toneweft sfx <file.sfx>
+npx toneweft audition <dir> [--host] [--https]
 npx toneweft song-levels <dir> [--table <file>] [--write]
 ```
 
@@ -217,7 +219,7 @@ Key properties:
 - No optional radio metadata headers.
 - No headroom or layer-balance game checks yet.
 - `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-- No SFX system (by design; SFX stay in the host app for now).
+- Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
 - `src/index.ts` exports the current core and the game API types; there is no separate facade.
 
 ## 7. Target game: Emberfall
@@ -552,27 +554,28 @@ npm run sfx -- examples/demo.sfx
 ```
 
 - Toneweft: https://github.com/Old-GenS/toneweft
-- Drumline Radio: https://github.com/stansz/drumline-radio
+- Drumline Radio: https://github.com/Old-GenS/drumline-radio
 - Emberfall: https://github.com/Old-GenS/Emberfall
 
 ## 15. Song quality and audition tools
 
 The song-quality tools were ported from Drumline Radio's `tools/`, with Toneweft paths, commands,
-and a shared browser-server helper. They are dev-only and do not ship in the library.
+and a shared browser-server helper. They are not part of the library bundle; the ones the CLI uses
+ship in the package.
 
-- **CLI** (`npx toneweft <command>`): runs `check`, `report`, `balance` and `audition` against the
-  consumer's own song files. `check` and `report` are Node-only; `balance` and `audition` need the
-  optional `vite` peer dependency. Paths resolve from the caller's cwd, and `--help` lists the
+- **CLI** (`npx toneweft <command>`): runs `check`, `report`, `balance`, `render`, `sfx`,
+  `song-levels` and `audition` against the consumer's own files. `check` and `report` are Node-only;
+  the rest need the optional `vite` peer dependency. Paths resolve from the caller's cwd, and `--help` lists the
   commands.
 - **Audition page** (`npm run audition -- <songs dir>`): a dev-only page that lists every `.song` in
   a folder as a cue card, with playback, style, bar-loop and seam controls, layer checkboxes, live
   reload, check results, an on-demand balance run and per-song notes saved to `notes.md`. The page
   imports `src/` and the shared `tools/check/analyze.ts`, never ships in the library bundle, and is
   a listening/review tool rather than an editor.
-- **Song check** (`npm run check:songs`): parses every song in `examples/` (or `CHECK_DIR`), fails
+- **Song check** (`npm run check:songs`): parses every song in `examples/` , fails
   on parse errors, and reports semitone clashes between pitched parts and the pad or bass under
   them. `# chords:` comment maps add an off-chord report; `# ok` comments explain deliberate notes.
-  `SONG`, `CHECK_DETAIL`, and `SIBLINGS` narrow or expand the report.
+  `--detail` and `--siblings` expand the report.
 - **Song report** (`npm run report:song`): prints one song's per-track density, register, velocity
   spread, repetition, melody shape, and 8-bar energy map. `SONG` picks the file; `VERBOSE=1` adds
   track order. It is a report, not a pass/fail gate.
@@ -603,7 +606,9 @@ and a shared browser-server helper. They are dev-only and do not ship in the lib
 
 `tools/browser/cdp.mjs` drives headless Chromium over the DevTools protocol with Node's built-in
 WebSocket; `tools/browser/server.mjs` starts and closes the Vite server each browser check uses.
-`tests/gated-loudness.test.mjs` covers the gated loudness helper.
+`tools/browser/k-weighting.mjs` holds the one definition of the BS.1770 filters that `balance`,
+`song-levels` and `render` measure through. `tests/gated-loudness.test.mjs` and
+`tests/k-weighting.test.mjs` cover the two loudness helpers.
 
 ## 16. Agent skill
 
