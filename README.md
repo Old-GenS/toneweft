@@ -7,7 +7,7 @@ live or offline to an `AudioBuffer`. It has no runtime dependencies and no audio
 **New here?** [docs/overview.md](docs/overview.md) is a one-page map of how it works: the path of a
 song, the four ways to play, where each instrument's sound comes from, and where the detail lives.
 
-Toneweft started as the engine inside [Drumline Radio](https://github.com/stansz/drumline-radio),
+Toneweft started as the engine inside [Drumline Radio](https://github.com/Old-GenS/drumline-radio),
 without the radio UI or song library. It now powers Drumline Radio, Tabweft (Guitar Pro playback),
 Emberfall and Emberswarm.
 
@@ -28,8 +28,8 @@ synthesized from numbers measured off free recordings and play through an AudioW
 npm install toneweft
 ```
 
-The library has no runtime dependencies. The `balance` and `audition` commands need Vite, which is
-an optional peer dependency; add it to the project that uses them:
+The library has no runtime dependencies. The `balance`, `render`, `sfx`, `song-levels` and
+`audition` commands need Vite, which is an optional peer dependency; add it to the project that uses them:
 
 ```bash
 npm install -D vite
@@ -117,7 +117,7 @@ npm run audition -- examples
 
 Open the printed `Audition:` URL. It reads `.song` files and `notes.md` from that folder on every
 request. Add `--host --https` to open it from another device on the same network. The page is for review
-only: it is not an editor and never ships in the package.
+only: it is not an editor, and it is not part of the library bundle.
 
 ## Library API
 
@@ -193,7 +193,8 @@ The bank is synthesized: no samples ship. Most patches are oscillators, noise an
 measured instruments (`grand-piano`, the guitars, `pick-bass`, `string-bass`, `pizzicato`,
 `concert-harp`, `fm-bells`, the mallets, `celesta`, `music-box`, `fm-rhodes`) are tables of numbers
 measured from free recordings: each partial's pitch, level and two-stage decay, per note and
-dynamic. Each measured note plays live through one `toneweft-measured-note` AudioWorklet node.
+dynamic. Measured notes play live through one `toneweft-measured-bank` AudioWorklet node per track;
+tracks whose patch adds drive or mixes in other sources use one `toneweft-measured-note` node per note.
 
 - The worklet needs a secure page (HTTPS or `localhost`); the browser hides `audioWorklet` on plain
   `http://`. Without it, and for notes booked before its module has loaded, measured notes fall back
@@ -211,7 +212,8 @@ dynamic. Each measured note plays live through one `toneweft-measured-note` Audi
   heavy arrangements before they reach the audio thread.
 
 How the instruments are measured, the sources and their licences are in
-[docs/measured-instruments.md](docs/measured-instruments.md). 
+[docs/measured-instruments.md](docs/measured-instruments.md).
+
 **Master loudness note:** 0.6.9 made the master chain gentler, so with the default `masterChain`
 music is about 8–10 dB quieter than in 0.6.8. `Sfx` does not pass through the master chain, so
 hosts mixing music and effects across that upgrade should re-check their balance (or set
@@ -534,7 +536,8 @@ src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song
-docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels
+docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels,
+              song levels, benchmarking
 skills/       agent skill shipped in the package
 tools/        song checks, audition page, browser checks, CLI command bodies, measuring tools
 ```
