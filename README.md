@@ -55,7 +55,7 @@ npx toneweft balance music/theme.song
 npx toneweft balance music/theme.song lofi 16
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
-npx toneweft audition music --host
+npx toneweft audition music --host --https
 npx toneweft song-levels music --table src/song-levels.ts --write
 ```
 
@@ -77,8 +77,11 @@ npx toneweft song-levels music --table src/song-levels.ts --write
 - `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
   length, peak, RMS loudness, the peak of eight rapid repeats and how many repeats a `limit`
   accepted. It flags clipping and long sounds, and needs `vite`.
-- `audition <dir> [--host]` starts the dev-only audition page for a folder of songs. It needs
-  `vite`; `--host` also listens on the LAN.
+- `audition <dir> [--host] [--https]` starts the dev-only audition page for a folder of songs. It
+  needs `vite`; `--host` also listens on the LAN. To test on a phone, add `--https` too: browsers
+  offer AudioWorklet only on a secure page. It needs `@vitejs/plugin-basic-ssl`
+  (`npm install -D @vitejs/plugin-basic-ssl`) and uses a self-signed certificate, so accept the
+  browser's warning once on each device.
 - `song-levels <dir> [--table <file>] [--write]` renders every song in the folder in every style
   (or `--styles a,b`, or `home` for each song's own style) through the default master and prints
   the `setTrim()` dB that brings it to -14 LUFS. With `--table` it starts from the trims already
@@ -104,7 +107,7 @@ npm run audition -- examples
 ```
 
 Open the printed `Audition:` URL. It reads `.song` files and `notes.md` from that folder on every
-request. Add `--host` to open it from another device on the same network. The page is for review
+request. Add `--host --https` to open it from another device on the same network. The page is for review
 only: it is not an editor and never ships in the package.
 
 ## Library API
@@ -185,7 +188,9 @@ dynamic. Each measured note plays live through one `toneweft-measured-note` Audi
 
 - The worklet needs a secure page (HTTPS or `localhost`); the browser hides `audioWorklet` on plain
   `http://`. Without it, and for notes booked before its module has loaded, measured notes fall back
-  to an oscillator per partial: the same sound at a much higher CPU cost.
+  to an oscillator per partial: the same sound at a much higher CPU cost. The scheduler then ticks
+  from a main-thread timer, which a browser may slow down on a hidden page. When the worklet can't
+  be used, the engine logs one console warning per page saying why.
 - `await engine.ready()` resolves once the worklet has loaded (or is known to be unavailable). Await
   it before `play()` so the first notes use the worklet; `renderSong()` awaits it for you.
 - Synth notes share a budget of 200 sounding sources (`OSCILLATOR_BUDGET`). Past it, the quietest

@@ -24,7 +24,8 @@ Commands:
                                          --budget exits 1 if peak load exceeds N oscillators
   balance <song> [style|all] [bars]      Render a song offline and report track balance
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
-  audition <dir> [--host]                Start the dev-only audition page for a song folder
+  audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
+                                         phone on the LAN use both (AudioWorklet needs HTTPS)
   song-levels <dir> [--table <file>]     Render every song in every style and print the trim
         [--write] [--resume]             (dB) that brings it to -14 LUFS; --write saves the
         [--songs a,b] [--styles a,b|home] table (.json or .ts) after every song
@@ -146,7 +147,12 @@ async function main(argv) {
     if (!dir) fail('toneweft audition: missing <dir>');
     await requireVite('audition');
     const { main: startAudition } = await import(AUDITION);
-    await startAudition([resolve(process.cwd(), dir), ...args.filter((arg) => arg.startsWith('-'))]);
+    try {
+      await startAudition([resolve(process.cwd(), dir), ...args.filter((arg) => arg.startsWith('-'))]);
+    } catch (error) {
+      console.error(`toneweft audition: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    }
     return;
   }
   console.error(`toneweft: unknown command: ${command}`);

@@ -81,6 +81,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.2",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "5.0.5"
@@ -97,9 +98,13 @@
     "toneweft": "bin/toneweft.mjs"
   },
   "peerDependencies": {
+    "@vitejs/plugin-basic-ssl": ">=2",
     "vite": ">=6"
   },
   "peerDependenciesMeta": {
+    "@vitejs/plugin-basic-ssl": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }

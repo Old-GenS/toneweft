@@ -37,8 +37,9 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    npx toneweft report music/<song>.song    # density, register, repetition, energy per section
    npx toneweft balance music/<song>.song   # per-track loudness vs the lead, per section
    ```
-4. **Listen** — the person runs `npx toneweft audition music --host` (cue cards, Seam button for
-   the loop point, layer toggles, notes box) or hears it in the game. Notes are saved to
+4. **Listen** — the person runs `npx toneweft audition music` (cue cards, Seam button for
+   the loop point, layer toggles, notes box; add `--host --https` to open it on a phone, which needs
+   `npm install -D @vitejs/plugin-basic-ssl`) or hears it in the game. Notes are saved to
    `music/notes.md`.
 5. **Revise** from `notes.md` and the check output, then check again.
 6. **Wire it in** — [references/integration.md](references/integration.md).

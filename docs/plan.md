@@ -158,7 +158,7 @@ the library never imports it, and only `balance` and `audition` need it.
 npx toneweft check <dir|song> [--detail]
 npx toneweft report <song> [--verbose]
 npx toneweft balance <song> [style|all] [bars]
-npx toneweft audition <dir> [--host]
+npx toneweft audition <dir> [--host] [--https]
 npx toneweft song-levels <dir> [--table <file>] [--write]
 ```
 
