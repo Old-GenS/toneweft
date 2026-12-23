@@ -260,7 +260,8 @@ intervals and bass, and `drumForMidi(38)` names the drum for a General MIDI numb
 
 ### Browser checks for your app
 
-`toneweft/tools/browser` exports `openEdge()` (a headless browser with audio muted) and `sleep()`;
+`toneweft/tools/browser` exports `openEdge()` (a headless browser with audio muted; pass
+`{ proxy: true }` to open a page on the internet through the environment's proxy) and `sleep()`;
 `toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
 
 ### Cues

@@ -120,6 +120,8 @@ async function stopBrowser(child) {
 export async function openEdge({
   port = 9400 + Math.floor(Math.random() * 400),
   startSeconds = Number(process.env.BROWSER_START_TIMEOUT) || 60,
+  /** Use the environment's proxy, for a check that opens a page on the internet. */
+  proxy = false,
 } = {}) {
   if (!existsSync(EDGE)) {
     throw new Error('no Chromium-family browser found: install Chromium, Chrome or Edge, or set BROWSER_PATH to one');
@@ -134,8 +136,10 @@ export async function openEdge({
     '--password-store=basic',
     // Chromium refuses to start as root with its sandbox on, and containers usually run as root.
     ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-    // Every page is served from this machine, so a proxy set in the environment must not get in the way.
-    '--no-proxy-server',
+    // Most checks open a page served from this machine, where an environment's proxy only gets in the way.
+    ...(proxy ? [] : ['--no-proxy-server']),
+    // Extra flags for a machine that needs them, such as a CI runner.
+    ...(process.env.BROWSER_FLAGS ?? process.env.EDGE_FLAGS ?? '').split(' ').filter(Boolean),
     'about:blank',
   ], {
     stdio: 'ignore',
