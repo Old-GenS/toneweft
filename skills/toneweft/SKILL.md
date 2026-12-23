@@ -14,7 +14,7 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
 1. Confirm the package is installed: `node_modules/toneweft/` exists and `npx toneweft --help`
    works. If not, install it from npm at an exact version:
    `npm install --save-exact toneweft`, plus `npm install -D vite` for the `balance`,
-   `render`, `sfx`, `song-levels` and `audition` commands.
+   `song-levels` and `audition` commands.
 2. Read the installed docs that match this version:
    - `node_modules/toneweft/docs/song-format.md` — full syntax (required before writing a song)
    - `node_modules/toneweft/docs/sfx-format.md` — full `.sfx` syntax (required before writing effects)
@@ -37,9 +37,8 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    npx toneweft report music/<song>.song    # density, register, repetition, energy per section
    npx toneweft balance music/<song>.song   # per-track loudness vs the lead, per section
    ```
-4. **Listen** — the person runs `npx toneweft audition music` (cue cards, Seam button for
-   the loop point, layer toggles, notes box; add `--host --https` to open it on a phone, which needs
-   `npm install -D @vitejs/plugin-basic-ssl`) or hears it in the game. Notes are saved to
+4. **Listen** — the person runs `npx toneweft audition music --host` (cue cards, Seam button for
+   the loop point, layer toggles, notes box) or hears it in the game. Notes are saved to
    `music/notes.md`.
 5. **Revise** from `notes.md` and the check output, then check again.
 6. **Wire it in** — [references/integration.md](references/integration.md).
@@ -47,11 +46,6 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    (add `--styles home` when each song plays in its own style), then
    `engine.setTrim(trimFor(id, style))` on every song or style change. Rerun after big changes; a
    full run is slow, so `node_modules/toneweft/docs/song-levels.md` has a CI workflow to copy.
-
-**When the person wants an audio file** rather than music in an app, run
-`npx toneweft render music/<song>.song --out <song>.mp3` after the checks (`.wav` also works; MP3
-needs `ffmpeg`). A full song can take minutes, so run it in the background or with a long timeout.
-Give them the audio and the `.song`, which is what later changes are made to.
 
 ## Song cheat sheet
 

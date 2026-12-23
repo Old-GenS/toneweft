@@ -92,3 +92,11 @@ describe('collectStyleTables', () => {
     expect(some.table).toEqual({ a: { lofi: 1, studio: 3 } });
   });
 });
+
+describe('song-levels command', () => {
+  it('knows every style', () => {
+    const source = readFileSync(join(import.meta.dirname, '../tools/browser/song-levels.mjs'), 'utf8');
+    const list = /const STYLES = (\[[^\]]*\]);/.exec(source)?.[1] ?? '[]';
+    expect(JSON.parse(list.replace(/'/g, '"'))).toEqual([...STYLES]);
+  });
+});

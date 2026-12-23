@@ -5,12 +5,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
-import { STYLES } from '../browser/styles.mjs';
 import { mergeNote, parseNotes } from './notes.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
 const INDEX = join(REPO, 'tools/audition/index.html');
 const BALANCE = join(REPO, 'tools/browser/balance.mjs');
+const STYLES = ['synthwave', 'chiptune', 'orchestral', 'techno', 'lofi', 'cinematic', 'altrock', 'ambient', 'studio'];
 
 function json(res, status, value) {
   const body = JSON.stringify(value);
@@ -59,27 +59,12 @@ function readSfx(dir) {
 }
 
 /**
- * The Vite plugin that serves the page over HTTPS with a self-signed certificate, which it makes on
- * this machine and keeps in Vite's cache folder. An optional peer dependency, loaded only when asked for.
- */
-async function httpsPlugin() {
-  try {
-    const { default: basicSsl } = await import('@vitejs/plugin-basic-ssl');
-    return basicSsl();
-  } catch (error) {
-    if (error?.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-    throw new Error('--https needs @vitejs/plugin-basic-ssl: npm install -D @vitejs/plugin-basic-ssl', { cause: error });
-  }
-}
-
-/**
  * Starts the audition page on `dir` and returns its URL and a close function.
  * @param {string} dir folder holding the `.song` files
- * @param {{ port?: number, host?: boolean | string, https?: boolean }} [options] `host: true` listens on every
- *   network interface so other devices on the LAN can open the page. `https: true` serves it with a
- *   self-signed certificate, so those devices get a secure page and with it AudioWorklet.
+ * @param {{ port?: number, host?: boolean | string }} [options] `host: true` listens on every
+ *   network interface so other devices on the LAN can open the page.
  */
-export async function startAudition(dir, { port = 0, host, https = false } = {}) {
+export async function startAudition(dir, { port = 0, host } = {}) {
   const folder = resolve(dir);
   if (!existsSync(folder)) throw new Error(`no song folder at ${folder}`);
   let balanceRunning = false;
@@ -90,7 +75,6 @@ export async function startAudition(dir, { port = 0, host, https = false } = {})
     logLevel: 'error',
     server: { port, strictPort: port !== 0, host, fs: { allow: [REPO, folder] } },
     plugins: [
-      ...(https ? [await httpsPlugin()] : []),
       {
         name: 'toneweft-audition',
         configureServer(dev) {
@@ -186,7 +170,7 @@ export async function startAudition(dir, { port = 0, host, https = false } = {})
   }
   const address = server.httpServer?.address();
   const actualPort = typeof address === 'object' && address ? address.port : port;
-  const url = `${https ? 'https' : 'http'}://localhost:${actualPort}/`;
+  const url = `http://localhost:${actualPort}/`;
   return {
     url,
     networkUrls: server.resolvedUrls?.network ?? [],
@@ -196,32 +180,25 @@ export async function startAudition(dir, { port = 0, host, https = false } = {})
 
 /**
  * Starts the audition page from a command-line argv, as `npm run audition` and
- * `toneweft audition` do. `--host` exposes the page on the LAN, like `vite --host`;
- * `--https` serves it over HTTPS, which other devices need for AudioWorklet.
+ * `toneweft audition` do. `--host` exposes the page on the LAN, like `vite --host`.
  * @param {string[]} argv arguments after the script or command name
  */
 export async function main(argv) {
   const args = argv ?? [];
   const host = args.includes('--host') ? true : undefined;
-  const https = args.includes('--https');
   const dir = resolve(args.find((arg) => !arg.startsWith('--')) ?? 'examples');
   const start = async () => {
     try {
-      return await startAudition(dir, { port: 5180, host, https });
+      return await startAudition(dir, { port: 5180, host });
     } catch (error) {
       if (error?.code !== 'EADDRINUSE') throw error;
-      return startAudition(dir, { port: 0, host, https });
+      return startAudition(dir, { port: 0, host });
     }
   };
   const running = await start();
   console.log(`Audition: ${running.url}`);
   for (const url of running.networkUrls) console.log(`Network: ${url}`);
   console.log(`Folder: ${dir}`);
-  if (https) {
-    console.log('The certificate is self-signed: accept the browser warning once on each device.');
-  } else if (running.networkUrls.length > 0) {
-    console.log('Other devices get no AudioWorklet over http, so measured instruments cost far more CPU there; add --https.');
-  }
   const stop = async () => {
     await running.close();
     process.exit(0);

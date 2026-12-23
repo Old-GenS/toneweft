@@ -15,9 +15,8 @@ tests do not ship.
 
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
-`npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
-`npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
+`npx toneweft audition <dir> [--host]`. The `npm run` commands
 below are for working inside the Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
@@ -91,10 +90,7 @@ npm run audition -- examples
 
 It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
 `Audition: <url>` and the folder, and runs until Ctrl+C. Add `--host`
-(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`.
-Add `--https` as well for a phone: without a secure page it gets no AudioWorklet and plays through
-the slower oscillator fallback. The certificate is self-signed, so accept the browser's warning once
-on each device. The page reads the `.song` and `.sfx` files and
+(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` and `.sfx` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
@@ -161,19 +157,6 @@ its neighbours, a measuring error: fix the tool and re-measure, never edit the m
 re-measure, run `npm run check:clicks` and `npm run patch-levels`, and set back the gain of any patch
 whose loudness moved. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
 
-## Rendering a song to a file
-
-```bash
-npm run render -- examples/demo.song --out tmp/demo.mp3
-npm run render -- examples/demo.song --out tmp/demo.wav --style lofi --target -16
-```
-
-Saves one song as an MP3 (through `ffmpeg`) or WAV, the same as `npx toneweft render`. It measures
-the loudness on a half-rate render, sets the trim, renders the file, and corrects it once more if the
-result is over 1 LU off.
-The options and `ffmpeg` arguments are in `browser/render-options.mjs`, tested by
-`tests/render.test.mjs`.
-
 ## Song levels
 
 ```bash
@@ -182,7 +165,7 @@ npm run song-levels -- examples --table out/levels.json --write --styles lofi,ho
 ```
 
 Renders every song in a folder in every style through the real engine and default master, measures
-its integrated loudness (BS.1770-4, `k-weighting.mjs` then `gated-loudness.mjs`) with its current trim applied, and prints
+its integrated loudness (BS.1770-4, `gated-loudness.mjs`) with its current trim applied, and prints
 the trim that brings it to -14 LUFS, saving the table after every song with `--write`. It is
 `npx toneweft song-levels` in a host app; options, the table formats, `--resume`, `--merge` and the
 example GitHub Actions workflow are in [docs/song-levels.md](../docs/song-levels.md). The pure table
@@ -190,8 +173,6 @@ helpers are in `browser/song-levels-table.mjs`, tested by `tests/song-levels.tes
 
 ## Browser checks
 
-The browser is the first Chromium, Chrome or Edge found, including one Playwright downloaded on
-Linux; `BROWSER_PATH` overrides it. As root, as in most containers, it runs with `--no-sandbox`.
 The headless browser always runs muted. Each check runs the browser on a fresh profile in the temp
 folder and deletes it when the check ends, crashes, or is stopped. Each check also first deletes any
 profiles (`toneweft-browser-*`) that earlier runs left behind.
