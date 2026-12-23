@@ -29,7 +29,7 @@ import {
 } from './voices';
 import { measuredPart, type SynthPatch } from './patches';
 import type { MeasuredVoice } from './measured';
-import { TICKER_PROCESSOR, type BankVoiceRecord } from './measured-worklet';
+import { TICKER_PROCESSOR, warnWorkletFallback, type BankVoiceRecord } from './measured-worklet';
 import type { BudgetedVoice, Chorus, LiveNote, Voice, VoiceKit } from './voices';
 
 interface SharedChorus {
@@ -207,7 +207,11 @@ export class Engine {
     // If playback started on the interval before the worklet module loaded, switch to the
     // audio-thread ticker once it is ready.
     void this.voiceKit.measuredWorkletLoad.then((loaded) => {
-      if (!loaded || this.disposedValue) return;
+      if (this.disposedValue) return;
+      if (!loaded) {
+        warnWorkletFallback();
+        return;
+      }
       if (this.playingValue && this.timer !== null) {
         clearInterval(this.timer);
         this.timer = null;
