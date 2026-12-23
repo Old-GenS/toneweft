@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { gatedLoudness } from './gated-loudness.mjs';
+import { kWeighting } from './k-weighting.mjs';
 import { ffmpegArgs, parseRenderArgs, wavPath } from './render-options.mjs';
 import { nextTrim } from './song-levels-table.mjs';
 
@@ -44,6 +45,7 @@ function renderInPage(page, base, text, trim, rate) {
   return page.ev(`(async () => { try {
     const { parseSong, buildTimeline, encodeWav, Engine } = await import(${JSON.stringify(`${base}src/index.ts`)});
     const gatedLoudness = ${gatedLoudness.toString()};
+    const kWeighting = ${kWeighting.toString()};
     const parsed = parseSong(${JSON.stringify(text)});
     if (!parsed.ok) return { error: parsed.errors.join('\\n') };
     const { title, composer, arranger, year, style: home } = parsed.song.meta;
@@ -63,10 +65,8 @@ function renderInPage(page, base, text, trim, rate) {
     // Loudness as BS.1770 defines it: K-weight each channel, then sum their mean squares.
     const weigh = new OfflineAudioContext(2, buffer.length, rate);
     const source = weigh.createBufferSource(); source.buffer = buffer;
-    const shelf = weigh.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1681.97; shelf.gain.value = 4;
-    const high = weigh.createBiquadFilter(); high.type = 'highpass'; high.frequency.value = 38.13;
-    high.Q.value = 20 * Math.log10(0.5); // Web Audio reads a high-pass Q in dB; the standard's 0.5 is linear.
-    source.connect(shelf); shelf.connect(high); high.connect(weigh.destination); source.start();
+    const weighting = kWeighting(weigh);
+    source.connect(weighting.input); weighting.output.connect(weigh.destination); source.start();
     const weighted = await weigh.startRendering();
     const l = weighted.getChannelData(0), r = weighted.getChannelData(1);
     const both = new Float32Array(l.length);

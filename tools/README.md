@@ -182,7 +182,7 @@ npm run song-levels -- examples --table out/levels.json --write --styles lofi,ho
 ```
 
 Renders every song in a folder in every style through the real engine and default master, measures
-its integrated loudness (BS.1770-4, `gated-loudness.mjs`) with its current trim applied, and prints
+its integrated loudness (BS.1770-4, `k-weighting.mjs` then `gated-loudness.mjs`) with its current trim applied, and prints
 the trim that brings it to -14 LUFS, saving the table after every song with `--write`. It is
 `npx toneweft song-levels` in a host app; options, the table formats, `--resume`, `--merge` and the
 example GitHub Actions workflow are in [docs/song-levels.md](../docs/song-levels.md). The pure table

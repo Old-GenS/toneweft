@@ -604,7 +604,9 @@ and a shared browser-server helper. They are dev-only and do not ship in the lib
 
 `tools/browser/cdp.mjs` drives headless Chromium over the DevTools protocol with Node's built-in
 WebSocket; `tools/browser/server.mjs` starts and closes the Vite server each browser check uses.
-`tests/gated-loudness.test.mjs` covers the gated loudness helper.
+`tools/browser/k-weighting.mjs` holds the one definition of the BS.1770 filters that `balance`,
+`song-levels` and `render` measure through. `tests/gated-loudness.test.mjs` and
+`tests/k-weighting.test.mjs` cover the two loudness helpers.
 
 ## 16. Agent skill
 
