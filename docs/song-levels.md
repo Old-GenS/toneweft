@@ -21,7 +21,7 @@ compressor changed and the table converges; run it again after big changes to so
 A silent song keeps its trim. The table matches the default master chain; a host that replaces it
 (`masterChain: false` and its own compressor) gets close but not exact levels.
 
-Toneweft 0.8.3 and earlier read bass-heavy songs up to about 2.5 LU too loud (a high-pass Q in the
+Toneweft 0.9.0 and earlier read bass-heavy songs up to about 2.5 LU too loud (a high-pass Q in the
 wrong unit), so their trims are too low. Measure a table from those versions again in full.
 
 It needs `vite` (`npm install -D vite`) and a Chromium-family browser (Edge, Chromium or Chrome;
