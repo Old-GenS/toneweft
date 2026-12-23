@@ -50,7 +50,7 @@ flowchart TB
 | Mode | What it is | Use it for |
 | --- | --- | --- |
 | **Live** (`Engine`) | Plays the song as it goes; style, volume, loops and layers change on the fly | music apps, the radio, Tabweft, game music that changes |
-| **Offline** (`renderSong`) | Renders the whole song to an `AudioBuffer` as fast as the CPU allows | WAV export, checks, tests |
+| **Offline** (`renderSong`) | Renders the whole song to an `AudioBuffer` as fast as the CPU allows | WAV export, `npx toneweft render` (MP3 or WAV), checks, tests |
 | **Game mode** (`bakeCue`, `BakedPlayer`) | Renders a cue's intro, loop and ending once, then plays buffers | games that need music with almost no CPU |
 | **Sound effects** (`Sfx`) | One-shot sounds from a `.sfx` bank of short synthesized layers | hits, pickups, UI sounds ([sfx-format.md](sfx-format.md)) |
 
@@ -138,6 +138,7 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
 | `npm run bench:realtime` / `bench:target` | live playback load: browser CPU, jank, audio-clock drift, render capacity/underruns (see [benchmarking.md](benchmarking.md)) |
 | `npm run check:game-api` / `check:bake` / `check:sfx` | the game API, baked cues and sound effects |
 | `npm run balance -- <song>` | no part buried under or louder than the lead |
+| `npm run song-levels -- <dir>` | every song plays at the same loudness, through a measured `setTrim()` table |
 
 ## Where the detail lives
 
@@ -148,5 +149,6 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
   measuring tools
 - [benchmarking.md](benchmarking.md): offline work, live render and target-machine playback benchmarks
 - [patch-levels.md](patch-levels.md): how loud each instrument plays
+- [song-levels.md](song-levels.md): matching loudness between songs
 - [workflow.md](workflow.md): writing and checking a song
 - [plan.md](plan.md): history and decisions

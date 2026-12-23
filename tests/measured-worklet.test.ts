@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { createContext, runInContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { MEASURED_BANK_PROCESSOR, MEASURED_BANK_SOURCE, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE, TICKER_PROCESSOR, TICKER_SOURCE } from '../src/audio/measured-worklet';
+import { MEASURED_BANK_PROCESSOR, MEASURED_BANK_SOURCE, MEASURED_PROCESSOR, MEASURED_WORKLET_SOURCE, TICKER_PROCESSOR, TICKER_SOURCE, workletFallbackMessage } from '../src/audio/measured-worklet';
 
 const RATE = 48000;
 const BLOCK = 128;
@@ -449,5 +449,12 @@ describe('scheduler ticker processor', () => {
     expect(processor.process([], [[new Float32Array(BLOCK)]], {})).toBe(false);
     for (let block = 0; block < 90; block += 1) processor.process([], [[new Float32Array(BLOCK)]], {});
     expect(posted).toHaveLength(0);
+  });
+});
+
+describe('worklet fallback warning', () => {
+  it('names HTTPS as the fix only when the page is insecure', () => {
+    expect(workletFallbackMessage(false)).toContain('HTTPS');
+    expect(workletFallbackMessage(true)).not.toContain('HTTPS');
   });
 });
