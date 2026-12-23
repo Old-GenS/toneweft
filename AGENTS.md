@@ -27,7 +27,7 @@ npm run typecheck  # strict TypeScript check
 npm run build      # typecheck + library bundle + .d.ts files + CLI bundle
 npm run build:lib  # library bundle + .d.ts files
 npm run build:cli  # Node CLI bundle at dist/cli.js
-npx toneweft --help                 # installed CLI: check, report, balance, sfx, audition
+npx toneweft --help                 # installed CLI: check, report, balance, render, sfx, audition, song-levels
 npx toneweft check examples         # check songs and sfx from outside the repo too
 npm run audition -- examples         # dev-only audition page for a song folder
 npm run check:audition               # browser check of the audition page
@@ -59,7 +59,8 @@ npm run measure -- compare <dir>       # listen: recordings vs rebuilt notes
 Releasing: bump `version` in `package.json` and `package-lock.json` (semver; below 1.0 an API break is
 a minor bump), commit on a `release/<version>` branch, open a PR, wait for the `test` check and
 merge it (`gh pr merge --merge --delete-branch`), then tag the merged commit
-(`git tag vX.Y.Z && git push origin vX.Y.Z`). The
+(`git tag vX.Y.Z && git push origin vX.Y.Z`). Where tags can't be pushed (a Claude cloud session),
+ask the owner to publish a GitHub release with that new tag on `main`; it creates the tag. The
 `.github/workflows/publish.yml` workflow runs the tests and publishes to npm; npm trusts that
 workflow (trusted publishing), so no login, token or 2FA is involved. A new version shows as staged
 for about a minute before it is live. Hosts then move with
@@ -293,7 +294,7 @@ command and that its example song parses.
   resolve the package root from the file, keep Vite `configFile: false`, and do not assume the
   consumer's cwd is the repo.
 - `src/` and `dist/toneweft.js` stay runtime-dependency-free. `vite` is an optional peer dependency
-  used only by `balance`, `sfx` and `audition`.
+  used only by `balance`, `render`, `sfx`, `song-levels` and `audition`.
 - The CLI entry is `bin/toneweft.mjs`; `dist/cli.js` is built from `tools/cli/index.ts` and must
   stay runnable with plain Node (no TypeScript at runtime).
 
@@ -338,7 +339,7 @@ command and that its example song parses.
 
 ## Useful context
 
-- Drumline Radio: https://github.com/stansz/drumline-radio
+- Drumline Radio: https://github.com/Old-GenS/drumline-radio
 - Emberfall: https://github.com/Old-GenS/Emberfall
 - Emberfall's audio is `src/audio.ts`: Toneweft's `Engine` plays one song per theme with a boss
   layer, and `Sfx` plays `sfx/emberfall.sfx`, on separate music and SFX buses. It does not use game
