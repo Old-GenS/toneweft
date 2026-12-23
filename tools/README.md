@@ -15,6 +15,7 @@ tests do not ship.
 
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
+`npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
 `npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
 below are for working inside the Toneweft repo.
@@ -160,6 +161,19 @@ its neighbours, a measuring error: fix the tool and re-measure, never edit the m
 re-measure, run `npm run check:clicks` and `npm run patch-levels`, and set back the gain of any patch
 whose loudness moved. The recording checklist is in [docs/measured-instruments.md](../docs/measured-instruments.md).
 
+## Rendering a song to a file
+
+```bash
+npm run render -- examples/demo.song --out tmp/demo.mp3
+npm run render -- examples/demo.song --out tmp/demo.wav --style lofi --target -16
+```
+
+Saves one song as an MP3 (through `ffmpeg`) or WAV, the same as `npx toneweft render`. It measures
+the loudness on a half-rate render, sets the trim, renders the file, and corrects it once more if the
+result is over 1 LU off.
+The options and `ffmpeg` arguments are in `browser/render-options.mjs`, tested by
+`tests/render.test.mjs`.
+
 ## Song levels
 
 ```bash
@@ -176,6 +190,8 @@ helpers are in `browser/song-levels-table.mjs`, tested by `tests/song-levels.tes
 
 ## Browser checks
 
+The browser is the first Chromium, Chrome or Edge found, including one Playwright downloaded on
+Linux; `BROWSER_PATH` overrides it. As root, as in most containers, it runs with `--no-sandbox`.
 The headless browser always runs muted. Each check runs the browser on a fresh profile in the temp
 folder and deletes it when the check ends, crashes, or is stopped. Each check also first deletes any
 profiles (`toneweft-browser-*`) that earlier runs left behind.

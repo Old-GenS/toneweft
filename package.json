@@ -55,6 +55,7 @@
     "check:songs": "vitest run --config tools/check/vitest.config.mjs",
     "report:song": "vitest run --config tools/analysis/vitest.config.mjs",
     "balance": "node tools/browser/balance.mjs",
+    "render": "node tools/browser/render.mjs",
     "check:sfx": "node tools/browser/sfx-api.mjs",
     "sfx": "node tools/browser/sfx-levels.mjs",
     "song-levels": "node tools/browser/song-levels.mjs",
