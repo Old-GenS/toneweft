@@ -1,10 +1,12 @@
-# Publishes the package to npm when a version tag (v0.1.2, ...) is pushed. npm trusts this workflow
+# Publishes the package to npm when a version tag (v0.1.2, ...) is pushed, or by hand from
+# the Actions tab when a tag's run was missed: npm refuses a version it already has. npm trusts this workflow
 # (trusted publishing), so no token, login or 2FA is needed.
 name: Publish to npm
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,5 +24,6 @@ jobs:
       - run: npm install -g npm@11.19.1
       - run: npm ci
       - name: Tag matches package.json
+        if: github.event_name == 'push'
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm publish
