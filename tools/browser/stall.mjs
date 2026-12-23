@@ -6,14 +6,21 @@
 // stops both when done.
 //   npm run check:stall
 import { openEdge, sleep } from './cdp.mjs';
-import { LATE_HOOK } from './late-hook.mjs';
 import { startServer } from './server.mjs';
 
 const server = await startServer();
 let b;
 try {
   b = await openEdge();
-  await b.send('Page.addScriptToEvaluateOnNewDocument', { source: LATE_HOOK });
+  await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    window.__late = { n: 0, late: 0, min: 1 };
+    const start = AudioScheduledSourceNode.prototype.start;
+    AudioScheduledSourceNode.prototype.start = function (when = 0, ...rest) {
+      const lead = when - this.context.currentTime;
+      const s = window.__late; s.n++; if (lead < 0) s.late++; if (lead < s.min) s.min = lead;
+      return start.call(this, when, ...rest);
+    };
+  })()` });
   await b.goto(server.url, 2500);
   const base = new URL(server.url).pathname;
   const setup = await b.ev(`(async () => {

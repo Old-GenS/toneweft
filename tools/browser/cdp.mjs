@@ -3,7 +3,7 @@
 // Edge always runs with --mute-audio, because these checks play music.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 // Edge on Windows; elsewhere the first Chromium-family browser found (BROWSER_PATH overrides both).
@@ -12,20 +12,7 @@ const BROWSERS = [
   '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   '/usr/lib64/chromium-browser/chromium-browser', '/usr/bin/google-chrome',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ...playwrightBrowsers(),
 ];
-
-/** Chromium builds that Playwright downloaded on Linux: often the only browser in a cloud container. */
-function playwrightBrowsers() {
-  const found = [];
-  for (const root of [process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', join(homedir(), '.cache/ms-playwright')]) {
-    if (!root || !existsSync(root)) continue;
-    for (const name of readdirSync(root).filter((dir) => /^chromium-\d+$/.test(dir)).sort().reverse()) {
-      for (const folder of ['chrome-linux64', 'chrome-linux']) found.push(join(root, name, folder, 'chrome'));
-    }
-  }
-  return found;
-}
 export const EDGE = process.env.BROWSER_PATH ?? process.env.EDGE_PATH ?? BROWSERS.find((path) => existsSync(path)) ?? BROWSERS[0];
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -121,9 +108,6 @@ export async function openEdge({
   port = 9400 + Math.floor(Math.random() * 400),
   startSeconds = Number(process.env.BROWSER_START_TIMEOUT) || 60,
 } = {}) {
-  if (!existsSync(EDGE)) {
-    throw new Error('no Chromium-family browser found: install Chromium, Chrome or Edge, or set BROWSER_PATH to one');
-  }
   sweepOldProfiles();
   const profile = mkdtempSync(join(tmpdir(), PREFIX));
   writeFileSync(join(profile, OWNER), String(process.pid));
@@ -131,12 +115,7 @@ export async function openEdge({
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--no-first-run',
     // Keep Chromium away from the desktop keyring: a locked KDE Wallet would prompt and hang it.
-    '--password-store=basic',
-    // Chromium refuses to start as root with its sandbox on, and containers usually run as root.
-    ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
-    // Every page is served from this machine, so a proxy set in the environment must not get in the way.
-    '--no-proxy-server',
-    'about:blank',
+    '--password-store=basic', 'about:blank',
   ], {
     stdio: 'ignore',
     detached: !WINDOWS,
