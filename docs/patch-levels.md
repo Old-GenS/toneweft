@@ -41,28 +41,28 @@ song's mean/peak load and measured-track count.
 | vox-chop | leads | synth | -32 | studio |
 | pulse-lead | leads | synth | -34 | chiptune, studio |
 | crunch-guitar | keys | measured | -26 | altrock, studio |
-| grand-piano | keys | measured | -27 | cinematic, ambient, studio |
 | clean-electric | keys | synth | -27 | altrock, studio |
 | xylophone | keys | measured | -27 | studio |
+| grand-piano | keys | measured | -28 | cinematic, ambient, studio |
 | fm-bells | keys | measured | -28 | orchestral, ambient, studio |
 | fm-rhodes | keys | measured | -29 | lofi, ambient, studio |
 | acoustic-guitar | keys | measured | -30 | altrock, studio |
 | marimba | keys | measured | -30 | studio |
 | plugged-acoustic | keys | synth | -31 | altrock, studio |
 | vibraphone | keys | measured | -31 | studio |
-| nylon-guitar | keys | measured | -31 | studio |
 | celesta | keys | measured | -32 | studio |
+| nylon-guitar | keys | measured | -32 | studio |
 | shimmer-guitar | keys | measured | -33 | altrock, studio |
 | music-box | keys | measured | -33 | ambient, studio |
 | glockenspiel | keys | measured | -33 | orchestral, studio |
 | fm-pluck | keys | synth | -34 | techno, studio |
 | fm-pluck-bright | keys | synth | -34 | studio |
-| power-chords | keys | synth | -34 | altrock, studio |
 | clean-guitar | keys | measured | -35 | altrock, studio |
-| concert-harp | keys | measured | -35 | orchestral, studio |
+| power-chords | keys | synth | -35 | altrock, studio |
+| concert-harp | keys | measured | -36 | orchestral, studio |
 | poly-stab | keys | synth | -38 | synthwave, studio |
 | square-stab | keys | synth | -38 | techno, studio |
-| muted-pluck | keys | synth | -39 | lofi, studio |
+| muted-pluck | keys | synth | -40 | lofi, studio |
 | pizzicato | keys | measured | -40 | orchestral, studio |
 | pluck | keys | synth | -41 | synthwave, studio |
 | stab | keys | synth | -42 | techno, studio |
@@ -74,32 +74,32 @@ song's mean/peak load and measured-track count.
 | guitar-wall | pads | measured | -31 | altrock, studio |
 | choir-aah | pads | synth | -32 | studio |
 | warm-pad | pads | synth | -33 | synthwave, studio |
-| cello | pads | synth | -33 | cinematic, studio |
-| dark-pad | pads | synth | -35 | techno, studio |
+| cello | pads | synth | -34 | cinematic, studio |
 | string-pad | pads | synth | -36 | orchestral, studio |
+| dark-pad | pads | synth | -36 | techno, studio |
 | strings | pads | synth | -38 | orchestral, studio |
 | tape-pad | pads | synth | -38 | lofi, studio |
-| ambient-pad | pads | synth | -38 | ambient, studio |
 | synth-pad | pads | synth | -38 | cinematic, ambient, studio |
 | string-section | pads | synth | -39 | cinematic, studio |
+| ambient-pad | pads | synth | -39 | ambient, studio |
 | square-pad | pads | synth | -44 | chiptune, studio |
-| pick-bass | basses | measured | -17 | altrock, studio |
-| triangle-bass | basses | synth | -19 | chiptune, studio |
-| ambient-sub | basses | synth | -20 | ambient, studio |
-| techno-sub | basses | synth | -20 | techno, studio |
-| round-bass | basses | synth | -20 | lofi, studio |
-| sub-bass | basses | synth | -21 | synthwave, studio |
-| warm-bass | basses | synth | -22 | cinematic, studio |
-| dx-bass | basses | synth | -25 | studio |
-| string-bass | basses | measured | -25 | lofi, studio |
-| synth-bass | basses | synth | -28 | synthwave, studio |
-| low-strings | basses | synth | -28 | orchestral, studio |
-| orchestra-kit | kits | drums | -24 | orchestral, studio |
-| 808-kit | kits | drums | -24 | studio |
-| rock-kit | kits | drums | -24 | altrock, studio |
-| gated-kit | kits | drums | -25 | synthwave, studio |
-| studio-kit | kits | drums | -25 | cinematic, studio |
-| 909-kit | kits | drums | -26 | techno, studio |
-| dusty-kit | kits | drums | -27 | lofi, ambient, studio |
-| chip-kit | kits | drums | -28 | chiptune, studio |
-| electro-kit | kits | drums | -28 | studio |
+| triangle-bass | basses | synth | -21 | chiptune, studio |
+| techno-sub | basses | synth | -22 | techno, studio |
+| round-bass | basses | synth | -22 | lofi, studio |
+| pick-bass | basses | measured | -22 | altrock, studio |
+| ambient-sub | basses | synth | -23 | ambient, studio |
+| sub-bass | basses | synth | -23 | synthwave, studio |
+| warm-bass | basses | synth | -24 | cinematic, studio |
+| dx-bass | basses | synth | -28 | studio |
+| string-bass | basses | measured | -28 | lofi, studio |
+| low-strings | basses | synth | -29 | orchestral, studio |
+| synth-bass | basses | synth | -31 | synthwave, studio |
+| gated-kit | kits | drums | -26 | synthwave, studio |
+| orchestra-kit | kits | drums | -26 | orchestral, studio |
+| 808-kit | kits | drums | -26 | studio |
+| studio-kit | kits | drums | -26 | cinematic, studio |
+| rock-kit | kits | drums | -26 | altrock, studio |
+| 909-kit | kits | drums | -27 | techno, studio |
+| chip-kit | kits | drums | -29 | chiptune, studio |
+| dusty-kit | kits | drums | -29 | lofi, ambient, studio |
+| electro-kit | kits | drums | -30 | studio |
