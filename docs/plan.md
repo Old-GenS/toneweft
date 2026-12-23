@@ -150,7 +150,7 @@ npm install --save-exact toneweft
 An unreleased commit can still be installed with `npm install github:Old-GenS/toneweft#<commit>`. A
 Git install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
 `dist/cli.js`; the committed source has no built output. Vite stays an optional peer dependency:
-the library never imports it, and only `balance` and `audition` need it.
+the library never imports it, and only the browser commands (`balance`, `render`, `sfx`, `song-levels`, `audition`) need it.
 
 `bin/toneweft.mjs` is plain ESM and exposes the tools against the consumer's files:
 
@@ -158,6 +158,7 @@ the library never imports it, and only `balance` and `audition` need it.
 npx toneweft check <dir|song> [--detail]
 npx toneweft report <song> [--verbose]
 npx toneweft balance <song> [style|all] [bars]
+npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>] [--target <lufs>]
 npx toneweft audition <dir> [--host] [--https]
 npx toneweft song-levels <dir> [--table <file>] [--write]
 ```

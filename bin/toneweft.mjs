@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Toneweft command line: check and report songs, run the browser balance check, measure per-song
-// loudness trims, or start the dev-only audition page for a folder of songs.
+// Toneweft command line: check and report songs, run the browser balance check, render a song to an
+// audio file, measure per-song loudness trims, or start the dev-only audition page for a folder of songs.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +9,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = pathToFileURL(resolve(ROOT, 'dist/cli.js')).href;
 const BALANCE = resolve(ROOT, 'tools/browser/balance.mjs');
 const SFX = resolve(ROOT, 'tools/browser/sfx-levels.mjs');
+const RENDER = resolve(ROOT, 'tools/browser/render.mjs');
 const SONG_LEVELS = resolve(ROOT, 'tools/browser/song-levels.mjs');
 const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 
@@ -23,6 +24,9 @@ Commands:
   report <song> [--verbose] [--budget N] Report one song's density, register and load;
                                          --budget exits 1 if peak load exceeds N oscillators
   balance <song> [style|all] [bars]      Render a song offline and report track balance
+  render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
+        [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
+        [--target <lufs>]                <song>.mp3 in the current folder by default
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)
@@ -48,7 +52,7 @@ async function loadCli() {
   }
 }
 
-/** `balance`, `sfx`, `song-levels` and `audition` need the optional peer dependency. */
+/** `balance`, `render`, `sfx`, `song-levels` and `audition` need the optional peer dependency. */
 async function requireVite(command) {
   try {
     await import('vite');
@@ -117,6 +121,14 @@ async function main(argv) {
       env: process.env,
     });
     process.exitCode = result.status ?? 1;
+    return;
+  }
+  if (command === 'render') {
+    if (args.length === 0) fail('toneweft render: missing <song>');
+    await requireVite('render');
+    // In this process, not a child: stopping the command then stops the render and its browser too.
+    process.argv = [process.execPath, RENDER, ...args];
+    await import(pathToFileURL(RENDER).href);
     return;
   }
   if (command === 'sfx') {

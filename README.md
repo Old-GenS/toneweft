@@ -53,6 +53,7 @@ npx toneweft report music/theme.song --verbose
 npx toneweft report music/theme.song --budget 120
 npx toneweft balance music/theme.song
 npx toneweft balance music/theme.song lofi 16
+npx toneweft render music/theme.song --out theme.mp3
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
 npx toneweft audition music --host --https
@@ -74,6 +75,14 @@ npx toneweft song-levels music --table src/song-levels.ts --write
   flags the song and exits 1 when peak load exceeds N oscillators.
 - `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
   track's playing loudness per section, the same check as `npm run balance`. It needs `vite`.
+- `render <song> [--out <file>] [--style <id>] [--target <lufs>]` saves a song as an audio file, for
+  sharing or using outside a Toneweft app. It renders in headless Chromium at 44.1 kHz stereo through
+  the default master, sets the level to -14 LUFS (or `--target`), and writes a tagged 192 kbit/s
+  `.mp3` or a 16-bit `.wav`, by the ending of `--out` (default: `<song>.mp3` in the current folder).
+  MP3 needs `ffmpeg`; without it a `.wav` is saved instead and a message says so. A `loop:` header is
+  ignored. It replaces an existing file of the same name, and needs `vite`. A long song can take a few
+  minutes on a small machine; it prints its progress, and `RENDER_TIMEOUT` sets the seconds one render
+  may take (600).
 - `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
   length, peak, RMS loudness, the peak of eight rapid repeats and how many repeats a `limit`
   accepted. It flags clipping and long sounds, and needs `vite`.
@@ -254,6 +263,8 @@ const wav = encodeWav(
   buffer.sampleRate,
 );
 ```
+
+From the command line, `npx toneweft render <song>` does this and also saves MP3.
 
 ## Sound effects
 
@@ -490,6 +501,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
 | `npm run report:song` | Per-track density, register, dynamics and energy report. |
 | `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
+| `npm run render -- <song>` | Save a song as an MP3 or WAV file, the same as `npx toneweft render`. |
 | `npm run check:sfx` | Browser check of the `Sfx` player and limits. |
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |
 | `npm run song-levels -- <dir>` | Per-song `setTrim()` table to -14 LUFS, the same as `npx toneweft song-levels` ([docs/song-levels.md](docs/song-levels.md)). |
