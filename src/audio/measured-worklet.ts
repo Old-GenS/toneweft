@@ -707,6 +707,26 @@ registerProcessor('toneweft-ticker', ToneweftTicker);
 }
 `;
 
+/**
+ * What the Engine logs, once per page, when the worklet cannot be used. An insecure page is the
+ * usual cause and has its own fix; anything else is an old browser or a blocked `blob:` module.
+ */
+export function workletFallbackMessage(secure: boolean): string {
+  const cause = secure
+    ? 'AudioWorklet is unavailable here (an old browser, or a Content-Security-Policy that blocks blob: scripts)'
+    : 'AudioWorklet needs a secure page: open this one over HTTPS or on localhost';
+  return `toneweft: ${cause}. Music still plays, but measured instruments use far more CPU and notes are scheduled from the main thread.`;
+}
+
+let workletFallbackWarned = false;
+
+/** Logs `workletFallbackMessage` the first time it is called on a page. */
+export function warnWorkletFallback(): void {
+  if (workletFallbackWarned) return;
+  workletFallbackWarned = true;
+  console.warn(workletFallbackMessage(globalThis.isSecureContext !== false));
+}
+
 /** One load per context: the module registers its processor once in that context's scope. */
 const MEASURED_WORKLET_LOADS = new WeakMap<BaseAudioContext, Promise<boolean>>();
 

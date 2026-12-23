@@ -16,7 +16,7 @@ tests do not ship.
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
-`npx toneweft audition <dir> [--host]`. The `npm run` commands
+`npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
 below are for working inside the Toneweft repo.
 
 The song check and report run in Node. The browser checks start their own Vite server on a free port
@@ -90,7 +90,10 @@ npm run audition -- examples
 
 It starts a Vite dev server on port 5180 (a free port if that one is busy), prints
 `Audition: <url>` and the folder, and runs until Ctrl+C. Add `--host`
-(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`. The page reads the `.song` and `.sfx` files and
+(`npm run audition -- examples --host`) to listen on the LAN; it then also prints `Network: <url>`.
+Add `--https` as well for a phone: without a secure page it gets no AudioWorklet and plays through
+the slower oscillator fallback. The certificate is self-signed, so accept the browser's warning once
+on each device. The page reads the `.song` and `.sfx` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
