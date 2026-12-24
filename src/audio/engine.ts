@@ -801,6 +801,9 @@ export class Engine {
   dispose(): void {
     if (this.disposedValue) return;
     this.disposedValue = true;
+    // Also cancels a play() still waiting for a suspended context to resume.
+    this.positionValue = Math.min(this.position, this.duration);
+    this.playingValue = false;
     this.stopAll();
     if (this.tickerNode) {
       this.tickerNode.port.onmessage = null;
@@ -1209,11 +1212,15 @@ export async function renderSong(
     RENDER_RATE,
   );
   const engine = new Engine(ctx);
-  engine.load(song);
-  engine.setStyle(style);
-  await engine.ready();
-  engine.bookOffline(ctx, onProgress);
-  const buffer = await ctx.startRendering();
-  onProgress?.(1);
-  return buffer;
+  try {
+    engine.load(song);
+    engine.setStyle(style);
+    await engine.ready();
+    engine.bookOffline(ctx, onProgress);
+    const buffer = await ctx.startRendering();
+    onProgress?.(1);
+    return buffer;
+  } finally {
+    engine.dispose();
+  }
 }

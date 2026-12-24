@@ -7,6 +7,14 @@ export const TICKS_PER_WHOLE = 3840;
 
 export const MAX_OFFSET = 240;
 
+/** The most copies `{ ... }*n` may make of its group. */
+const MAX_GROUP_REPEAT = 64;
+/**
+ * The most bars a track may reach through `R*n` and `{ ... }*n`. A few characters can ask for
+ * billions of bars, so a repeat that would pass this is an error and is not expanded.
+ */
+const MAX_REPEATED_BARS = 9999;
+
 export const CATEGORIES = ['classics', 'originals', 'carols'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -863,6 +871,10 @@ export function parseSong(text: string): ParseResult {
             err(line, `invalid rest repeat count in '${text}'`);
             return;
           }
+          if (frame.bars.length + count > MAX_REPEATED_BARS) {
+            err(line, `'${text}' makes the track longer than ${MAX_REPEATED_BARS} bars`);
+            return;
+          }
           for (let i = 0; i < count; i++) frame.bars.push({ tokens: [], line, fill: true });
           return;
         }
@@ -906,13 +918,17 @@ export function parseSong(text: string): ParseResult {
         pushBar(frame, current, token.line);
         current = [];
         stack.pop();
-        const requested = Number(close[1]);
-        if (requested < 1 || requested > 64) {
-          err(token.line, `invalid group repeat count in '${text}'`);
-        }
-        const count = Math.min(Math.max(requested, 1), 64);
-        if (frame.bars.length === 0) err(token.line, 'group has no bars');
+        let count = Number(close[1]);
         const parent = stack[stack.length - 1];
+        // A bad repeat keeps one copy of the group, so the errors after it still make sense.
+        if (count < 1 || count > MAX_GROUP_REPEAT) {
+          err(token.line, `invalid group repeat count in '${text}'`);
+          count = 1;
+        } else if (count > 1 && parent.bars.length + frame.bars.length * count > MAX_REPEATED_BARS) {
+          err(token.line, `'${text}' makes the track longer than ${MAX_REPEATED_BARS} bars`);
+          count = 1;
+        }
+        if (frame.bars.length === 0) err(token.line, 'group has no bars');
         for (let i = 0; i < count; i++) {
           for (const bar of frame.bars) {
             parent.bars.push({ tokens: bar.tokens, line: bar.line, fill: bar.fill });

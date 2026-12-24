@@ -24,7 +24,7 @@ try {
   const setup = await b.ev(`(async () => {
     try {
       const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
-      const { Engine } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
+      const { Engine, renderSong } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
       function songText(options) {
@@ -231,7 +231,54 @@ try {
         return result;
       }
 
-      window.__checks = { routing, loop, loopHeader, loopVolumes, layers, dispose };
+      // play() on a suspended context waits for it to resume; dispose() must cancel that start.
+      async function disposePending() {
+        const f = await fresh(songText());
+        await f.engine.ready();
+        await f.ctx.suspend();
+        window.__late = { n: 0, late: 0, min: 1 };
+        f.engine.play();
+        f.engine.dispose();
+        await f.ctx.resume();
+        await sleep(300);
+        const result = {
+          check: 'dispose-pending',
+          playing: f.engine.playing,
+          clockRunning: f.engine.clockRunning(),
+          started: window.__late.n,
+        };
+        result.pass = !result.playing && !result.clockRunning && result.started === 0;
+        await f.ctx.close();
+        return result;
+      }
+
+      // renderSong() must dispose its engine, after a good render and after a failed one.
+      async function renderDisposes() {
+        const parsed = parseSong(songText());
+        const original = Engine.prototype.dispose;
+        const start = OfflineAudioContext.prototype.startRendering;
+        let disposed = 0;
+        Engine.prototype.dispose = function () { disposed += 1; return original.call(this); };
+        try {
+          const buffer = await renderSong(parsed.song, 'synthwave');
+          const peak = buffer.getChannelData(0).reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+          const afterRender = disposed;
+          OfflineAudioContext.prototype.startRendering = () => Promise.reject(new Error('render failed'));
+          let threw = false;
+          try { await renderSong(parsed.song, 'synthwave'); } catch (e) { threw = e.message === 'render failed'; }
+          const afterFailure = disposed;
+          return {
+            check: 'render-disposes',
+            pass: peak > 0.01 && afterRender === 1 && threw && afterFailure === 2,
+            peak, afterRender, threw, afterFailure,
+          };
+        } finally {
+          Engine.prototype.dispose = original;
+          OfflineAudioContext.prototype.startRendering = start;
+        }
+      }
+
+      window.__checks = { routing, loop, loopHeader, loopVolumes, layers, dispose, disposePending, renderDisposes };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -240,7 +287,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['routing', 'loop', 'loopHeader', 'loopVolumes', 'layers', 'dispose']) {
+  for (const name of ['routing', 'loop', 'loopHeader', 'loopVolumes', 'layers', 'dispose', 'disposePending', 'renderDisposes']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

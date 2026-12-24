@@ -115,6 +115,38 @@ try {
         return { check: 'limits', pass, three, later, gap };
       }
 
+      // A tone shorter than its attack must peak and fade inside its length, not hold at full level.
+      async function shortAttack() {
+        const results = [];
+        for (const layer of ['tone square 2000 dur=0.005 vol=0.4', 'tone square 2000 dur=0.01 vol=0.4', 'noise lowpass 20000 dur=0.02 attack=0.5 vol=0.4']) {
+          const ctx = new OfflineAudioContext(1, 9600, 48000);
+          const sfx = new Sfx(ctx, { destination: ctx.destination });
+          sfx.load(bank('sfx tick\\n  ' + layer + '\\n'));
+          sfx.play('tick', { when: 0 });
+          const data = (await ctx.startRendering()).getChannelData(0);
+          const length = Number(/dur=([0-9.]+)/.exec(layer)[1]) * 48000;
+          const loudest = (from, to) => data.slice(from, to).reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+          results.push({ layer, during: loudest(0, length), after: loudest(length + 1, data.length) });
+        }
+        return { check: 'shortAttack', pass: results.every((r) => r.during > 0.1 && r.after < 0.002), results };
+      }
+
+      // Volume 0 or less is silence, live and baked, and still counts as a play.
+      async function silent() {
+        const results = [];
+        for (const baked of [false, true]) {
+          for (const volume of [0, -1]) {
+            const ctx = new OfflineAudioContext(1, 9600, 48000);
+            const sfx = new Sfx(ctx, { destination: ctx.destination });
+            sfx.load(bank(demoText));
+            if (baked) await sfx.bake();
+            const played = sfx.play('hit', { when: 0, volume });
+            results.push({ baked, volume, played, peak: peak(await ctx.startRendering()) });
+          }
+        }
+        return { check: 'silent', pass: results.every((r) => r.played === true && r.peak === 0), results };
+      }
+
       async function vary() {
         const lowCtx = new OfflineAudioContext(1, 44100, 44100);
         const low = new Sfx(lowCtx, { destination: lowCtx.destination, random: () => 0 });
@@ -165,7 +197,7 @@ try {
         };
       }
 
-      window.__checks = { names, output, reverb, limits, vary, dispose, load };
+      window.__checks = { names, output, reverb, limits, shortAttack, silent, vary, dispose, load };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -174,7 +206,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['names', 'output', 'reverb', 'limits', 'vary', 'dispose', 'load']) {
+  for (const name of ['names', 'output', 'reverb', 'limits', 'shortAttack', 'silent', 'vary', 'dispose', 'load']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

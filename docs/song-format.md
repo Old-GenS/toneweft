@@ -166,7 +166,9 @@ Square brackets group notes that start together:
 `r` is a rest: `r/4`, `r/2`.
 
 Bars are separated by `|` and must add up to the time signature. `%` repeats the previous bar, and
-`{ ... }*n` repeats a group of bars.
+`{ ... }*n` repeats a group of bars, 1 to 64 times; groups can't be nested. `R` alone in a bar is a
+whole-bar rest and `R*n` is `n` of them. A repeat that would make a track longer than 9999 bars is an
+error.
 
 ## Ties and bends
 
