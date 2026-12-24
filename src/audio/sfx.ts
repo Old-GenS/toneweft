@@ -38,6 +38,11 @@ interface Voice {
 
 const TAIL = 0.05;
 
+/** False for 0, negative and non-finite levels; Web Audio throws on NaN and Infinity. */
+function isAudible(level: number): boolean {
+  return level > 0 && Number.isFinite(level);
+}
+
 export class Sfx {
   private readonly ctx: BaseAudioContext;
   private readonly destination: AudioNode;
@@ -205,7 +210,7 @@ export class Sfx {
 
   private playBuffer(buffer: AudioBuffer, out: AudioNode, t: number, options: SfxPlayOptions): void {
     const volume = options.volume ?? 1;
-    if (volume <= 0) return;
+    if (!isAudible(volume)) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = options.pitch ?? 1;
@@ -227,7 +232,7 @@ export class Sfx {
     const peak = layer.vol * volMul;
     // Silent, so build nothing. A negative peak would hold at full level: an exponential ramp can't
     // cross zero.
-    if (peak <= 0) return;
+    if (!isAudible(peak)) return;
     const s = t + layer.at;
     const end = s + layer.dur;
     const stop = end + TAIL;

@@ -153,8 +153,15 @@ try {
       const T = await import(${JSON.stringify(base + 'src/index.ts')});
       const parsed = T.parseSong(${JSON.stringify(demo)});
       if (!parsed.ok) return { error: parsed.errors.join('; ') };
-      const plain = await T.bakeCue(parsed.song, { quality: 'game' });
-      const trimmed = await T.bakeCue(parsed.song, { quality: 'game', trim: -6 });
+      // Both bakes draw the same noise (reverb, drums), so the trim is the only difference.
+      const seeded = async (options) => {
+        const random = Math.random;
+        let state = 1;
+        Math.random = () => (state = (state * 1664525 + 1013904223) % 4294967296) / 4294967296;
+        try { return await T.bakeCue(parsed.song, options); } finally { Math.random = random; }
+      };
+      const plain = await seeded({ quality: 'game' });
+      const trimmed = await seeded({ quality: 'game', trim: -6 });
       const layer = Object.keys(plain.loop.stems)[0];
       const a = plain.loop.stems[layer].getChannelData(0);
       const b = trimmed.loop.stems[layer].getChannelData(0);
@@ -171,7 +178,7 @@ try {
       const early = db(rms(b, p, p + 0.1), rms(a, p, p + 0.1));
       const later = db(rms(b, p + 0.6, p + 0.7), rms(a, p + 0.6, p + 0.7));
       // Both about -6 dB; an old fade-in would make the early window several dB quieter than the later one.
-      const pass = Math.abs(early + 6) < 0.75 && Math.abs(later + 6) < 0.75 && Math.abs(early - later) < 0.5;
+      const pass = Math.abs(early + 6) < 0.05 && Math.abs(later + 6) < 0.05;
       return { check: 'baked-trim', pass, early: +early.toFixed(2), later: +later.toFixed(2) };
     } catch (e) {
       return { error: String(e && e.stack || e) };
