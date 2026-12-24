@@ -318,7 +318,7 @@ usually the host's SFX bus. `options.reverb` is any node the host uses as a reve
 | Member | What it does |
 | --- | --- |
 | `load(bank)` | Replaces the loaded bank and resets every sound's limit state. |
-| `play(name, options?)` | Plays one sound. Options are `volume`, `pitch` and `when`. Returns `false` for an unknown name, after `dispose()`, or when a `limit` drops the play; returns `true` otherwise. |
+| `play(name, options?)` | Plays one sound. Options are `volume`, `pitch` and `when`. Returns `false` for an unknown name, after `dispose()`, for a `when` that is not a valid time, or when a `limit` drops the play; returns `true` otherwise. |
 | `has(name)` | Whether the current bank has that sound. |
 | `names` | The sound names in file order. |
 | `bake(options?)` | Renders every sound into buffers so `play()` starts one buffer per sound instead of a synth voice. `variations` (default 4) per sound with a `vary` line, `sampleRate` (default 22050). Browser-only; `load()` clears it. |

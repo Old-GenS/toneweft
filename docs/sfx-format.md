@@ -114,8 +114,9 @@ Variation draws one random number for pitch and one for volume per accepted play
 `pitchMul = (play.pitch ?? 1) * (1 + r*pitchPercent/100)` and
 `volMul = (play.volume ?? 1) * (1 + r*volPercent/100)`, where `r = random()*2 - 1`. The multipliers
 apply to every layer's start frequency, end frequency and volume. A random source that always
-returns 0.5 therefore means no variation. A play with a `volume` of 0 or less, or
-one that is not a finite number, is silent, but still counts towards the limit and returns `true`.
+returns 0.5 therefore means no variation. A play whose `volume`
+or `pitch` is 0 or less, or not a finite number, is silent, but still counts towards the limit and
+returns `true`. A `when` that is negative or not a finite number drops the play and returns `false`.
 
 ## Envelope
 
