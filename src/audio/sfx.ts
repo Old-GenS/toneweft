@@ -204,11 +204,13 @@ export class Sfx {
   }
 
   private playBuffer(buffer: AudioBuffer, out: AudioNode, t: number, options: SfxPlayOptions): void {
+    const volume = options.volume ?? 1;
+    if (volume <= 0) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = options.pitch ?? 1;
     const gain = this.ctx.createGain();
-    gain.gain.value = options.volume ?? 1;
+    gain.gain.value = volume;
     source.connect(gain);
     gain.connect(out);
     const nodes: AudioNode[] = [gain];
@@ -222,6 +224,10 @@ export class Sfx {
   }
 
   private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number): void {
+    const peak = layer.vol * volMul;
+    // Silent, so build nothing. A negative peak would hold at full level: an exponential ramp can't
+    // cross zero.
+    if (peak <= 0) return;
     const s = t + layer.at;
     const end = s + layer.dur;
     const stop = end + TAIL;
@@ -256,9 +262,11 @@ export class Sfx {
       source = noise;
     }
 
-    const peak = layer.vol * volMul;
+    // The attack must end before the decay does. Web Audio sorts events by time, so a later attack
+    // would play after the decay and leave the sound at full level until the source stops.
+    const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
     gain.gain.setValueAtTime(0.0001, s);
-    if (layer.attack > 0) gain.gain.linearRampToValueAtTime(peak, s + layer.attack);
+    if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
     else gain.gain.setValueAtTime(peak, s);
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
 

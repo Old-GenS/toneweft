@@ -277,6 +277,31 @@ describe('the checker', () => {
     ).toBe(true);
   });
 
+  it('accepts long rest repeats and rejects ones past the bar limit without expanding them', () => {
+    const long = parseSong(`${HEADER}\ntrack a role=lead\n| R*112 |`);
+    expect(long.ok && long.song.bars.length).toBe(112);
+    const most = parseSong(`${HEADER}\ntrack a role=lead\n| R*9999 |`);
+    expect(most.ok && most.song.bars.length).toBe(9999);
+    for (const body of ['| R*10000 |', '| R*1000000000 |', '| R*9999 | R*2 |', '{ R*5000 }*2']) {
+      expect(errorsFor(`track a role=lead\n${body}`).some((e) => e.includes('longer than 9999 bars'))).toBe(true);
+    }
+  });
+
+  it('keeps one copy of a group with a bad repeat count', () => {
+    for (const count of [0, 65, 1000000000]) {
+      expect(errorsFor(`track a role=lead\n{ C4/1 }*${count}\ntrack b role=bass\n| R |`)).toEqual([
+        expect.stringContaining(`invalid group repeat count in '}*${count}'`),
+      ]);
+    }
+  });
+
+  it('does not multiply nested groups without a limit', () => {
+    const depth = 8;
+    const errors = errorsFor(`track a role=lead\n${'{ '.repeat(depth)}C4/1${' }*64'.repeat(depth)}`);
+    expect(errors.some((e) => e.includes('nested'))).toBe(true);
+    expect(errors.some((e) => e.includes('longer than 9999 bars'))).toBe(true);
+  });
+
   it('rejects a directive past the last bar', () => {
     const result = parseSong(`${HEADER}\n@bar 9 tempo=90\ntrack a role=lead\n| C4/1 |`);
     expect(result.ok).toBe(false);

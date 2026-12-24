@@ -114,12 +114,14 @@ Variation draws one random number for pitch and one for volume per accepted play
 `pitchMul = (play.pitch ?? 1) * (1 + r*pitchPercent/100)` and
 `volMul = (play.volume ?? 1) * (1 + r*volPercent/100)`, where `r = random()*2 - 1`. The multipliers
 apply to every layer's start frequency, end frequency and volume. A random source that always
-returns 0.5 therefore means no variation.
+returns 0.5 therefore means no variation. A play with a `volume` of 0 or less is silent, but still
+counts towards the limit and returns `true`.
 
 ## Envelope
 
 For each layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
-to `vol` over `attack`; otherwise it is set to `vol` at `s`. It then ramps exponentially back to
+to `vol` over `attack` (over half of `dur` when `attack` is not shorter than `dur`); otherwise it is
+set to `vol` at `s`. It then ramps exponentially back to
 `0.0001` at `s + dur`, and the source stops at `s + dur + 0.05`.
 
 A tone sets its oscillator frequency to `from` at `s`, and if `to` differs, ramps exponentially to
