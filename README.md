@@ -182,7 +182,7 @@ instead of one per note.
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades one layer to a volume from 0 to 1. |
 | `getLayerVolume(layer)` | Returns the layer's current volume. |
 | `dispose()` | Stops timers, voices and beds, disconnects owned nodes and leaves the host context open. |
-| `bookOfflinePart(ctx, fromBar, toBar, preroll, layer?)` | Books the notes written in those bars (only `layer`'s tracks when given) into an `OfflineAudioContext`, the part's first bar at `preroll` seconds; `bakeCue()` uses it. |
+| `bookOfflinePart(ctx, fromBar, toBar, preroll, layer?)` | Books the notes written in those bars (only `layer`'s tracks when given) into an `OfflineAudioContext`, the part's first bar at `preroll` seconds; `bakeCue()` uses it. Await the promise it returns along with `ctx.startRendering()`: it rejects if some notes could not be booked. |
 | `song` | The loaded `Song`, or `null`. |
 | `timeline` | The loaded song's timeline, or `null`. |
 | `style` | The current style id. |

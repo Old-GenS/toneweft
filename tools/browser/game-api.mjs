@@ -278,7 +278,48 @@ try {
         }
       }
 
-      window.__checks = { routing, loop, loopHeader, loopVolumes, layers, dispose, disposePending, renderDisposes };
+      // The spec forbids suspend(0), which Chromium allows; and a booking that fails part-way must
+      // reject the render instead of hanging it or dropping notes silently.
+      async function renderWindows() {
+        const text = songText().split('\\n').map((line) => (line.startsWith('|') ? line + ' ' + line.slice(1).repeat(9) : line)).join('\\n');
+        const parsed = parseSong(text);
+        if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+        const suspend = OfflineAudioContext.prototype.suspend;
+        const schedule = Engine.prototype.scheduleNote;
+        const times = [];
+        OfflineAudioContext.prototype.suspend = function (time) {
+          times.push(time);
+          return time <= 0 ? Promise.reject(new DOMException('strict', 'InvalidStateError')) : suspend.call(this, time);
+        };
+        try {
+          const buffer = await renderSong(parsed.song, 'synthwave');
+          const data = buffer.getChannelData(0);
+          const windows = [];
+          for (let from = 0; from + 2 <= parsed.song.bars.length; from += 2) {
+            let max = 0;
+            for (let i = (from + 1) * 44100; i < (from + 2) * 44100; i += 1) max = Math.max(max, Math.abs(data[i]));
+            windows.push(+max.toFixed(3));
+          }
+          Engine.prototype.scheduleNote = function (note, ...rest) {
+            if (note.start >= 8) throw new Error('booking failed');
+            return schedule.call(this, note, ...rest);
+          };
+          const failure = await Promise.race([
+            renderSong(parsed.song, 'synthwave').then(() => 'rendered', (e) => e.message),
+            sleep(8000).then(() => 'hung'),
+          ]);
+          return {
+            check: 'render-windows',
+            pass: times.length > 0 && times.every((time) => time > 0) && windows.every((peak) => peak > 0.01) && failure === 'booking failed',
+            times, windows, failure,
+          };
+        } finally {
+          OfflineAudioContext.prototype.suspend = suspend;
+          Engine.prototype.scheduleNote = schedule;
+        }
+      }
+
+      window.__checks = { routing, loop, loopHeader, loopVolumes, layers, dispose, disposePending, renderDisposes, renderWindows };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -287,7 +328,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['routing', 'loop', 'loopHeader', 'loopVolumes', 'layers', 'dispose', 'disposePending', 'renderDisposes']) {
+  for (const name of ['routing', 'loop', 'loopHeader', 'loopVolumes', 'layers', 'dispose', 'disposePending', 'renderDisposes', 'renderWindows']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

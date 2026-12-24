@@ -58,8 +58,8 @@ function renderInPage(page, base, text, trim, rate) {
     engine.setStyle(style);
     engine.setTrim(${trim}, true);
     await engine.ready();
-    engine.bookOffline(ctx, (fraction) => { window.__progress = fraction; });
-    const buffer = await ctx.startRendering();
+    const booked = engine.bookOffline(ctx, (fraction) => { window.__progress = fraction; });
+    const [buffer] = await Promise.all([ctx.startRendering(), booked]);
     engine.dispose();
 
     // Loudness as BS.1770 defines it: K-weight each channel, then sum their mean squares.

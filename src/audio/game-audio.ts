@@ -143,7 +143,7 @@ export class GameAudio<Theme extends string = string> {
    * muted song costs as much CPU as a loud one; raising it carries on from the same place.
    */
   setMusicLevel(value: number): void {
-    this.musicLevel = value * value;
+    this.musicLevel = clampLevel(value) ** 2;
     if (!this.graph) return;
     const { ctx, musicBus } = this.graph;
     musicBus.gain.setTargetAtTime(this.musicGain * this.musicLevel, ctx.currentTime, 0.08);
@@ -152,7 +152,7 @@ export class GameAudio<Theme extends string = string> {
 
   /** Effects level, 0 to 1, on the same curve. */
   setSfxLevel(value: number): void {
-    this.sfxLevel = value * value;
+    this.sfxLevel = clampLevel(value) ** 2;
     if (!this.graph) return;
     const { ctx, sfxBus, sfxSend } = this.graph;
     sfxBus.gain.setTargetAtTime(this.sfxGain * this.sfxLevel, ctx.currentTime, 0.05);
@@ -196,7 +196,7 @@ export class GameAudio<Theme extends string = string> {
     engine.load(song);
     const bars = song.bars.filter((bar) => bar.number >= 1);
     if (loop) engine.setLoop(loop);
-    else if (!engine.loop) engine.setLoop({ fromBar: bars[0].number, toBar: bars[bars.length - 1].number });
+    else if (!engine.loop && bars.length > 0) engine.setLoop({ fromBar: bars[0].number, toBar: bars[bars.length - 1].number });
     engine.setLayerVolume(this.layer, this.intense ? 1 : 0);
     themeGain.gain.setValueAtTime(10 ** (gainDb / 20), ctx.currentTime);
     engine.play();
@@ -253,6 +253,11 @@ export class GameAudio<Theme extends string = string> {
 
     return { ctx, musicBus, sfxBus, sfxSend, themeGain, engine, player, owned };
   }
+}
+
+/** A level held to 0..1, so the squaring can't turn -1 into full level or 2 into four times it. */
+function clampLevel(value: number): number {
+  return Math.min(Math.max(value, 0), 1);
 }
 
 /** A hall made of decaying noise. */

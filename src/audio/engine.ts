@@ -596,8 +596,52 @@ export class Engine {
     if (drafts.size > 0) this.offlineBanked = true;
   }
 
-  /** @internal Books the loaded song for an offline render; used by `renderSong`. */
-  bookOffline(ctx: OfflineAudioContext, onProgress?: (fraction: number) => void): void {
+  /**
+   * Books an offline render in windows of RENDER_CHUNK seconds up to `length`. The first three are
+   * booked now; then the render pauses at each chunk boundary to book one more, so every note is
+   * booked at least RENDER_CHUNK ahead and a long song never holds every voice. (Pausing at time 0
+   * to book the third is not allowed by the Web Audio spec.) The promise resolves once everything is
+   * booked, and rejects if a window could not be; the render still runs to its end.
+   */
+  private async bookWindows(
+    ctx: OfflineAudioContext,
+    length: number,
+    book: (from: number, to: number) => void,
+    onProgress?: (fraction: number) => void,
+  ): Promise<void> {
+    book(-Infinity, RENDER_CHUNK * 2);
+    if (typeof ctx.suspend !== 'function') {
+      book(RENDER_CHUNK * 2, Infinity);
+      return;
+    }
+    const pauses: Promise<void>[] = [];
+    for (let k = 0; (k + 2) * RENDER_CHUNK < length; k += 1) {
+      const from = (k + 2) * RENDER_CHUNK;
+      const to = from + RENDER_CHUNK;
+      if (k === 0) {
+        book(from, to);
+        continue;
+      }
+      pauses.push(
+        ctx.suspend(k * RENDER_CHUNK).then(() => {
+          try {
+            book(from, to);
+            onProgress?.((k * RENDER_CHUNK) / length);
+          } finally {
+            // Without this a failed booking would leave the render paused for ever.
+            void ctx.resume();
+          }
+        }),
+      );
+    }
+    await Promise.all(pauses);
+  }
+
+  /**
+   * @internal Books the loaded song for an offline render; used by `renderSong`. The promise rejects
+   * if some notes could not be booked.
+   */
+  async bookOffline(ctx: OfflineAudioContext, onProgress?: (fraction: number) => void): Promise<void> {
     const timeline = this.timelineValue;
     if (!timeline) return;
     const duration = timeline.duration;
@@ -621,7 +665,7 @@ export class Engine {
     collect(0, RENDER_CHUNK);
     collect(RENDER_CHUNK, RENDER_CHUNK * 2);
     if (typeof ctx.suspend !== 'function') {
-      collect(RENDER_CHUNK * 2, duration);
+      collect(RENDER_CHUNK * 2, Infinity);
     } else {
       for (let k = 0; (k + 2) * RENDER_CHUNK < duration; k += 1) {
         collect((k + 2) * RENDER_CHUNK, (k + 3) * RENDER_CHUNK);
@@ -636,25 +680,7 @@ export class Engine {
       this.voices.clear();
     };
 
-    // Book the first windows now; then book one more each time the render reaches a chunk boundary,
-    // so every note is booked at least RENDER_CHUNK ahead and a long song never holds every voice.
-    book(0, RENDER_CHUNK);
-    book(RENDER_CHUNK, RENDER_CHUNK * 2);
-
-    if (typeof ctx.suspend !== 'function') {
-      book(RENDER_CHUNK * 2, duration);
-      return;
-    }
-
-    for (let k = 0; (k + 2) * RENDER_CHUNK < duration; k += 1) {
-      const from = (k + 2) * RENDER_CHUNK;
-      const to = (k + 3) * RENDER_CHUNK;
-      void ctx.suspend(k * RENDER_CHUNK).then(() => {
-        book(from, to);
-        onProgress?.((k * RENDER_CHUNK) / duration);
-        return ctx.resume();
-      });
-    }
+    await this.bookWindows(ctx, duration, book, onProgress);
   }
 
   /**
@@ -662,15 +688,16 @@ export class Engine {
    * `toBar`, timed so the part's first bar starts at `preroll` seconds. Notes a micro-timing offset
    * pulls early land in the preroll; release and reverb ring on after the part. Loops and the
    * crackle and air beds are left out. With `layer`, only that layer's tracks are booked.
-   * `bakeCue()` uses it for each intro, loop and ending stem.
+   * `bakeCue()` uses it for each intro, loop and ending stem. Await the promise along with the
+   * render: it rejects if some notes could not be booked.
    */
-  bookOfflinePart(
+  async bookOfflinePart(
     ctx: OfflineAudioContext,
     fromBar: number,
     toBar: number,
     preroll: number,
     layer?: string,
-  ): void {
+  ): Promise<void> {
     const song = this.songValue;
     const timeline = this.timelineValue;
     if (!song || !timeline) throw new Error('no song loaded');
@@ -712,19 +739,7 @@ export class Engine {
       }
     }
     this.prebookOfflineBanks(ctx, entries);
-    book(-Infinity, RENDER_CHUNK * 2);
-    if (typeof ctx.suspend !== 'function') {
-      book(RENDER_CHUNK * 2, Infinity);
-      return;
-    }
-    for (let k = 0; (k + 2) * RENDER_CHUNK < length; k += 1) {
-      const from = (k + 2) * RENDER_CHUNK;
-      const to = (k + 3) * RENDER_CHUNK;
-      void ctx.suspend(k * RENDER_CHUNK).then(() => {
-        book(from, to);
-        return ctx.resume();
-      });
-    }
+    await this.bookWindows(ctx, length, book);
   }
 
   play(): void {
@@ -1216,8 +1231,8 @@ export async function renderSong(
     engine.load(song);
     engine.setStyle(style);
     await engine.ready();
-    engine.bookOffline(ctx, onProgress);
-    const buffer = await ctx.startRendering();
+    const booked = engine.bookOffline(ctx, onProgress);
+    const [buffer] = await Promise.all([ctx.startRendering(), booked]);
     onProgress?.(1);
     return buffer;
   } finally {

@@ -54,6 +54,23 @@ try {
     audio.setSfxLevel(0); checks.sfxOff = audio.sfx('hit') === false;
     await audio.suspend(); const hidden = audio.state; await audio.resume();
     checks.suspends = hidden === 'suspended' && audio.state === 'running';
+    // Chromium stops updating a gain nothing plays into, so feed both buses silence while reading them.
+    const feed = audio.ctx.createConstantSource(); feed.offset.value = 0;
+    feed.connect(audio.musicBus); feed.connect(audio.sfxBus); feed.start();
+    const settled = async (value) => { audio.setMusicLevel(value); audio.setSfxLevel(value); await wait(900); return [audio.musicBus.gain.value, audio.sfxBus.gain.value]; };
+    const full = await settled(1); const over = await settled(2); const under = await settled(-1);
+    checks.clampsLevels = over.every((gain, i) => Math.abs(gain - full[i]) < 0.001) && under.every((gain) => Math.abs(gain) < 0.001);
+    feed.stop();
+    audio.setMusicLevel(1); audio.setSfxLevel(1);
+    // Songs with no numbered bar parse, so they must not stop init() or playMusic() with an error.
+    const head = song('Short', 'C4').split('track tune')[0];
+    checks.noNumberedBars = true;
+    for (const text of [head + 'track tune role=lead', head + 'pickup: /4\\ntrack tune role=lead\\n| C4/4 |']) {
+      const small = new GameAudio({ themes: { a: { song: text } }, sfx: 'sfx hit\\n  tone sine 440 dur=0.1 vol=0.1' });
+      small.playMusic('a');
+      try { await small.init(); } catch { checks.noNumberedBars = false; }
+      const { ctx } = small; small.dispose(); await ctx.close();
+    }
     audio.playMusic('menu'); audio.dispose();
     checks.disposes = !audio.ready && audio.engine === null;
     audio.playMusic('menu');

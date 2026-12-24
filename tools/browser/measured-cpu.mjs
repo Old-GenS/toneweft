@@ -54,9 +54,9 @@ try {
         await engine.ready();
         if (useWorklet && !engine.voiceKit.measuredWorklet) throw new Error('the measured worklet did not load');
         if (!useWorklet) engine.voiceKit.measuredWorklet = false;
-        engine.bookOffline(ctx);
+        const booked = engine.bookOffline(ctx);
         const started = performance.now();
-        await ctx.startRendering();
+        await Promise.all([ctx.startRendering(), booked]);
         const ms = performance.now() - started;
         engine.dispose();
         return ms;
