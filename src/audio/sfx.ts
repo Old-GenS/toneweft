@@ -38,9 +38,9 @@ interface Voice {
 
 const TAIL = 0.05;
 
-/** False for 0, negative and non-finite levels; Web Audio throws on NaN and Infinity. */
-function isAudible(level: number): boolean {
-  return level > 0 && Number.isFinite(level);
+/** False for 0, negative numbers, NaN and Infinity. */
+function isPositive(value: number): boolean {
+  return value > 0 && Number.isFinite(value);
 }
 
 export class Sfx {
@@ -148,7 +148,12 @@ export class Sfx {
     const sound = this.sounds.get(name);
     if (!sound) return false;
     const t = options.when ?? this.ctx.currentTime;
+    // Web Audio throws on these, and an endless time would block the sound's limit for good.
+    if (!Number.isFinite(t) || t < 0) return false;
     if (!this.accept(name, sound, t)) return false;
+    // Silent, so build nothing. Web Audio throws on NaN and Infinity, a negative volume would hold at
+    // full level (an exponential ramp can't cross zero), and a baked sound at pitch 0 never ends.
+    if (!isPositive(options.volume ?? 1) || !isPositive(options.pitch ?? 1)) return true;
 
     const variants = this.baked.get(name);
     if (variants) {
@@ -209,13 +214,11 @@ export class Sfx {
   }
 
   private playBuffer(buffer: AudioBuffer, out: AudioNode, t: number, options: SfxPlayOptions): void {
-    const volume = options.volume ?? 1;
-    if (!isAudible(volume)) return;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = options.pitch ?? 1;
     const gain = this.ctx.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = options.volume ?? 1;
     source.connect(gain);
     gain.connect(out);
     const nodes: AudioNode[] = [gain];
@@ -230,9 +233,6 @@ export class Sfx {
 
   private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number): void {
     const peak = layer.vol * volMul;
-    // Silent, so build nothing. A negative peak would hold at full level: an exponential ramp can't
-    // cross zero.
-    if (!isAudible(peak)) return;
     const s = t + layer.at;
     const end = s + layer.dur;
     const stop = end + TAIL;

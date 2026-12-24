@@ -131,20 +131,34 @@ try {
         return { check: 'shortAttack', pass: results.every((r) => r.during > 0.1 && r.after < 0.002), results };
       }
 
-      // Volume 0 or less, or not a finite number, is silence, live and baked, and still counts as a play.
+      // A volume or pitch of 0 or less, or not a finite number, is silence, live and baked, and still counts as a play.
       async function silent() {
         const results = [];
         for (const baked of [false, true]) {
-          for (const volume of [0, -1, NaN, Infinity]) {
+          for (const [option, value] of [0, -1, NaN, Infinity].flatMap((v) => [['volume', v], ['pitch', v]])) {
             const ctx = new OfflineAudioContext(1, 9600, 48000);
             const sfx = new Sfx(ctx, { destination: ctx.destination });
             sfx.load(bank(demoText));
             if (baked) await sfx.bake();
-            const played = sfx.play('hit', { when: 0, volume });
-            results.push({ baked, volume: String(volume), played, peak: peak(await ctx.startRendering()) });
+            const played = sfx.play('hit', { when: 0, [option]: value });
+            results.push({ baked, [option]: String(value), voices: sfx.voices.size, played, peak: peak(await ctx.startRendering()) });
           }
         }
-        return { check: 'silent', pass: results.every((r) => r.played === true && r.peak === 0), results };
+        return { check: 'silent', pass: results.every((r) => r.played === true && r.peak === 0 && r.voices === 0), results };
+      }
+
+      // A bad time drops the play without an error, and must not block the sound afterwards.
+      async function badTimes() {
+        const results = [];
+        for (const when of [NaN, Infinity, -1]) {
+          const ctx = new OfflineAudioContext(1, 9600, 48000);
+          const sfx = new Sfx(ctx, { destination: ctx.destination });
+          sfx.load(bank(demoText));
+          let played;
+          try { played = sfx.play('hit', { when }); } catch (e) { played = e.name; }
+          results.push({ when: String(when), played, next: sfx.play('hit', { when: 0 }) });
+        }
+        return { check: 'badTimes', pass: results.every((r) => r.played === false && r.next === true), results };
       }
 
       async function vary() {
@@ -197,7 +211,7 @@ try {
         };
       }
 
-      window.__checks = { names, output, reverb, limits, shortAttack, silent, vary, dispose, load };
+      window.__checks = { names, output, reverb, limits, shortAttack, silent, badTimes, vary, dispose, load };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -206,7 +220,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['names', 'output', 'reverb', 'limits', 'shortAttack', 'silent', 'vary', 'dispose', 'load']) {
+  for (const name of ['names', 'output', 'reverb', 'limits', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {
