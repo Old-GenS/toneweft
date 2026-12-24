@@ -93,9 +93,9 @@ try {
         engine.load(song);
         engine.setStyle(song.meta.style);
         await engine.ready();
-        engine.bookOffline(ctx);
+        const booked = engine.bookOffline(ctx);
         const started = performance.now();
-        await ctx.startRendering();
+        await Promise.all([ctx.startRendering(), booked]);
         const ms = performance.now() - started;
         engine.dispose();
         return { ms, seconds };

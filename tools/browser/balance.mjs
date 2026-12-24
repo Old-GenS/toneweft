@@ -144,8 +144,8 @@ function render(base, style) {
         lowChannel.set(i, tracks.length + 2 + k);
       });
       merger.connect(ctx.destination);
-      engine.bookOffline(ctx);
-      const buffer = await ctx.startRendering();
+      const booked = engine.bookOffline(ctx);
+      const [buffer] = await Promise.all([ctx.startRendering(), booked]);
 
       const db = (v) => (v > 1e-7 ? 20 * Math.log10(v) : -120);
       ${gatedLoudness.toString()}

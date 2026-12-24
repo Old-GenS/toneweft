@@ -124,8 +124,8 @@ function measure(text, style, trims) {
     const engine = new Engine(ctx, { destination: split, meters: false });
     engine.load(parsed.song); engine.setStyle(style); engine.setTrim(trim, true);
     await engine.ready();
-    engine.bookOffline(ctx);
-    const buf = await ctx.startRendering();
+    const booked = engine.bookOffline(ctx);
+    const [buf] = await Promise.all([ctx.startRendering(), booked]);
     engine.dispose();
     const l = buf.getChannelData(0), r = buf.getChannelData(1);
     // BS.1770 sums the channels' mean squares: one signal whose square is l^2 + r^2.

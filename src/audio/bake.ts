@@ -96,13 +96,17 @@ export async function bakeCue(song: Song, options: BakeOptions = {}): Promise<Ba
         meters: false,
         reverbMaxSeconds: quality.reverbMaxSeconds,
       });
-      engine.load(song);
-      engine.setStyle(style);
-      engine.setTrim(options.trim ?? 0, true);
-      await engine.ready();
-      engine.bookOfflinePart(ctx, part.fromBar, part.toBar, plan.preroll, layer);
-      const buffer = await ctx.startRendering();
-      engine.dispose();
+      let buffer: AudioBuffer;
+      try {
+        engine.load(song);
+        engine.setStyle(style);
+        engine.setTrim(options.trim ?? 0, true);
+        await engine.ready();
+        const booked = engine.bookOfflinePart(ctx, part.fromBar, part.toBar, plan.preroll, layer);
+        [buffer] = await Promise.all([ctx.startRendering(), booked]);
+      } finally {
+        engine.dispose();
+      }
       fadeTail(buffer);
       stems[layer] = buffer;
       bytes += buffer.length * buffer.numberOfChannels * 4;
