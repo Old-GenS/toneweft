@@ -131,17 +131,17 @@ try {
         return { check: 'shortAttack', pass: results.every((r) => r.during > 0.1 && r.after < 0.002), results };
       }
 
-      // Volume 0 or less is silence, live and baked, and still counts as a play.
+      // Volume 0 or less, or not a finite number, is silence, live and baked, and still counts as a play.
       async function silent() {
         const results = [];
         for (const baked of [false, true]) {
-          for (const volume of [0, -1]) {
+          for (const volume of [0, -1, NaN, Infinity]) {
             const ctx = new OfflineAudioContext(1, 9600, 48000);
             const sfx = new Sfx(ctx, { destination: ctx.destination });
             sfx.load(bank(demoText));
             if (baked) await sfx.bake();
             const played = sfx.play('hit', { when: 0, volume });
-            results.push({ baked, volume, played, peak: peak(await ctx.startRendering()) });
+            results.push({ baked, volume: String(volume), played, peak: peak(await ctx.startRendering()) });
           }
         }
         return { check: 'silent', pass: results.every((r) => r.played === true && r.peak === 0), results };
