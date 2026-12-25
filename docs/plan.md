@@ -219,7 +219,7 @@ Key properties:
 - No optional radio metadata headers.
 - No headroom or layer-balance game checks yet.
 - `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-- Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
+- Sound effects are one-shots only: no sample playback or spatial pan.
 - `src/index.ts` exports the current core and the game API types; there is no separate facade.
 
 ## 7. Target game: Emberfall
@@ -509,8 +509,9 @@ It installs Toneweft from npm. The original steps:
 - **Double master chain:** Toneweft has its own compressor/limiter. Emberfall has a master chain.
   Make Toneweft's final stage optional and use the game's chain.
 - **SFX scope:** Toneweft now has one-shot synthesized sound effects in a separate `.sfx` format
-  and `Sfx` player (section 17). It still does not own a full game SFX system: sample playback,
-  spatial audio and music ducking stay in the host game.
+  and `Sfx` player (section 17). It still does not own a full game SFX system: sample playback
+  and spatial audio stay in the host game. Music ducking and theme crossfades moved into
+  `GameAudio` (2026-12-25), because every game with a victory sting or a voice line needs them.
 - **Radio drift:** Drumline Radio remains a separate app. Cherry-pick generic engine fixes when
   useful; do not try to keep both products in lockstep.
 - **Package publishing:** `toneweft` is on npm. Hosts install an exact version; a change that breaks

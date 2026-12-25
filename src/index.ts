@@ -24,7 +24,7 @@ export type { BakedPlayOptions, BakedPlayerOptions, BakedStopOptions } from './a
 export { AUDITION_PHRASES, instrumentCatalog } from './audio/catalog';
 export type { CatalogEntry, Family, InstrumentUse } from './audio/catalog';
 export { GameAudio } from './audio/game-audio';
-export type { GameAudioOptions, GameTheme } from './audio/game-audio';
+export type { GameAudioOptions, GameMusicOptions, GameSfxOptions, GameTheme } from './audio/game-audio';
 export { PATCH_LOUDNESS } from './audio/patch-levels';
 export { volumeForLoudness } from './audio/loudness';
 export { Sfx } from './audio/sfx';
