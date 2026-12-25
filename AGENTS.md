@@ -114,8 +114,8 @@ Toneweft does **not** own:
 - an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
 - a song library
 - song-generation/arranger scripts
-- a full game SFX system beyond one-shot synthesized sounds: sample playback, spatial audio and
-  music ducking stay in the host game
+- a full game SFX system beyond one-shot synthesized sounds: sample playback and spatial audio stay in
+  the host game (`GameAudio` ducks the music and crossfades themes)
 
 Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
 this repo.
@@ -153,7 +153,7 @@ Current known limitations, in priority order:
 
 1. No custom style registration and no built-in dark-fantasy style.
 2. `renderSong()` needs `OfflineAudioContext`, so it is browser-only.
-3. Sound effects are one-shots only: no sample playback, spatial pan or music ducking.
+3. Sound effects are one-shots only: no sample playback or spatial pan.
 
 ## Next milestone
 

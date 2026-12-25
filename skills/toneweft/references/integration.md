@@ -9,7 +9,9 @@ const audio = new GameAudio({ themes: { menu: { song: menuText }, fight: { song:
 audio.playMusic('menu');         // remembered until init()
 await audio.init();              // from a click or key press
 audio.playMusic('fight', true);  // with the boss layer
-audio.sfx('hit');
+audio.playMusic('menu', false, { crossfade: 2 });  // or crossfadeSeconds for every change; default is a cut
+audio.sfx('hit', { pitch: 1.2, volume: 0.8 });     // raise pitch for combos instead of writing more sounds
+audio.sfx('victory', { duck: true });              // music drops while it plays; duckMusic(seconds) for voice lines
 ```
 
 Do not copy a mixer class from another game. For a game that already has its own `AudioContext`,

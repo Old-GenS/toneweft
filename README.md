@@ -479,12 +479,26 @@ const audio = new GameAudio({
 audio.playMusic('menu');          // remembered until init()
 button.onclick = () => audio.init();
 audio.playMusic('fight', true);   // with the boss layer; setIntensity(false) fades it out
+audio.playMusic('menu', false, { crossfade: 2 });   // fade over; default crossfadeSeconds, else a cut
 audio.sfx('hit');
+audio.sfx('coin', { pitch: 1.5, volume: 0.6 });     // also `when`, as in Sfx.play()
+audio.sfx('victory', { duck: true });               // turn the music down while it plays
+audio.duckMusic(3);               // or for 3 s, under a voice line
 audio.setMusicLevel(0.5);         // 0 pauses the engine, so muted music costs no CPU
 await audio.suspend();            // hidden page; resume() carries on
 ```
 
-`engine`, `player`, `musicBus`, `sfxBus` and `counts` are there for tests and metering. To build your
+- **Crossfades** are off unless you ask: set `crossfadeSeconds` for the whole game or `crossfade` on one
+  `playMusic()` call (`crossfade: 0` cuts). They need a second engine: `crossfadeSeconds` builds it
+  in `init()`, while a game that only uses `crossfade` freezes for 0.2 s or more at its first one. Two
+  songs play while a fade lasts, so keep fades short on phones. Going back to a theme that is still fading out
+  picks it up where it is; any other theme starts from the top.
+- **Ducking** drops the music by `duckDb` (default -9) and brings it back over 0.6 s. Overlapping
+  ducks join up instead of adding.
+- A rising sound needs one block, not one per step: play it with a higher `pitch` each time.
+
+`engine`, `player`, `musicBus`, `sfxBus` and `counts` are there for tests and metering; read `engine`
+afresh each time, because a crossfade changes which one plays. To build your
 own mixer instead, create the `AudioContext` and music bus in the host, resume the context on the first user gesture,
 and route the engine into the bus. Keep SFX on a separate bus.
 
@@ -567,7 +581,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run bench:target` | Opens the target-machine measurement page (`tools/bench/target.html`) for render capacity/underruns. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
-| `npm run check:game-audio` | Browser check of `GameAudio`: themes, boss layer, mute, effects, suspend and dispose. |
+| `npm run check:game-audio` | Browser check of `GameAudio`: themes, crossfades, boss layer, mute, effects, ducking, suspend and dispose. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |
