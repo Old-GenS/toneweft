@@ -25,6 +25,7 @@ try {
     try {
       const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
       const { Engine, renderSong } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
+      const { bakeCue } = await import(${JSON.stringify(base + 'src/audio/bake.ts')});
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
       function songText(options) {
@@ -252,7 +253,7 @@ try {
         return result;
       }
 
-      // renderSong() must dispose its engine, after a good render and after a failed one.
+      // renderSong() and bakeCue() must dispose their engines, after a good render and a failed one.
       async function renderDisposes() {
         const parsed = parseSong(songText());
         const original = Engine.prototype.dispose;
@@ -267,10 +268,14 @@ try {
           let threw = false;
           try { await renderSong(parsed.song, 'synthwave'); } catch (e) { threw = e.message === 'render failed'; }
           const afterFailure = disposed;
+          const cue = parseSong(songText({ loopHeader: true })).song;
+          let bakeThrew = false;
+          try { await bakeCue(cue); } catch (e) { bakeThrew = e.message === 'render failed'; }
+          const afterBakeFailure = disposed;
           return {
             check: 'render-disposes',
-            pass: peak > 0.01 && afterRender === 1 && threw && afterFailure === 2,
-            peak, afterRender, threw, afterFailure,
+            pass: peak > 0.01 && afterRender === 1 && threw && afterFailure === 2 && bakeThrew && afterBakeFailure === 3,
+            peak, afterRender, threw, afterFailure, bakeThrew, afterBakeFailure,
           };
         } finally {
           Engine.prototype.dispose = original;
