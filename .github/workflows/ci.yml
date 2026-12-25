@@ -23,3 +23,24 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+
+  # The checks that measure real audio, in the runner's own Edge or Chrome. Each runs as its own job,
+  # so they take about a minute together and one failure doesn't hide another.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [sfx, game-api, game-audio, bake]
+        attempt: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Ubuntu 24.04 blocks the unprivileged user namespaces Chromium's sandbox needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run check:${{ matrix.check }}
