@@ -42,6 +42,7 @@ npm run check:late                   # scheduler late-note browser check
 npm run check:clicks                 # every measured patch across its range: no clicks
 npm run check:cut                    # cut/fade browser check
 npm run check:measured-cpu           # measured voice-bank parity/CPU browser check
+npm run song-cpu -- <song> --tracks   # CPU to play a song, per layer and track
 npm run bench:playback -- --compare tools/bench/baseline.json  # offline fixture benchmark
 npm run bench:realtime -- --fixture carol-5  # live browser CPU/rAF benchmark
 npm run bench:target                 # page for benchmarking on a target machine

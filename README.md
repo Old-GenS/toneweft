@@ -581,6 +581,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run bench:target` | Opens the target-machine measurement page (`tools/bench/target.html`) for render capacity/underruns. |
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
+| `npm run song-cpu -- <song> [--tracks] [--fallback]` | What a song costs to play with the current engine, as a share of one CPU core, per layer and track. |
 | `npm run check:game-audio` | Browser check of `GameAudio`: themes, crossfades, boss layer, mute, effects, ducking, suspend and dispose. |
 | `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |
 | `npm run check:audition` | Browser check of the audition page. |

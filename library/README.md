@@ -30,7 +30,12 @@ A label file says only what the song can't: key, tempo, loop, style and layers a
 5. A set names only pieces that exist.
 6. A game gets copies of the pieces it picks. It never depends on the library at run time, so an
    update here can't change a shipped game.
-7. A set may share a short motif between its pieces, but each must make sense without the others.
+7. Keep it light: games need the CPU. Measure with `npm run song-cpu -- <song> --tracks` before a piece
+   goes in, on one machine for the whole library, and aim for about what The Ninth Bell costs, or less. What costs
+   most is notes that overlap, so give fast parts an instrument with a short tail and few oscillators,
+   and avoid `string-section` for them. Use measured instruments (`toneweft report` lists them) only for
+   sparse parts: they are several times dearer in browsers without AudioWorklet.
+8. A set may share a short motif between its pieces, but each must make sense without the others.
 
 Check a piece with `npx toneweft check library/pieces` and
 `npx toneweft balance library/pieces/<name>.song`, then have a person listen before it goes in a set.
