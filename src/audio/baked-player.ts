@@ -8,7 +8,11 @@ export interface BakedPlayerOptions {
   destination?: AudioNode;
   /** Include Toneweft's compressor, limiter and soft clip; defaults to true. */
   masterChain?: boolean;
-  /** How far ahead loop passes are booked, in seconds; defaults to 1. */
+  /**
+   * How far ahead loop passes are booked, in seconds; defaults to 5. The next pass is always booked
+   * as soon as one starts, so a page that freezes keeps its music for this long or a whole loop,
+   * whichever is more.
+   */
   lookahead?: number;
 }
 
@@ -29,7 +33,7 @@ interface Session {
   gain: GainNode;
   layerGains: Map<string, GainNode>;
   sources: Set<AudioBufferSourceNode>;
-  /** The loop passes booked so far, by pass index. */
+  /** The loop passes booked and not yet over, by pass index. */
   passes: Map<number, AudioBufferSourceNode[]>;
   /** Context time of the first loop pass's first bar. */
   loopStart: number;
@@ -62,7 +66,7 @@ export class BakedPlayer {
 
   constructor(ctx: BaseAudioContext, options: BakedPlayerOptions = {}) {
     this.ctx = ctx;
-    this.lookahead = options.lookahead ?? 1;
+    this.lookahead = options.lookahead ?? 5;
     this.input = ctx.createGain();
     this.volumeGain = ctx.createGain();
     this.owned.push(this.input, this.volumeGain);
@@ -153,9 +157,7 @@ export class BakedPlayer {
     const index = now < session.loopStart ? 0 : Math.floor((now - session.loopStart) / length) + 1;
     const boundary = session.loopStart + index * length;
     for (const [pass, sources] of session.passes) {
-      if (pass < index) continue;
-      for (const source of sources) source.stop();
-      session.passes.delete(pass);
+      if (pass >= index) this.cancelPass(session, pass, sources);
     }
     session.stopping = true;
     session.endsNaturally = true;
@@ -216,13 +218,33 @@ export class BakedPlayer {
     this.onEnded = null;
   }
 
-  // Books every loop pass that starts within the lookahead.
+  // Drops a pass that hasn't started. It is forgotten at once rather than when it ends, because the
+  // browser may not report that until the time it was booked for.
+  private cancelPass(session: Session, pass: number, sources: AudioBufferSourceNode[]): void {
+    for (const source of sources) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      session.sources.delete(source);
+    }
+    session.passes.delete(pass);
+  }
+
+  // Books every loop pass that starts within the lookahead, and always the one after what is playing.
   private book(): void {
     const session = this.session;
     if (!session || session.stopping || session.done) return;
     const now = this.ctx.currentTime;
     const length = session.cue.loop.seconds;
-    while (session.loopStart + session.nextPass * length - session.cue.preroll < now + this.lookahead) {
+    const startOf = (pass: number): number => session.loopStart + pass * length - session.cue.preroll;
+    for (const pass of session.passes.keys()) {
+      if (startOf(pass + 1) < now) session.passes.delete(pass);
+    }
+    while (
+      session.nextPass === 0 ||
+      startOf(session.nextPass - 1) <= now ||
+      startOf(session.nextPass) < now + this.lookahead
+    ) {
       const at = session.loopStart + session.nextPass * length;
       session.passes.set(session.nextPass, this.startPart(session, session.cue.loop, at));
       session.nextPass += 1;
@@ -263,6 +285,10 @@ export class BakedPlayer {
     param.cancelScheduledValues(now);
     param.setValueAtTime(param.value, now);
     param.linearRampToValueAtTime(0, now + seconds);
+    for (const [pass, sources] of session.passes) {
+      const start = session.loopStart + pass * session.cue.loop.seconds - session.cue.preroll;
+      if (start > now + seconds) this.cancelPass(session, pass, sources);
+    }
     for (const source of session.sources) source.stop(now + seconds);
     this.fading.add(session);
     if (session.sources.size === 0) this.finish(session);

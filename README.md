@@ -448,7 +448,7 @@ chain, and the player runs one master chain over their sum. The crackle and air 
 
 | `BakedPlayer` member | What it does |
 | --- | --- |
-| `new BakedPlayer(ctx, options?)` | `destination` (default `ctx.destination`), `masterChain` (default `true`), `lookahead` seconds (default 1). |
+| `new BakedPlayer(ctx, options?)` | `destination` (default `ctx.destination`), `masterChain` (default `true`), `lookahead` seconds (default 5): music plays on through a frozen page for this long or a whole loop, whichever is more. |
 | `play(cue, { crossfade? })` | Plays the intro (if any), then repeats the loop. A playing cue is cut quickly, or crossfaded over `crossfade` seconds. |
 | `stop({ ending?, fadeSeconds? })` | With `ending`, finishes the current pass and plays the ending (or just stops at the end of the pass when there is none); otherwise fades out from now (default 0.03 s). |
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades a layer from 0 to 1; the volume holds for later cues with that layer. |

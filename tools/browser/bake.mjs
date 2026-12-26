@@ -147,6 +147,43 @@ try {
     console.log(JSON.stringify(result ?? { check: cue.name, pass: false, error: 'no result' }));
   }
 
+  // A game that freezes its page across a loop point (a level load) must keep its music, and passes
+  // that are over must not pile up.
+  const freeze = await b.ev(`(async () => {
+    try {
+      const T = await import(${JSON.stringify(base + 'src/index.ts')});
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const seconds = 3, preroll = 0.05;
+      const tone = ctx.createBuffer(1, Math.ceil((seconds + preroll) * ctx.sampleRate), ctx.sampleRate);
+      const data = tone.getChannelData(0);
+      for (let i = 0; i < data.length; i += 1) data[i] = 0.2 * Math.sin((2 * Math.PI * 220 * i) / ctx.sampleRate);
+      const cue = { title: 'freeze', preroll, layers: ['base'], intro: null, ending: null, loop: { name: 'loop', seconds, stems: { base: tone } } };
+      const starts = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0) { starts.push(offset); return start.call(this, when, offset); };
+      const player = new T.BakedPlayer(ctx, { masterChain: false });
+      try {
+        player.play(cue);
+        await wait(1500);
+        for (const until = performance.now() + 2500; performance.now() < until;);
+        await wait(300);
+        const late = Math.max(...starts);
+        const kept = player.session.passes.size;
+        return { check: 'freeze', pass: starts.length >= 2 && late === 0 && kept <= 4, passes: starts.length, lateSeconds: +late.toFixed(2), kept };
+      } finally {
+        AudioBufferSourceNode.prototype.start = start;
+        player.dispose();
+        await ctx.close();
+      }
+    } catch (e) {
+      return { error: String(e && e.stack || e) };
+    }
+  })()`);
+  if (!freeze || freeze.pass !== true) ok = false;
+  console.log(JSON.stringify(freeze ?? { check: 'freeze', pass: false, error: 'no result' }));
+
   // A baked cue with a non-zero trim must not fade in: compare stems baked at trim 0 and trim -6.
   const trim = await b.ev(`(async () => {
     try {
