@@ -1,0 +1,22 @@
+{
+  "use": [
+    "menu",
+    "explore",
+    "battle",
+    "boss",
+    "victory",
+    "defeat",
+    "story",
+    "shop"
+  ],
+  "mood": [
+    "mournful",
+    "ominous",
+    "tense",
+    "heroic",
+    "calm",
+    "playful",
+    "mysterious",
+    "urgent"
+  ]
+}

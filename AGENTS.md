@@ -86,6 +86,7 @@ src/index.ts  public exports
 src/demo.ts   browser demo
 bin/          `toneweft` command (plain ESM, loads dist/cli.js)
 examples/     demo song and demonstration sounds
+library/      trial music library: pieces, labels and sets (not shipped; read library/README.md first)
 tests/        unit tests and fixture song
 docs/         overview, plan, song and sfx formats, workflow, measured instruments, patch levels,
               song levels and its example CI workflow
@@ -112,7 +113,7 @@ Toneweft does **not** own:
 
 - a full app UI, dial, playlist, jukebox or PWA
 - an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
-- a song library
+- a song library: `library/` is a trial that will become its own package, never part of this one
 - song-generation/arranger scripts
 - a full game SFX system beyond one-shot synthesized sounds: sample playback and spatial audio stay in
   the host game (`GameAudio` ducks the music and crossfades themes)
