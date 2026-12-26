@@ -1,0 +1,13 @@
+{
+  "use": [
+    "boss"
+  ],
+  "mood": [
+    "urgent",
+    "ominous"
+  ],
+  "energy": {
+    "base": 4,
+    "boss": 5
+  }
+}

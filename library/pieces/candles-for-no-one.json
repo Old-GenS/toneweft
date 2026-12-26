@@ -1,0 +1,13 @@
+{
+  "use": [
+    "menu",
+    "story"
+  ],
+  "mood": [
+    "mournful",
+    "mysterious"
+  ],
+  "energy": {
+    "base": 1
+  }
+}

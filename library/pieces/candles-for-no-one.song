@@ -1,0 +1,59 @@
+# Dark fantasy, title screen. A bell alone with the set's motif (E G F# B), a choir answering,
+# then the cello, before it empties out again. No drums: a menu is heard for a long time.
+title: Candles for No One
+composer: SZ and AI
+about: A title screen for a dark world, with a bell, a choir and a lone cello.
+year: 2026
+source: original
+category: originals
+style: orchestral
+key: E minor
+tempo: 63
+time: 3/4
+loop: 1-20
+
+# chords: Em Bm/D G/B Am Em C Am B7 C G/B Am Em F B7 Em Bm/D C Am Bsus4 B7
+# ok @18 cello G4: passing down from A to F#
+
+track cello role=lead inst=bank:cello vol=0.85
+| R | R | R | R |
+| R | R | R | R |
+| v=82 E4/2 G4/4 | G4/2 D4/4 | v=88 C4/2 E4/4 | B3/2. | v=94 A3/2 C4/4 | D#4/2 F#4/4 |
+| v=90 E4/2. | R | v=80 r/4 C4/4 E4/4 | v=88 A4/2 G4/4 | v=80 F#4/2 E4/4 | v=72 D#4/2 r/4 |
+
+track bell role=counter inst=bank:fm-bells vol=0.5 pan=-0.2
+| v=90 E5/2 G5/4 | F#5/2. | v=84 B4/2. | v=64 r/2 C5/4 |
+| R | R | v=62 r/2 E5/4 | r/4 D#5/2 |
+| R | R | v=60 r/2 A5/4 | v=64 G5/2 B5/4 | R | v=60 r/2 F#5/4 |
+| v=84 E5/2 G5/4 | F#5/2. | v=76 G5/2. | v=66 E5/2. | R | v=58 r/2 D#5/4 |
+
+# The big bell, far away
+track toll role=chords inst=bank:fm-bells vol=0.42 pan=0.2
+| v=80 E3/2. | R | R | R |
+| E3/2. | R | R | R |
+| v=72 C3/2. | R | R | E3/2. | R | R |
+| v=84 E3/2. | R | R | R | v=70 B2/2. | R |
+
+track sopranos role=lead2 inst=bank:choir-ooh vol=0.46 pan=0.15
+| R | R | R | R |
+| v=80 B4/2 E5/4 | v=88 G5/2 E5/4 | C5/2 A4/4 | v=78 B4/2. |
+| R | R | R | R | v=84 C5/2 F5/4 | D#5/2 B4/4 |
+| v=88 B4/2 E5/4 | D5/2. | C5/2 G4/4 | A4/2 C5/4 | v=78 B4/2. | v=68 A4/2. |
+
+track choir role=pad inst=bank:choir-aah vol=0.5
+| v=64 [G3 B3 E4]/2. | [F#3 B3 D4]/2. | [G3 B3 D4]/2. | [A3 C4 E4]/2. |
+| v=74 [G3 B3 E4]/2. | [G3 C4 E4]/2. | [A3 C4 E4]/2. | [F#3 A3 D#4]/2. |
+| v=78 [G3 C4 E4]/2. | [G3 B3 D4]/2. | [A3 C4 E4]/2. | [G3 B3 E4]/2. | v=86 [A3 C4 F4]/2. | [F#3 A3 D#4]/2. |
+| v=84 [G3 B3 E4]/2. | [F#3 B3 D4]/2. | v=78 [G3 C4 E4]/2. | [A3 C4 E4]/2. | v=70 [F#3 B3 E4]/2. | v=62 [F#3 A3 D#4]/2. |
+
+track basses role=bass inst=bank:low-strings vol=0.36
+| R | R | R | R |
+| v=72 E2/2. | C2/2. | A1/2. | B1/2. |
+| v=78 C2/2. | B1/2. | A1/2. | E2/2. | v=86 F1/2. | B1/2. |
+| v=84 E2/2. | D2/2. | C2/2. | A1/2. | v=74 B1/2. | v=64 B1/2 r/4 |
+
+track harp role=arp inst=bank:concert-harp vol=0.64 pan=0.3
+| R | R | R | R |
+| v=66 E3/4 B3/4 G4/4 | C3/4 G3/4 E4/4 | A2/4 E3/4 C4/4 | B2/4 F#3/4 D#4/4 |
+| v=72 C3/8 G3 C4 E4 C4 G3 | B2/8 G3 B3 D4 B3 G3 | A2/8 E3 A3 C4 A3 E3 | E3/8 B3 E4 G4 E4 B3 | v=80 F2/8 C3 F3 A3 C4 F4 | B2/8 F#3 A3 D#4 A3 F#3 |
+| v=74 E3/8 B3 E4 G4 E4 B3 | D3/8 B3 D4 F#4 D4 B3 | v=68 C3/4 G3/4 E4/4 | A2/4 E3/4 C4/4 | R | R |
