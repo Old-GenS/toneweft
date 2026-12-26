@@ -39,8 +39,8 @@ Commands:
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
-  bake <song|dir> [--out <dir>]          Save game cues (songs with loop:) as audio files, one per
-        [--mono] [--bitrate <kbps>]      layer, for a shipped game to play with loadBakedCue();
+  bake <song|dir> [--out <dir>]          Save a game's songs as audio files beside them, one per
+        [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking

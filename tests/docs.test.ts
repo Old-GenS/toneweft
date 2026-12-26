@@ -64,23 +64,32 @@ describe('docs coverage', () => {
     }
   });
 
-  it('documents the Sfx API and the sfx tools', () => {
-    const readme = read('README.md');
-    expect(readme).toContain('npx toneweft sfx');
-    const start = readme.indexOf('## Sound effects');
-    expect(start).toBeGreaterThan(-1);
-    const end = readme.indexOf('\n## ', start + 1);
-    const section = readme.slice(start, end === -1 ? undefined : end);
-    for (const word of ['Sfx', 'load', 'play', 'has', 'names', 'dispose', 'disposed']) {
-      expect(section).toContain(word);
-    }
-    for (const script of ['check:sfx', 'sfx']) {
-      expect(readme).toContain(`npm run ${script}`);
-    }
-    expect(read('skills/toneweft/SKILL.md')).toContain('npx toneweft sfx');
+  it('has one page for games that names every GameAudio member and option', () => {
+    const page = read('docs/games.md');
+    expect(page.split('\n').length).toBeLessThan(130);
+    const source = read('src/game/game-audio.ts');
+    const options = source.slice(source.indexOf('interface GameAudioOptions'), source.indexOf('const OPTIONS'));
+    const names = [
+      ...[...options.matchAll(/^  (\w+)\?:/gm)].map((match) => match[1]),
+      ...[...source.matchAll(/^  (?:async |get |readonly )?([a-z]\w*)(?:\(|: Record)/gm)].map((match) => match[1]),
+    ].filter((name) => name !== 'constructor');
+    expect(names.length).toBeGreaterThan(25);
+    expect(names.filter((name) => !page.includes(`\`${name}`) && !page.includes(`audio.${name}(`))).toEqual([]);
+    expect(JSON.parse(read('package.json')).files).toEqual(expect.arrayContaining(['docs/games.md', 'starter.sfx']));
+  });
 
-    const reference = read('skills/toneweft/references/sfx.md');
-    const example = reference.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
+  it('has no doc that sends anyone to a removed way of playing game audio', () => {
+    const removed = /\b(BakedPlayer|loadBakedCue|STARTER_SFX|parseSfx|new Sfx|baked-files\.md|bakeCue)\b/;
+    const docs = ['README.md', 'docs/games.md', 'docs/overview.md', 'docs/workflow.md', 'docs/sfx-format.md', 'docs/song-format.md',
+      'skills/toneweft/SKILL.md', 'skills/toneweft/references/integration.md', 'skills/toneweft/references/sfx.md', 'bin/toneweft.mjs'];
+    expect(docs.filter((path) => removed.test(read(path)))).toEqual([]);
+  });
+
+  it('documents the sfx tools', () => {
+    const readme = read('README.md');
+    for (const text of ['npx toneweft sfx', 'npm run check:sfx', 'npm run sfx']) expect(readme).toContain(text);
+    expect(read('skills/toneweft/SKILL.md')).toContain('npx toneweft sfx');
+    const example = read('skills/toneweft/references/sfx.md').match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
     const parsed = parseSfx(example);
     expect(parsed.ok ? [] : parsed.errors).toEqual([]);
   });

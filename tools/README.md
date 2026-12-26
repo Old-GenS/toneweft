@@ -72,7 +72,7 @@ npm run check:sfx
 npm run sfx -- examples/demo.sfx
 ```
 
-`check:sfx` is a browser check of the `Sfx` player: names and lookup, audible output, the reverb
+`check:sfx` is a browser check of the sound-effect player: names and lookup, audible output,
 send, drop-not-steal limits, pitch and volume variation, disposal and bank replacement. It prints
 one JSON line per sub-check and a final `{ "ok": true|false }`.
 
@@ -177,8 +177,8 @@ The options and `ffmpeg` arguments are in `browser/render-options.mjs`, tested b
 npm run bake -- examples --out tmp/baked
 ```
 
-Saves game cues as audio files, the same as `npx toneweft bake` ([docs/baked-files.md](../docs/baked-files.md)):
-it bakes each song in a fresh page at `full` quality, encodes every part and layer, and writes the
+Saves a game's songs as audio files, the same as `npx toneweft bake` ([docs/games.md](../docs/games.md)):
+it renders each song in a fresh page with `src/game/bake.ts`, encodes every part and layer, and writes the
 manifest last. `browser/bake-options.mjs` holds its options, manifest and change check, tested by
 `tests/bake-files.test.mjs`. `BAKE_TIMEOUT` sets the seconds one song may take (600).
 
@@ -254,9 +254,12 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
   volumes on every tick, a boss layer fades off and on, and `dispose()` silences the engine and
   ignores later calls. It prints one JSON line per sub-check and a final `{ "ok": true|false }`:
   `npm run check:game-api`.
-- **game-audio:** the shared game mixer, `GameAudio`: themes, boss layer, mute, effects, suspend and
-  dispose, measured on its buses: `npm run check:game-audio`.
-- **sfx-api:** loads the demo bank and checks names and lookup, audible output, the reverb send,
+- **game-audio:** runs a whole game's audio twice, on live songs and on baked files, and measures its buses:
+  songs, crossfades, boss layer, mute, effects, ducking, dispose and the messages for mistakes:
+  `npm run check:game-audio` (add `-- live` or `-- files` for one).
+- **game-cpu:** renders `GameAudio` with a baked song and ten sounds a second next to the same job written by
+  hand with plain Web Audio, and fails if it costs more: `npm run check:game-cpu`.
+- **sfx-api:** loads the demo bank and checks names and lookup, audible output,
   repeat limits, variation, disposal and replacement on load. It prints one JSON line per
   sub-check and a final `{ "ok": true|false }`: `npm run check:sfx`.
 - **clicks:** plays every measured patch alone and dry through the AudioWorklet, and fails on any

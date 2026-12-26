@@ -32,30 +32,25 @@ flowchart LR
 5. **Mix and master.** Tracks are mixed, sent through the style's effects, then a compressor, a
    limiter and a soft clip.
 
-## Five ways to play
+## Three ways to play
 
 ```mermaid
-flowchart TB
-  song[".song"] --> live["Live: Engine.play()"]
-  song --> off["Offline: renderSong()"]
-  song --> bake["Game mode: bakeCue()"]
-  sfx[".sfx"] --> sfxp["Sfx.play(name)"]
-  live --> speak(("speakers"))
-  off --> buf["AudioBuffer → WAV"]
-  song --> files["Baked files: npx toneweft bake<br/>MP3s made before shipping"]
-  files -->|"loadBakedCue()"| bp
-  bake --> bp["BakedPlayer:<br/>intro, loop, ending<br/>from buffers"]
-  bp --> speak
-  sfxp --> speak
+flowchart LR
+  song[".song"] --> live["Music apps: Engine.play()"]
+  song --> off["Whole song to audio: renderSong()"]
+  song --> game["Games: GameAudio"]
+  sfx[".sfx"] --> game
+  song -->|"npx toneweft bake, before shipping"| files["Audio files"] --> game
 ```
 
-| Mode | What it is | Use it for |
+| Way | What it is | Use it for |
 | --- | --- | --- |
-| **Live** (`Engine`) | Plays the song as it goes; style, volume, loops and layers change on the fly | music apps, the radio, Tabweft, game music that changes |
-| **Offline** (`renderSong`) | Renders the whole song to an `AudioBuffer` as fast as the CPU allows | WAV export, `npx toneweft render` (MP3 or WAV), checks, tests |
-| **Baked files** (`npx toneweft bake`, `loadBakedCue`) | Turns cues into audio files before the game ships; layers still fade | finished games: about 0.1% of a CPU core, no wait but the download ([baked-files.md](baked-files.md)) |
-| **Game mode** (`bakeCue`, `BakedPlayer`) | Renders a cue's intro, loop and ending on the player's device, then plays buffers | small games that want no audio files |
-| **Sound effects** (`Sfx`) | One-shot sounds from a `.sfx` bank of short synthesized layers | hits, pickups, UI sounds ([sfx-format.md](sfx-format.md)) |
+| **Engine** (`toneweft`) | Plays a song with the synth as it goes; seek, style, loop and layers change on the fly | music apps: the radio, Tabweft |
+| **GameAudio** (`toneweft/game`) | Music, a boss layer, sound effects and volumes in one small class. Songs play live while you write them and from baked files once shipped, at under 1% of a CPU core | games ([games.md](games.md)) |
+| **renderSong** (`toneweft`) | Renders a whole song to an `AudioBuffer` as fast as the CPU allows | WAV and MP3 files (`npx toneweft render`), checks, tests |
+
+`src/game/` is separate from the synth: only `live-song.ts` (loaded when a song isn't baked) and `bake.ts`
+(run by the command) use the engine, so a shipped game doesn't download it.
 
 ## Where the sounds come from
 
@@ -139,13 +134,16 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
 | `npm run check:measured-cpu` | the AudioWorklet matches the oscillator path and is at least 3 times faster |
 | `npm run bench:playback` | offline CPU work per audio second over fixture songs, compared against the `synth-5` control |
 | `npm run bench:realtime` / `bench:target` | live playback load: browser CPU, jank, audio-clock drift, render capacity/underruns (see [benchmarking.md](benchmarking.md)) |
-| `npm run check:game-api` / `check:bake` / `check:sfx` | the game API, baked cues and sound effects |
+| `npm run check:game-audio` / `check:bake` / `check:sfx` | the same game on live and baked songs, loops without gaps, sound effects |
+| `npm run check:game-cpu` | a shipped game's audio costs no more CPU than basic hand-written Web Audio |
+| `npm run check:game-api` | the engine's routing, loops, layers and dispose |
 | `npm run balance -- <song>` | no part buried under or louder than the lead |
 | `npm run song-levels -- <dir>` | every song plays at the same loudness, through a measured `setTrim()` table |
 
 ## Where the detail lives
 
 - [README](../README.md): install, the library API, the command line
+- [games.md](games.md): music and sound effects for a game, on one page
 - [song-format.md](song-format.md): writing songs
 - [sfx-format.md](sfx-format.md): writing sound effects
 - [measured-instruments.md](measured-instruments.md): measured instruments, the AudioWorklet, the
@@ -153,6 +151,5 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
 - [benchmarking.md](benchmarking.md): offline work, live render and target-machine playback benchmarks
 - [patch-levels.md](patch-levels.md): how loud each instrument plays
 - [song-levels.md](song-levels.md): matching loudness between songs
-- [baked-files.md](baked-files.md): shipping a game's music as audio files
 - [workflow.md](workflow.md): writing and checking a song
 - [plan.md](plan.md): history and decisions

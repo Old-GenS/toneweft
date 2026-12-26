@@ -25,7 +25,7 @@ try {
     try {
       const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
       const { Engine, renderSong } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
-      const { bakeCue } = await import(${JSON.stringify(base + 'src/audio/bake.ts')});
+      const { bakeCue } = await import(${JSON.stringify(base + 'src/game/bake.ts')});
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
       function songText(options) {

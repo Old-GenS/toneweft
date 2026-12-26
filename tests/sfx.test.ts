@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseSfx } from '../src/sfx/parse';
-import { STARTER_SFX } from '../src/sfx/starter';
 
 const root = resolve(import.meta.dirname, '..');
+const starter = readFileSync(resolve(root, 'starter.sfx'), 'utf8');
 const demo = readFileSync(resolve(root, 'examples/demo.sfx'), 'utf8');
 
 function bank(text: string) {
@@ -99,9 +99,19 @@ describe('parseSfx', () => {
   });
 });
 
+describe('a bank with mistakes', () => {
+  it('keeps every sound that has none', () => {
+    const good = (name: string) => `sfx ${name}\n  tone sine 440 dur=0.1 vol=0.1\n`;
+    const text = `${good('one')}sfx loud\n  tone sine 440 dur=0.1 vol=9\n${good('two')}sfx empty\n${good('three')}${good('two')}${good('four')}  wobble\nsfx last\n  tone sine 440`;
+    const result = parseSfx(text);
+    expect(result.ok).toBe(false);
+    expect(result.bank.sounds.map((sound) => sound.name)).toEqual(['one', 'two', 'three']);
+  });
+});
+
 describe('starter bank', () => {
   it('parses and covers the common game sound names', () => {
-    const parsed = bank(STARTER_SFX);
+    const parsed = bank(starter);
     expect(parsed.sounds.map((sound) => sound.name)).toEqual([
       'click', 'hover', 'confirm', 'back', 'error',
       'hit', 'crit', 'block', 'heal', 'powerup', 'ult',
@@ -112,7 +122,7 @@ describe('starter bank', () => {
   });
 
   it('keeps every starter sound one-shot length with a repeat limit', () => {
-    for (const sound of bank(STARTER_SFX).sounds) {
+    for (const sound of bank(starter).sounds) {
       expect(sound.length).toBeGreaterThan(0);
       expect(sound.length).toBeLessThanOrEqual(2);
       expect(sound.gap).toBeGreaterThan(0);
@@ -120,7 +130,7 @@ describe('starter bank', () => {
   });
 
   it('varies the frequently repeated sounds', () => {
-    const sounds = bank(STARTER_SFX).sounds;
+    const sounds = bank(starter).sounds;
     for (const name of ['click', 'hit', 'crit', 'explode', 'land']) {
       const sound = sounds.find((item) => item.name === name)!;
       expect(sound.vary.pitch > 0 || sound.vary.vol > 0).toBe(true);

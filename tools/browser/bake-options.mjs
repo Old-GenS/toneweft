@@ -32,7 +32,8 @@ export function parseBakeArgs(argv) {
   if (style !== null && !STYLES.includes(style)) throw new Error(`unknown style ${style}; use ${STYLES.join(', ')}`);
   return {
     target: resolve(positional[0]),
-    out: resolve(values['--out'] ?? 'baked'),
+    /** Null for the songs' own folder, where GameAudio looks. */
+    out: values['--out'] === undefined ? null : resolve(values['--out']),
     format,
     bitrate,
     style,
@@ -64,15 +65,18 @@ export function sourceHash(text, options, version) {
 export const songId = (song) => basename(song, extname(song));
 export const stemFile = (id, part, layer, format) => `${id}.${part}.${layer}.${format}`;
 
+/** Beside the song, and named so it can't be mistaken for a game's own JSON. */
+export const manifestFile = (id) => `${id}.baked.json`;
+
 /** Every audio file a manifest names. */
 export function manifestFiles(manifest) {
-  return [manifest?.intro, manifest?.loop, manifest?.ending].flatMap((part) => Object.values(part?.files ?? {}));
+  return [manifest?.intro, manifest?.loop].flatMap((part) => Object.values(part?.files ?? {}));
 }
 
 /** The manifest already in `out` for a song, or null when there is none that can be read. */
 export function readManifest(out, id) {
   try {
-    const manifest = JSON.parse(readFileSync(join(out, `${id}.json`), 'utf8'));
+    const manifest = JSON.parse(readFileSync(join(out, manifestFile(id)), 'utf8'));
     return manifest?.format === 'toneweft-cue' ? manifest : null;
   } catch {
     return null;

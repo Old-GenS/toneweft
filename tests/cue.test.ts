@@ -5,6 +5,7 @@ import {
   cueParts,
   cuePlan,
   cueWarnings,
+  gameLoop,
   DEFAULT_CUE_LIMITS,
   GAME_CUE_QUALITY,
   notesPastLoopEnd,
@@ -106,14 +107,14 @@ describe('cueBytes', () => {
       `track a role=lead\n${EIGHT}\ntrack b role=pad layer=combat\n${EIGHT}`,
     );
     expect(cueLayers(cue)).toEqual(['base', 'combat']);
-    // (4 + 2) + (8 + 2) + (4 + 2) = 22 s, at 22 050 Hz mono, 4 bytes, 2 layers.
-    expect(cueBytes(cue)).toBe(22 * 22050 * 4 * 2);
-    expect(cueBytes(cue, { sampleRate: 44100, channels: 2, tailSeconds: 0 })).toBe(16 * 44100 * 2 * 4 * 2);
+    // (4 + 3) + (8 + 3) = 18 s, at 44 100 Hz stereo, 4 bytes, 2 layers. Bars after the loop don't count.
+    expect(cueBytes(cue)).toBe(18 * 44100 * 2 * 4 * 2);
+    expect(cueBytes(cue, { sampleRate: 44100, channels: 2, tailSeconds: 0 })).toBe(12 * 44100 * 2 * 4 * 2);
   });
 
   it('skips the tail of a missing part', () => {
     const cue = song('loop: 1-8', `track a role=lead\n${EIGHT}`);
-    expect(cueBytes(cue, GAME_CUE_QUALITY)).toBe(18 * 22050 * 4);
+    expect(cueBytes(cue, GAME_CUE_QUALITY)).toBe(19 * 44100 * 2 * 4);
   });
 
   it('is null without a loop header', () => {
@@ -122,19 +123,17 @@ describe('cueBytes', () => {
 });
 
 describe('cuePlan', () => {
-  it('lists the intro, loop and ending with their bars, starts and lengths', () => {
+  it('gives the intro and the loop with their bars, starts and lengths', () => {
     const plan = cuePlan(song('loop: 3-6', `track a role=lead\n${EIGHT}`));
-    expect(plan?.parts).toEqual([
-      { name: 'intro', fromBar: 1, toBar: 2, start: 0, seconds: 4 },
-      { name: 'loop', fromBar: 3, toBar: 6, start: 4, seconds: 8 },
-      { name: 'ending', fromBar: 7, toBar: 8, start: 12, seconds: 4 },
-    ]);
+    expect(plan?.intro).toEqual({ fromBar: 1, toBar: 2, start: 0, seconds: 4 });
+    expect(plan?.loop).toEqual({ fromBar: 3, toBar: 6, start: 4, seconds: 8 });
     expect(plan?.preroll).toBeCloseTo(0.05);
   });
 
-  it('leaves out a missing intro and ending', () => {
-    const plan = cuePlan(song('loop: 1-8', `track a role=lead\n${EIGHT}`));
-    expect(plan?.parts.map((part) => part.name)).toEqual(['loop']);
+  it('has no intro when the loop starts the song, but keeps a pickup', () => {
+    expect(cuePlan(song('loop: 1-8', `track a role=lead\n${EIGHT}`))?.intro).toBeNull();
+    const pickup = cuePlan(song('pickup: /4\nloop: 1-2', 'track a role=lead\n| C4/4 | D4/1 | E4/1 |'));
+    expect(pickup?.intro).toMatchObject({ fromBar: 0, toBar: 0, seconds: 0.5 });
   });
 
   it('adds the earliest micro-timing pull to the preroll', () => {
@@ -143,7 +142,8 @@ describe('cuePlan', () => {
     expect(plan?.preroll).toBeCloseTo(0.175);
   });
 
-  it('is null without a loop header', () => {
-    expect(cuePlan(song('', `track a role=lead\n${EIGHT}`))).toBeNull();
+  it('loops every numbered bar without a loop header, as a live game does', () => {
+    expect(cuePlan(song('', `track a role=lead\n${EIGHT}`))?.loop).toMatchObject({ fromBar: 1, toBar: 8 });
+    expect(gameLoop(song('pickup: /4', 'track a role=lead\n| C4/4 |'))).toBeNull();
   });
 });

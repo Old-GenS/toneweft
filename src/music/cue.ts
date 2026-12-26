@@ -34,8 +34,8 @@ export interface CueQuality {
   tailSeconds: number;
 }
 
-/** The `game` bake preset: 22 050 Hz mono, with tails sized for a reverb capped at 1.5 s. */
-export const GAME_CUE_QUALITY: CueQuality = { sampleRate: 22050, channels: 1, tailSeconds: 2 };
+/** What `toneweft bake` renders: 44.1 kHz stereo with 3 s for the reverb to ring out. */
+export const GAME_CUE_QUALITY: CueQuality = { sampleRate: 44100, channels: 2, tailSeconds: 3 };
 
 function barEdge(song: Song, bar: number, edge: 'start' | 'end'): number {
   const info = song.bars.find((candidate) => candidate.number === bar);
@@ -118,21 +118,27 @@ export function cueWarnings(song: Song, limits: CueLimits = DEFAULT_CUE_LIMITS):
 }
 
 /**
- * The bytes a cue takes once baked: every part with its tail, once per layer, as 32-bit float
- * samples. `null` for a song with no `loop:` header.
+ * The bytes a cue takes in a game's memory once baked: its intro and loop with their tails, once per
+ * layer, as 32-bit float samples. `null` for a song with no `loop:` header.
  */
 export function cueBytes(song: Song, quality: CueQuality = GAME_CUE_QUALITY): number | null {
   const parts = cueParts(song);
   if (!parts) return null;
-  const rendered = [parts.intro, parts.loop, parts.ending]
+  const rendered = [parts.intro, parts.loop]
     .filter((length) => length > 0)
     .reduce((sum, length) => sum + length + quality.tailSeconds, 0);
   return Math.round(rendered * quality.sampleRate) * quality.channels * 4 * cueLayers(song).length;
 }
 
+/** The bars a game repeats: the song's `loop:` header, else every numbered bar (a pickup plays once). */
+export function gameLoop(song: Song): { fromBar: number; toBar: number } | null {
+  if (song.meta.loop) return song.meta.loop;
+  const bars = song.bars.filter((bar) => bar.number >= 1);
+  return bars.length > 0 ? { fromBar: bars[0].number, toBar: bars[bars.length - 1].number } : null;
+}
+
 /** One part of a cue to bake: its bars, where it starts in the song, and its length. */
 export interface CuePart {
-  name: 'intro' | 'loop' | 'ending';
   fromBar: number;
   toBar: number;
   /** Song seconds where the part's first bar starts. */
@@ -141,27 +147,23 @@ export interface CuePart {
   seconds: number;
 }
 
-/** What `bakeCue()` renders: the parts that exist, and the preroll every part buffer starts with. */
+/** What `toneweft bake` renders. Bars after the loop never play in a game, so they are left out. */
 export interface CuePlan {
-  parts: CuePart[];
+  intro: CuePart | null;
+  loop: CuePart;
   /** Seconds before each part's first bar, so notes a micro-timing offset pulls early still fit. */
   preroll: number;
 }
 
-/** Plans the bake of a song with a `loop:` header, or returns `null` for a song without one. */
+/** Plans the bake of a song, or returns `null` for one without a bar to loop. */
 export function cuePlan(song: Song): CuePlan | null {
-  const loop = song.meta.loop;
+  const loop = gameLoop(song);
   if (!loop) return null;
-  const numbered = song.bars.filter((bar) => bar.number >= 1);
-  const lastBar = numbered[numbered.length - 1].number;
-  const part = (name: CuePart['name'], fromBar: number, toBar: number): CuePart => {
+  const part = (fromBar: number, toBar: number): CuePart => {
     const start = tickToSeconds(song, barEdge(song, fromBar, 'start'));
-    return { name, fromBar, toBar, start, seconds: tickToSeconds(song, barEdge(song, toBar, 'end')) - start };
+    return { fromBar, toBar, start, seconds: tickToSeconds(song, barEdge(song, toBar, 'end')) - start };
   };
-  const parts: CuePart[] = [];
-  if (loop.fromBar > 1) parts.push(part('intro', 1, loop.fromBar - 1));
-  parts.push(part('loop', loop.fromBar, loop.toBar));
-  if (loop.toBar < lastBar) parts.push(part('ending', loop.toBar + 1, lastBar));
+  const first = song.bars[0].number;
 
   let early = 0;
   for (const track of song.tracks) {
@@ -171,5 +173,9 @@ export function cuePlan(song: Song): CuePlan | null {
       early = Math.max(early, written - tickToSeconds(song, Math.max(0, note.tick + (note.offset ?? 0))));
     }
   }
-  return { parts, preroll: 0.05 + early };
+  return {
+    intro: loop.fromBar > first ? part(first, loop.fromBar - 1) : null,
+    loop: part(loop.fromBar, loop.toBar),
+    preroll: 0.05 + early,
+  };
 }

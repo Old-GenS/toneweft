@@ -32,14 +32,14 @@ A bar of `N/D` lasts `N * 3840 / D` ticks. The header time signature applies at 
 ### Loop
 
 `loop: 9-24` makes the song a game cue: bars before the loop (1–8) are the **intro** and play once,
-the loop's bars (9–24, inclusive) repeat, and bars after it (25 to the end) are the **ending**. A
-cue may have no intro (`loop: 1-24`) and no ending (the loop reaching the last bar). A pickup bar
+the loop's bars (9–24, inclusive) repeat, and bars after it (25 to the end) are the **ending**,
+which a game never plays. A cue may have no intro (`loop: 1-24`) and no ending (the loop reaching the last bar). A pickup bar
 is never part of the loop.
 
 `Engine.load()` loops live playback over these bars; `setLoop()` changes or clears it. An offline
 render (`renderSong()`) ignores it and plays the song straight through.
 
-`npx toneweft check` prints each cue's parts, layers and estimated baked size, and warns (without
+`npx toneweft check` prints each cue's parts, layers and the memory it takes in a game, and warns (without
 failing) when the loop is over 60 s, the intro or ending over 15 s, the whole song over 90 s, or a
 note that starts in the loop still sounds after it ends.
 

@@ -2,7 +2,8 @@
  * Toneweft is a small Web Audio music engine: parse a text score, play it with a
  * style's instruments, or render it offline.
  *
- * The radio-facing library loader and UI are intentionally not part of this package.
+ * Games import `toneweft/game` instead (src/game/index.ts), which is small and never needs this one
+ * once its music is baked. The radio-facing library loader and UI are intentionally not part of this package.
  */
 
 export * from './music/chords';
@@ -12,25 +13,12 @@ export * from './music/pitch';
 export * from './music/roles';
 export * from './music/song';
 export * from './music/timing';
-export * from './sfx/parse';
-export { STARTER_SFX } from './sfx/starter';
 
-export { Engine, createMasterChain, renderSong } from './audio/engine';
-export type { MasterChain } from './audio/engine';
-export { BAKE_QUALITIES, bakeCue, resolveBakeQuality } from './audio/bake';
-export type { BakeOptions, BakeQuality, BakeQualitySettings, BakedCue, BakedPart } from './audio/bake';
-export { loadBakedCue, readBakedManifest } from './audio/baked-files';
-export type { BakedFilesPart, BakedManifest, LoadBakedCueOptions } from './audio/baked-files';
-export { BakedPlayer } from './audio/baked-player';
-export type { BakedPlayOptions, BakedPlayerOptions, BakedStopOptions } from './audio/baked-player';
+export { Engine, renderSong } from './audio/engine';
 export { AUDITION_PHRASES, instrumentCatalog } from './audio/catalog';
 export type { CatalogEntry, Family, InstrumentUse } from './audio/catalog';
-export { GameAudio } from './audio/game-audio';
-export type { GameAudioOptions, GameMusicOptions, GameSfxOptions, GameTheme } from './audio/game-audio';
 export { PATCH_LOUDNESS } from './audio/patch-levels';
 export { volumeForLoudness } from './audio/loudness';
-export { Sfx } from './audio/sfx';
-export type { SfxBakeOptions, SfxOptions, SfxPlayOptions } from './audio/sfx';
 export type { EngineOptions } from './audio/engine';
 export { createVoiceKit, OSCILLATOR_BUDGET, playDrum, playSynth } from './audio/voices';
 export type { Voice, VoiceKit } from './audio/voices';

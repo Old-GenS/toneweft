@@ -1,8 +1,8 @@
 # SFX format
 
 A `.sfx` file is a plain-text bank of one-shot sound effects. It has no notes, bars or tempo: each
-`sfx` block is a short stack of synthesised layers that a game plays with `Sfx.play(name)`. The
-format is parsed by `parseSfx` from the package root and checked by `npx toneweft check`.
+`sfx` block is a short stack of synthesised layers that a game plays with
+`audio.sfx(name)` ([games.md](games.md)). `npx toneweft check` checks it.
 
 ```text
 # Toneweft sound-effect demo: one block per sound.
@@ -103,7 +103,7 @@ accepted starts. Each may appear at most once per sound. One `limit` line is all
 
 ## Limits and variation at playback
 
-`Sfx.play(name, { when })` judges the limit at `t = when ?? ctx.currentTime`:
+`audio.sfx(name, { when })` judges the limit at `t = when ?? ctx.currentTime`:
 - drop the play when `t - lastAccepted < gap`;
 - drop it when the number of accepted plays that are still sounding at `t` is at least `voices`.
   A play sounds until `start + sound.length + 0.05`, where `sound.length` is the latest layer end,
@@ -130,22 +130,19 @@ A tone sets its oscillator frequency to `from` at `s`, and if `to` differs, ramp
 filter; its cutoff is set to `from` and, if different, ramps exponentially to `max(40, to)` over
 `dur`.
 
-Each layer's gain goes to the output destination. When `verb > 0` and the `Sfx` was given a reverb
-node, the gain also goes through a send gain of `verb` into that reverb. There is no built-in
-reverb.
+When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets the hall's length with
+`reverbSeconds`.
 
 ## Starter bank
 
-`STARTER_SFX` is exported from the package as a `.sfx` text with 20 common game sounds (`click`,
-`hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`,
-`pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`). Parse it with
-`parseSfx(STARTER_SFX)` and load the bank, or take the blocks you want into your own file. It is a
-starting point, not a fixed set: replace names, retune layers or add new blocks. A repeated sound
-name is a parse error, so edit or rename a starter block instead of overriding it by appending.
+`node_modules/toneweft/starter.sfx` has 20 common game sounds (`click`, `hover`, `confirm`, `back`, `error`,
+`hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
+`boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
+blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
 
 ## Errors
 
 The parser collects all errors instead of stopping at the first. Every error starts with its line:
 `line <n>: <message>`. It reports an unknown keyword, an unknown or duplicate option, a missing
 `dur` or `vol`, a layer/`vary`/`limit` before any `sfx`, a sound with no layers, a duplicate name and
-an empty file. Out-of-range values are errors too.
+an empty file. Out-of-range values are errors too. A game still plays every sound without a mistake.

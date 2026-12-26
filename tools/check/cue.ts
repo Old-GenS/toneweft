@@ -18,7 +18,7 @@ export function cueLines(song: Song, limits: Partial<CueLimits> = {}): string[] 
     `loop ${seconds(parts.loop)}`,
     parts.ending > 0 ? `ending ${seconds(parts.ending)}` : 'no ending',
     `${layers} ${layers === 1 ? 'layer' : 'layers'}`,
-    `about ${(bytes / 1e6).toFixed(1)} MB baked at game quality`,
+    `about ${(bytes / 1e6).toFixed(1)} MB of memory once baked`,
   ];
   const warnings = cueWarnings(song, { ...DEFAULT_CUE_LIMITS, ...limits });
   return [`  cue: ${shape.join(' · ')}`, ...warnings.map((warning) => `  warning: ${warning}`)];

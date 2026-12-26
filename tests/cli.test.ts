@@ -99,7 +99,7 @@ describe('toneweft check on cues', () => {
     const result = runCheck(dir);
     expect(result.code).toBe(0);
     expect(result.output).toContain(
-      '  cue: intro 4 s · loop 8 s · ending 4 s · 1 layer · about 1.9 MB baked at game quality',
+      '  cue: intro 4 s · loop 8 s · ending 4 s · 1 layer · about 6.4 MB of memory once baked',
     );
     expect(result.output).not.toContain('warning:');
   });
