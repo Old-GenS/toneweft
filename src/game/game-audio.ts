@@ -102,6 +102,10 @@ export class GameAudio<Theme extends string = string> {
   /** The songs asked for with `load()`, kept in memory until the next `load()`. */
   private kept: readonly Theme[] = [];
   private bank: SfxBank | null = null;
+  /** Sounds with a mistake in the file, which is reported once, when it loads. */
+  private broken: readonly string[] = [];
+  /** Between suspend() and resume(), when a sound would wait and play late. */
+  private paused = false;
   private readonly bankLoaded: Promise<void>;
   private graph: Graph | null = null;
   private current: Slot<Theme> | null = null;
@@ -164,13 +168,15 @@ export class GameAudio<Theme extends string = string> {
     await Promise.all([this.resume(), this.bankLoaded]);
   }
 
-  /** Stops all audio work, for a hidden page. */
+  /** Freezes the music and every sound, for a paused game or a hidden page. */
   async suspend(): Promise<void> {
+    this.paused = true;
     if (this.graph?.ctx.state === 'running') await this.graph.ctx.suspend();
   }
 
   /** Carries on after `suspend()`. */
   async resume(): Promise<void> {
+    this.paused = false;
     if (this.graph?.ctx.state === 'suspended') await this.graph.ctx.resume();
   }
 
@@ -235,17 +241,17 @@ export class GameAudio<Theme extends string = string> {
     sfxBus.gain.setTargetAtTime(this.sfxGain * this.sfxLevel, ctx.currentTime, 0.05);
   }
 
-  /** Plays a sound; false when it is unknown, over its `limit`, or the effects are off or not ready. */
+  /** Plays a sound; false when it is unknown, over its `limit`, or the effects are off, paused or not ready. */
   sfx(name: string, options: GameSfxOptions = {}): boolean {
     if (this.options.sfx === undefined) {
       this.hints.error(`sfx('${name}') needs the sfx option: new GameAudio({ sfx: 'sounds.sfx' })`);
       return false;
     }
     const sound = this.bank?.sounds.find((known) => known.name === name);
-    if (this.bank && !sound) {
+    if (this.bank && !sound && !this.broken.includes(name)) {
       this.hints.error(`no sound called '${name}' in ${this.options.sfx}.${suggest(name, this.bank.sounds.map((known) => known.name))}`);
     }
-    if (!this.graph || !sound || this.sfxLevel <= 0 || !this.graph.player.play(name, options)) return false;
+    if (!this.graph || this.paused || !sound || this.sfxLevel <= 0 || !this.graph.player.play(name, options)) return false;
     this.counts[name] = (this.counts[name] ?? 0) + 1;
     if (options.duck) this.duckMusic(sound.length, options.when);
     return true;
@@ -277,6 +283,7 @@ export class GameAudio<Theme extends string = string> {
     this.current = null;
     this.kept = [];
     this.duckedUntil = 0;
+    this.paused = false;
     for (const theme of [...this.songs.keys()]) this.drop(theme);
     this.graph.player.dispose();
     for (const node of this.graph.owned) node.disconnect();
@@ -313,6 +320,7 @@ export class GameAudio<Theme extends string = string> {
     const parsed = parseSfx(text);
     if (!parsed.ok) this.hints.error(`${sfx} has mistakes, and the sounds they are in won't play:\n${parsed.errors.join('\n')}`);
     this.bank = parsed.bank;
+    this.broken = parsed.ok ? [] : parsed.broken;
     this.loadPlayer();
   }
 

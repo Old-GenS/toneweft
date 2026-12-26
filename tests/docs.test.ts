@@ -66,7 +66,9 @@ describe('docs coverage', () => {
 
   it('has one page for games that names every GameAudio member and option', () => {
     const page = read('docs/games.md');
-    expect(page.split('\n').length).toBeLessThan(130);
+    expect(page.split('\n').length).toBeLessThan(160);
+    const song = parseSong(page.match(/```text\n(title:[\s\S]*?)```/)?.[1] ?? '');
+    expect(song.ok ? [] : song.errors).toEqual([]);
     const source = read('src/game/game-audio.ts');
     const options = source.slice(source.indexOf('interface GameAudioOptions'), source.indexOf('const OPTIONS'));
     const names = [

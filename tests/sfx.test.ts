@@ -106,6 +106,7 @@ describe('a bank with mistakes', () => {
     const result = parseSfx(text);
     expect(result.ok).toBe(false);
     expect(result.bank.sounds.map((sound) => sound.name)).toEqual(['one', 'two', 'three']);
+    expect(result.ok ? [] : result.broken).toEqual(['loud', 'empty', 'four', 'last']);
   });
 });
 

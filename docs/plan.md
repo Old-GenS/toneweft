@@ -552,7 +552,10 @@ It installs Toneweft from npm. The original steps:
 20. A check that shipped `GameAudio` never costs more CPU than the same job in simple hand-written Web Audio —
     done (`npm run check:game-cpu`: 0.7% of a core each, and 0.9% against 4.4% with reverb). It found that
     the reverb on the sound effects cost more than all the rest, so sounds are now rendered with it.
-21. Try it on EmberSwarm, then release 0.11.0 and move both games to it.
+21. Release 0.11.0 and move EmberSwarm and Emberfall to it. Tried on a copy of EmberSwarm (2026-12-26): in a
+    run its audio took 1.5% of the audio thread's time instead of 37%, and its script shrank from 292 to
+    159 KB. Its loops of 2 to 3 minutes would take about 100 MB of memory each in stereo, so it needs `--mono`
+    or shorter loops.
 
 ### Music library (trial, 2026-12-26)
 

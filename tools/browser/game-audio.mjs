@@ -134,8 +134,8 @@ const inPage = (base, folder, source) => `(async () => { try {
   game.stopMusic(); await wait(300);
   checks.stops = running() === '' && !game.musicWanted;
 
-  await game.suspend(); const hidden = game.state; await game.resume();
-  checks.suspends = hidden === 'suspended' && game.state === 'running';
+  await game.suspend(); const hidden = game.state, whilePaused = game.sfx('win'); await game.resume();
+  checks.suspends = hidden === 'suspended' && whilePaused === false && game.state === 'running';
 
   // Ducking, measured on a constant signal through the music path.
   await wait(1500);
@@ -171,7 +171,7 @@ const inPage = (base, folder, source) => `(async () => { try {
 
   // Mistakes: a message that says what to do, and the game goes on.
   checks.typoInSound = game.sfx('explosionn') === false && heard("Did you mean 'explosion'?");
-  checks.badSoundLosesOnlyItself = heard('line 6') && game.sfx('broken') === false && game.sfx('explosion') === true;
+  checks.badSoundLosesOnlyItself = heard('line 6') && game.sfx('broken') === false && !heard("no sound called 'broken'") && game.sfx('explosion') === true;
   game.playMusic('a'); await until(() => playing('a'));
   game.playMusic('nosuch'); await until(() => heard("no song called 'nosuch'"));
   checks.missingSong = playing('a') && heard("no song called 'nosuch'");

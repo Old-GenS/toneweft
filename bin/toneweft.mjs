@@ -90,7 +90,7 @@ function fail(message) {
 
 async function main(argv) {
   const [command, ...args] = argv;
-  if (!command || command === '--help' || command === '-h') {
+  if (!command || argv.includes('--help') || argv.includes('-h')) {
     process.stdout.write(USAGE);
     return;
   }

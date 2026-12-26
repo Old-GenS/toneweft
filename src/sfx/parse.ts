@@ -32,8 +32,8 @@ export interface SfxBank {
   sounds: SfxSound[];
 }
 
-/** With mistakes, `bank` still holds the sounds that have none, so a game loses one sound, not all. */
-export type SfxParseResult = { ok: true; bank: SfxBank } | { ok: false; errors: string[]; bank: SfxBank };
+/** With mistakes, `bank` still holds the sounds that have none, so a game loses one sound, not all; `broken` names the rest. */
+export type SfxParseResult = { ok: true; bank: SfxBank } | { ok: false; errors: string[]; bank: SfxBank; broken: string[] };
 
 const WAVES = new Set<SfxWave>(['sine', 'triangle', 'square', 'sawtooth']);
 const FILTERS = new Set<SfxFilter>(['lowpass', 'highpass', 'bandpass']);
@@ -386,6 +386,6 @@ export function parseSfx(text: string): SfxParseResult {
     sound.length = sound.layers.reduce((max, layer) => Math.max(max, layer.at + layer.dur), 0);
   }
 
-  if (errors.length > 0) return { ok: false, errors, bank: { sounds: sounds.filter((sound) => !broken.has(sound)) } };
+  if (errors.length > 0) return { ok: false, errors, bank: { sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
   return { ok: true, bank: { sounds } };
 }
