@@ -30,7 +30,7 @@ Notes:
   “dark fantasy”.
 - **Tempo and key/mode** set the identity. Reuse a realm's tempo and key across its cues so the
   realm stays recognisable.
-- **Bars** is the full length; **loop bars** is the part a game repeats. A loop should start and end
+- **Bars** is the full length; **loop bars** is the part a game repeats. For a game, keep the loop to a minute or less, to save the player's memory. A loop should start and end
   on bar boundaries. Keep cues short: a loop of 30–60 s, and an intro and ending of a few bars at
   most (`check` warns past 60 s, 15 s and a 90 s song).
 - **Layers** name what enters and leaves. `base` always plays; `boss` is the common second layer, but
@@ -159,42 +159,15 @@ to.
   re-report them as new.
 - Change one layer or one section per listening pass. A large rewrite makes the notes useless.
 
-## 7. Wire the songs into a game
+## 7. Put the songs in a game
 
-Load the parsed song once per cue and reuse the engine. Route it through the host music bus and
-disable Toneweft's master chain when the game already limits its mix:
-
-```ts
-const engine = new Engine(ctx, { destination: musicBus, masterChain: false });
-engine.load(parsed.song); // applies the song's loop: header
-engine.setLayerVolume('boss', 0);
-engine.play();
-
-// The boss enters. Fade the layer instead of loading a second song.
-engine.setLayerVolume('boss', 1, 1.5);
-
-// The boss leaves.
-engine.setLayerVolume('boss', 0, 1.5);
-```
-
-Call `engine.dispose()` when the scene tears down. Do not close the host `AudioContext`; the game
-owns it and its SFX. Start playback only after the first user gesture has resumed the context.
-
-### Ship audio files
-
-Playing songs live is right while you write them. Before the game ships, bake them to audio files, so
-players' devices don't run the synth:
-
-```bash
-npx toneweft bake music --out public/music   # again after every edit; unchanged songs are skipped
-npx toneweft bake music --out public/music --check   # in the game's tests: fails if one is out of date
-```
-
-Play them with `loadBakedCue()` and `BakedPlayer`: [baked-files.md](baked-files.md).
+[games.md](games.md) is the guide: `GameAudio` plays the `.song` files live while you write them, and
+`npx toneweft bake` turns them into audio files before you ship. A music app that needs positions, seeking
+or styles uses `Engine` instead ([README](../README.md#engine)).
 
 ## 8. Sound effects
 
-Sound effects have their own format and player; they are not tracks in a song. Write one `.sfx`
+Sound effects have their own format; they are not tracks in a song. Write one `.sfx`
 file in the music folder, with one `sfx <name>` block per sound. The full syntax is in
 [sfx-format.md](sfx-format.md).
 
@@ -218,13 +191,4 @@ Fix any `clip` or `spam-clip` flag from `sfx`, and use `limit` on sounds that ca
 in one frame. On the audition page, an `.sfx` card has one button per sound and a `×8` button that
 plays it eight times 12 ms apart and reports how many plays the limit accepted.
 
-Wire the bank into an `Sfx` player on the game's SFX bus. Keep the music `Engine` separate:
-
-```ts
-const sfx = new Sfx(ctx, { destination: sfxBus, reverb: sfxReverb });
-sfx.load(parsedSfx.bank);
-sfx.play('hit');
-```
-
-Call `sfx.dispose()` when the scene tears down; it stops its voices and leaves the shared context
-open.
+The game plays the file through `GameAudio`: [games.md](games.md).

@@ -1,14 +1,14 @@
-// Turns game cues into audio files, so a shipped game plays finished audio instead of running the
-// synth: one file per part (intro, loop, ending) and layer, and a manifest with the timing, which
-// `loadBakedCue()` reads. The audio is what `bakeCue()` makes at full quality.
-//   toneweft bake <song|dir> [--out baked] [--format mp3|wav] [--bitrate 96] [--mono] [--style <id>]
-//                 [--force] [--check]
+// Turns a game's songs into audio files, so the shipped game plays finished audio instead of running
+// the synth: one file per part (intro, loop) and layer, and a `<song>.baked.json` that says how they
+// fit together, all beside the songs. GameAudio (src/game/song-files.ts) finds them there by itself.
+//   toneweft bake <song|dir> [--out <dir>] [--format mp3|wav] [--bitrate 96] [--mono] [--style <id>]
+//                 [--max-mb 50] [--force] [--check]
 // Songs that haven't changed are skipped, and each song is saved as soon as it is done, so a stopped
 // run carries on where it was. --check bakes nothing and exits 1 if a song's files are out of date.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { isCurrent, manifestFiles, parseBakeArgs, readManifest, songFiles, songId, sourceHash, stemArgs, stemFile } from './bake-options.mjs';
+import { basename, dirname, join } from 'node:path';
+import { isCurrent, manifestFile, manifestFiles, parseBakeArgs, readManifest, songFiles, songId, sourceHash, stemArgs, stemFile } from './bake-options.mjs';
 
 function fail(message, code = 1) {
   console.error(`toneweft bake: ${message}`);
@@ -23,7 +23,8 @@ try {
 } catch (error) {
   fail(error.message, 2);
 }
-const { out, format, bitrate, style, mono } = options;
+const { format, bitrate, maxMb, style, mono } = options;
+const out = options.out ?? (statSync(options.target).isDirectory() ? options.target : dirname(options.target));
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
 /** Seconds one song may take. */
@@ -56,25 +57,34 @@ const { fetchWav } = await import('./page-wav.mjs');
 /** Bakes a cue in the page and leaves its stems there; returns their timing and the loudest peak. */
 function bakeInPage(page, base, text) {
   return page.ev(`(async () => { try {
-    const T = await import(${JSON.stringify(`${base}src/index.ts`)});
-    const parsed = T.parseSong(${JSON.stringify(text)});
+    const from = (file) => import(${JSON.stringify(base)} + 'src/' + file);
+    const { parseSong } = await from('music/song.ts');
+    const { bakeCue } = await from('game/bake.ts');
+    const { textHash } = await from('game/text-hash.ts');
+    const { encodeWav } = await from('audio/wav.ts');
+    const text = ${JSON.stringify(text)};
+    const parsed = parseSong(text);
     if (!parsed.ok) return { error: parsed.errors.join('\\n') };
-    if (!parsed.song.meta.loop) return { error: 'the song needs a loop: header, which marks the bars a game repeats' };
-    const quality = { ...T.BAKE_QUALITIES.full, channels: ${mono ? 1 : 2} };
-    const cue = await T.bakeCue(parsed.song, { quality${style ? `, style: ${JSON.stringify(style)}` : ''} });
-    const parts = [cue.intro, cue.loop, cue.ending].filter(Boolean);
+    // Said before the slow part. The browser unpacks the whole song, so a small file still takes this much.
+    const { cueBytes, GAME_CUE_QUALITY } = await from('music/cue.ts');
+    const mb = (channels) => cueBytes(parsed.song, { ...GAME_CUE_QUALITY, channels }) / 1e6;
+    const memory = mb(${mono ? 1 : 2});
+    if (memory > ${maxMb}) return { error: 'would take ' + memory.toFixed(0) + ' MB of memory in the game, over the limit of ${maxMb} MB. '
+      + 'Loop fewer bars (its loop: header)' + (${!mono} ? ', or bake with --mono for ' + mb(1).toFixed(0) + ' MB' : '') + '. --max-mb raises the limit.' };
+    const cue = await bakeCue(parsed.song, ${JSON.stringify({ mono, ...(style ? { style } : {}) })});
+    const parts = Object.entries({ intro: cue.intro, loop: cue.loop }).filter(([, part]) => part);
     let peak = 0;
-    for (const part of parts) for (const stem of Object.values(part.stems)) {
+    for (const [, part] of parts) for (const stem of Object.values(part.stems)) {
       for (let c = 0; c < stem.numberOfChannels; c += 1) for (const x of stem.getChannelData(c)) peak = Math.max(peak, Math.abs(x));
     }
     window.__toWav = (name, layer, gain) => {
-      const stem = parts.find((part) => part.name === name).stems[layer];
+      const stem = cue[name].stems[layer];
       const channels = Array.from({ length: stem.numberOfChannels }, (_, c) => stem.getChannelData(c).map((x) => x * gain));
-      window.__wav = new Uint8Array(T.encodeWav(channels, stem.sampleRate));
+      window.__wav = new Uint8Array(encodeWav(channels, stem.sampleRate));
       return window.__wav.length;
     };
-    return { title: cue.title, style: cue.style, preroll: cue.preroll, layers: cue.layers, peak,
-      parts: parts.map(({ name, seconds }) => ({ name, seconds })) };
+    return { song: textHash(text), preroll: cue.preroll, layers: cue.layers, peak, memory,
+      parts: parts.map(([name, { seconds }]) => ({ name, seconds })) };
   } catch (error) { return { error: String(error && error.stack || error) }; } })()`);
 }
 
@@ -104,8 +114,8 @@ async function bakeSong(page, base, { song, id, text, hash }) {
   const gain = cue.peak > MAX_PEAK ? MAX_PEAK / cue.peak : 1;
   const before = manifestFiles(readManifest(out, id));
   const manifest = {
-    format: 'toneweft-cue', version: 1, title: cue.title, style: cue.style, preroll: cue.preroll,
-    layers: cue.layers, intro: null, loop: null, ending: null, source: hash,
+    format: 'toneweft-cue', version: 1, song: cue.song, preroll: cue.preroll, level: 1 / gain,
+    layers: cue.layers, intro: null, loop: null, source: hash,
   };
   let bytes = 0;
   for (const { name, seconds } of cue.parts) {
@@ -124,12 +134,11 @@ async function bakeSong(page, base, { song, id, text, hash }) {
     manifest[name] = { seconds, files };
   }
   // The manifest goes last: until it is there, the song still counts as out of date.
-  save(join(out, `${id}.json`), (path) => writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`));
+  save(join(out, manifestFile(id)), (path) => writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`));
   const now = new Set(manifestFiles(manifest));
   for (const file of before) if (!now.has(file) && file === basename(file)) rmSync(join(out, file), { force: true });
 
-  const lowered = gain < 1 ? `, lowered ${(-20 * Math.log10(gain)).toFixed(1)} dB so it doesn't clip` : '';
-  console.log(`${basename(song)}: ${now.size} files, ${(bytes / 1e6).toFixed(2)} MB, ${Math.round((Date.now() - started) / 1000)} s${lowered}`);
+  console.log(`${basename(song)}: ${now.size} files, ${(bytes / 1e6).toFixed(2)} MB to download, ${cue.memory.toFixed(0)} MB of memory, ${Math.round((Date.now() - started) / 1000)} s`);
 }
 
 let server;
@@ -150,7 +159,7 @@ try {
       console.error(`${basename(item.song)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  console.log(`Saved in ${out}`);
+  if (failed < stale.length) console.log(`Saved in ${out}`);
 } catch (error) {
   failed += 1;
   console.error(`toneweft bake: ${error instanceof Error ? error.message : String(error)}`);

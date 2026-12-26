@@ -48,9 +48,13 @@ export class Fader {
     return levelAt(this.points, time);
   }
 
-  /** Replaces what is booked: from the level at `now`, in straight lines through `points`. */
+  /**
+   * Replaces what is booked: from the level at `now`, in straight lines through `points`. A point that is
+   * not after `now` is a jump to its level.
+   */
   fade(now: number, points: readonly FadePoint[]): void {
-    this.points = [{ time: now, level: this.levelAt(now) }, ...points.filter((point) => point.time > now)];
+    const jump = points.filter((point) => point.time <= now).at(-1);
+    this.points = [{ time: now, level: jump?.level ?? this.levelAt(now) }, ...points.filter((point) => point.time > now)];
     this.param.cancelScheduledValues(now);
     this.param.setValueAtTime(this.points[0].level, now);
     for (const point of this.points.slice(1)) this.param.linearRampToValueAtTime(point.level, point.time);

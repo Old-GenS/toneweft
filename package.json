@@ -26,11 +26,12 @@
     "tools/copies.mjs",
     "tools/check/analyze.ts",
     "tools/analysis/report.ts",
+    "starter.sfx",
     "README.md",
     "LICENSE",
     "docs/song-format.md",
     "docs/sfx-format.md",
-    "docs/baked-files.md",
+    "docs/games.md",
     "docs/workflow.md",
     "docs/patch-levels.md",
     "docs/measured-instruments.md",
@@ -46,6 +47,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/toneweft.js"
+    },
+    "./game": {
+      "types": "./dist/game/index.d.ts",
+      "import": "./dist/game.js"
     },
     "./tools/browser": "./tools/browser/cdp.mjs",
     "./tools/loudness": "./tools/browser/loudness.mjs"
@@ -79,6 +84,7 @@
     "measure": "node tools/measure/cli.ts",
     "check:game-api": "node tools/browser/game-api.mjs",
     "check:game-audio": "node tools/browser/game-audio.mjs",
+    "check:game-cpu": "node tools/browser/game-cpu.mjs",
     "check:bake": "node tools/browser/bake.mjs",
     "audition": "node tools/audition/server.mjs",
     "check:audition": "node tools/browser/audition.mjs",

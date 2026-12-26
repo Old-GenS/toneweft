@@ -39,10 +39,11 @@ Commands:
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
-  bake <song|dir> [--out <dir>]          Save game cues (songs with loop:) as audio files, one per
-        [--mono] [--bitrate <kbps>]      layer, for a shipped game to play with loadBakedCue();
+  bake <song|dir> [--out <dir>]          Save a game's songs as audio files beside them, one per
+        [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
-        [--force] [--check]              --check only fails if a song needs baking
+        [--force] [--check]              --check only fails if a song needs baking; a song over
+        [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)
@@ -90,7 +91,7 @@ function fail(message) {
 
 async function main(argv) {
   const [command, ...args] = argv;
-  if (!command || command === '--help' || command === '-h') {
+  if (!command || argv.includes('--help') || argv.includes('-h')) {
     process.stdout.write(USAGE);
     return;
   }

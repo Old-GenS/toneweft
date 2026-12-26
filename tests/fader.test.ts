@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equalPowerFade, Fader, levelAt } from '../src/audio/fader';
+import { equalPowerFade, Fader, levelAt } from '../src/game/fader';
 
 class FakeParam {
   value = 0;
@@ -31,10 +31,12 @@ describe('Fader', () => {
     expect(f.levelAt(2)).toBeCloseTo(0.75);
   });
 
-  it('drops points that are not in the future', () => {
+  it('jumps to a point that is due already, so a fade of 0 seconds works', () => {
     const { fader: f, param } = fader(0.3);
-    f.fade(5, [{ time: 4, level: 1 }, { time: 5, level: 1 }, { time: 6, level: 0 }]);
-    expect(param.events).toEqual([['set', 5, 0.3], ['ramp', 6, 0]]);
+    f.fade(5, [{ time: 4, level: 1 }, { time: 5, level: 0.8 }, { time: 6, level: 0 }]);
+    expect(param.events).toEqual([['set', 5, 0.8], ['ramp', 6, 0]]);
+    f.fade(7, [{ time: 7, level: 1 }]);
+    expect(f.levelAt(7)).toBe(1);
   });
 });
 

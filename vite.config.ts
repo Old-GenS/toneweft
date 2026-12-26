@@ -7,9 +7,10 @@ export default defineConfig({
   },
   build: {
     lib: {
-      entry: 'src/index.ts',
+      // Two entries: a game's download must not include the synth, which toneweft/game loads on demand.
+      entry: { toneweft: 'src/index.ts', game: 'src/game/index.ts' },
       formats: ['es'],
-      fileName: 'toneweft',
+      fileName: (_format, name) => `${name}.js`,
     },
     sourcemap: true,
   },

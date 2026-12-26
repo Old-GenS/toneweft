@@ -1,28 +1,21 @@
-// One-shot sound-effect player. It owns its own voices and never touches the music Engine.
+// Plays the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
+// costs one buffer source and no reverb runs in the game: a live one cost more than everything else
+// together. Until a sound is rendered it is built from oscillators as it plays, without reverb.
 import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 
 export interface SfxOptions {
   destination: AudioNode;
-  reverb?: AudioNode;
+  /** Length in seconds of the hall that layers with `verb` ring in; default 0, none. */
+  reverbSeconds?: number;
   random?: () => number;
 }
 
-export interface SfxBakeOptions {
-  /** Baked variations per sound that has a `vary` line; default 4. A sound without one bakes once. */
-  variations?: number;
-  /** Sample rate of the baked buffers; default 22050. */
-  sampleRate?: number;
-}
-
-/** One baked variation: the dry sound, and its reverb send when a layer has `verb`. */
-interface BakedSound {
-  dry: AudioBuffer;
-  wet: AudioBuffer | null;
-}
-
 export interface SfxPlayOptions {
+  /** 1 is the sound as written. */
   volume?: number;
+  /** 2 is an octave up and half as long. */
   pitch?: number;
+  /** Context time to play at; default now. */
   when?: number;
 }
 
@@ -37,6 +30,12 @@ interface Voice {
 }
 
 const TAIL = 0.05;
+const RENDER_RATE = 44100;
+/** Level of the hall next to the dry sound, for `verb=1`. */
+const HALL_LEVEL = 0.9;
+/** The hall is cut where it falls this far below the sound's peak (-40 dB): unheard, but it costs CPU. */
+const UNHEARD = 0.01;
+const CUT_FADE = 0.05;
 
 /** False for 0, negative numbers, NaN and Infinity. */
 function isPositive(value: number): boolean {
@@ -46,20 +45,21 @@ function isPositive(value: number): boolean {
 export class Sfx {
   private readonly ctx: BaseAudioContext;
   private readonly destination: AudioNode;
-  private readonly reverb: AudioNode | undefined;
+  private readonly reverbSeconds: number;
+  private hall: AudioBuffer | null = null;
   private readonly random: () => number;
   private readonly noise: AudioBuffer;
   private bank: SfxBank = { sounds: [] };
   private sounds = new Map<string, SfxSound>();
   private limits = new Map<string, { last: number; plays: AcceptedPlay[] }>();
   private voices = new Set<Voice>();
-  private baked = new Map<string, BakedSound[]>();
+  private rendered = new Map<string, AudioBuffer>();
   private isDisposed = false;
 
   constructor(ctx: BaseAudioContext, options: SfxOptions) {
     this.ctx = ctx;
     this.destination = options.destination;
-    this.reverb = options.reverb;
+    this.reverbSeconds = options.reverbSeconds ?? 0;
     this.random = options.random ?? Math.random;
     const length = Math.floor(1.5 * ctx.sampleRate);
     this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -67,72 +67,36 @@ export class Sfx {
     for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
   }
 
-  /** Replaces the loaded bank and clears every sound's limit state. */
-  load(bank: SfxBank): void {
+  /** Replaces the loaded bank, and resolves once every sound is rendered. Sounds play before that too. */
+  async load(bank: SfxBank): Promise<void> {
     this.bank = bank;
     this.sounds = new Map(bank.sounds.map((sound) => [sound.name, sound]));
     this.limits.clear();
-    this.baked.clear();
-  }
-
-  /**
-   * Renders every sound in the loaded bank into buffers, so `play()` starts one buffer source per
-   * sound instead of building oscillators, filters and envelopes. Each sound with a `vary` line gets
-   * several variations and `play()` picks one at random. `limit` works as before; `pitch` on a play
-   * changes the playback rate. Needs `OfflineAudioContext`, so it runs in a browser. `load()` clears
-   * the bake.
-   */
-  async bake(options: SfxBakeOptions = {}): Promise<void> {
-    if (this.isDisposed) return;
-    const rate = options.sampleRate ?? 22050;
-    const baked = new Map<string, BakedSound[]>();
-    for (const sound of this.bank.sounds) {
-      const varies = sound.vary.pitch > 0 || sound.vary.vol > 0;
-      const count = varies ? Math.max(1, options.variations ?? 4) : 1;
-      const wet = this.reverb !== undefined && sound.layers.some((layer) => layer.verb > 0);
-      const length = Math.ceil((sound.length + TAIL) * rate);
-      const variants: BakedSound[] = [];
-      for (let index = 0; index < count; index += 1) {
-        // Spread the variations evenly over the vary range, pitch and volume in opposite orders.
-        const spread = count === 1 ? 0 : -1 + (2 * index) / (count - 1);
-        const pitchMul = 1 + spread * (sound.vary.pitch / 100);
-        const volMul = 1 - spread * (sound.vary.vol / 100);
-        const ctx = new OfflineAudioContext(2, length, rate);
-        const merger = ctx.createChannelMerger(2);
-        merger.connect(ctx.destination);
-        const dryOut = ctx.createGain();
-        dryOut.connect(merger, 0, 0);
-        const wetOut = ctx.createGain();
-        wetOut.connect(merger, 0, 1);
-        const renderer = new Sfx(ctx, { destination: dryOut, reverb: wet ? wetOut : undefined });
-        for (const layer of sound.layers) renderer.playLayer(layer, 0, pitchMul, volMul);
-        const rendered = await ctx.startRendering();
-        const dry = this.ctx.createBuffer(1, length, rate);
-        dry.copyToChannel(rendered.getChannelData(0), 0);
-        let wetBuffer: AudioBuffer | null = null;
-        if (wet) {
-          wetBuffer = this.ctx.createBuffer(1, length, rate);
-          wetBuffer.copyToChannel(rendered.getChannelData(1), 0);
-        }
-        variants.push({ dry, wet: wetBuffer });
-      }
-      baked.set(sound.name, variants);
+    this.rendered.clear();
+    for (const sound of bank.sounds) {
+      const buffer = await this.render(sound);
+      if (this.isDisposed || this.bank !== bank) return;
+      this.rendered.set(sound.name, buffer);
     }
-    if (!this.isDisposed) this.baked = baked;
   }
 
-  /** Whether `bake()` has rendered the loaded bank. */
-  get isBaked(): boolean {
-    return this.baked.size > 0;
-  }
-
-  /** Bytes the baked buffers take, as 32-bit floats; 0 before `bake()`. */
-  get bakedBytes(): number {
-    let bytes = 0;
-    for (const variants of this.baked.values()) {
-      for (const variant of variants) bytes += (variant.dry.length + (variant.wet?.length ?? 0)) * 4;
+  private async render(sound: SfxSound): Promise<AudioBuffer> {
+    const wet = this.reverbSeconds > 0 && sound.layers.some((layer) => layer.verb > 0);
+    const seconds = sound.length + TAIL + (wet ? this.reverbSeconds : 0);
+    const ctx = new OfflineAudioContext(wet ? 2 : 1, Math.ceil(seconds * RENDER_RATE), RENDER_RATE);
+    let send: AudioNode | undefined;
+    if (wet) {
+      const reverb = ctx.createConvolver();
+      this.hall ??= hall(ctx, this.reverbSeconds);
+      reverb.buffer = this.hall;
+      send = ctx.createGain();
+      (send as GainNode).gain.value = HALL_LEVEL;
+      send.connect(reverb).connect(ctx.destination);
     }
-    return bytes;
+    const renderer = new Sfx(ctx, { destination: ctx.destination });
+    for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
+    const buffer = await ctx.startRendering();
+    return wet ? trimTail(ctx, buffer) : buffer;
   }
 
   has(name: string): boolean {
@@ -155,16 +119,13 @@ export class Sfx {
     // full level (an exponential ramp can't cross zero), and a baked sound at pitch 0 never ends.
     if (!isPositive(options.volume ?? 1) || !isPositive(options.pitch ?? 1)) return true;
 
-    const variants = this.baked.get(name);
-    if (variants) {
-      const variant = variants[Math.min(variants.length - 1, Math.floor(this.random() * variants.length))];
-      this.playBuffer(variant.dry, this.destination, t, options);
-      if (variant.wet && this.reverb) this.playBuffer(variant.wet, this.reverb, t, options);
-      return true;
-    }
-
     const pitchMul = (options.pitch ?? 1) * (1 + this.variation(sound.vary.pitch));
     const volMul = (options.volume ?? 1) * (1 + this.variation(sound.vary.vol));
+    const buffer = this.rendered.get(name);
+    if (buffer) {
+      this.playBuffer(buffer, t, pitchMul, volMul);
+      return true;
+    }
     for (const layer of sound.layers) {
       this.playLayer(layer, t, pitchMul, volMul);
     }
@@ -191,7 +152,7 @@ export class Sfx {
     }
     this.voices.clear();
     this.limits.clear();
-    this.baked.clear();
+    this.rendered.clear();
   }
 
   get disposed(): boolean {
@@ -213,14 +174,14 @@ export class Sfx {
     return true;
   }
 
-  private playBuffer(buffer: AudioBuffer, out: AudioNode, t: number, options: SfxPlayOptions): void {
+  private playBuffer(buffer: AudioBuffer, t: number, pitch: number, volume: number): void {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = options.pitch ?? 1;
+    source.playbackRate.value = pitch;
     const gain = this.ctx.createGain();
-    gain.gain.value = options.volume ?? 1;
+    gain.gain.value = volume;
     source.connect(gain);
-    gain.connect(out);
+    gain.connect(this.destination);
     const nodes: AudioNode[] = [gain];
     const voice: Voice = { source, nodes };
     this.voices.add(voice);
@@ -231,7 +192,7 @@ export class Sfx {
     source.start(t);
   }
 
-  private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number): void {
+  private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number, reverb?: AudioNode): void {
     const peak = layer.vol * volMul;
     const s = t + layer.at;
     const end = s + layer.dur;
@@ -276,11 +237,11 @@ export class Sfx {
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
 
     gain.connect(this.destination);
-    if (layer.verb > 0 && this.reverb) {
+    if (layer.verb > 0 && reverb) {
       const send = this.ctx.createGain();
       send.gain.value = layer.verb;
       gain.connect(send);
-      send.connect(this.reverb);
+      send.connect(reverb);
       nodes.push(send);
     }
 
@@ -299,4 +260,33 @@ export class Sfx {
     source.start(s);
     source.stop(stop);
   }
+}
+
+/** A hall made of decaying noise. */
+function hall(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * seconds);
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (let channel = 0; channel < 2; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2.2;
+  }
+  return buffer;
+}
+
+/** The buffer up to its last audible sample, with a short fade so the cut makes no click. */
+function trimTail(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
+  let peak = 0;
+  for (const data of channels) for (const x of data) peak = Math.max(peak, Math.abs(x));
+  let end = buffer.length;
+  while (end > 1 && channels.every((data) => Math.abs(data[end - 1]) < peak * UNHEARD)) end -= 1;
+  const fade = Math.round(CUT_FADE * buffer.sampleRate);
+  const length = Math.min(buffer.length, end + fade);
+  const trimmed = ctx.createBuffer(channels.length, length, buffer.sampleRate);
+  channels.forEach((data, index) => {
+    const kept = data.slice(0, length);
+    for (let i = end; i < length; i += 1) kept[i] *= 1 - (i - end + 1) / fade;
+    trimmed.copyToChannel(kept, index);
+  });
+  return trimmed;
 }

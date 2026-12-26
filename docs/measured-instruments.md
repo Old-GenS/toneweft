@@ -143,7 +143,7 @@ two gain stages, plus filtered noise for the knock. It sounds the same and costs
 the worklet can't be used at all, the engine logs one console warning per page. To audition on a
 phone, serve a secure page with `npx toneweft audition <dir> --host --https`.
 `await engine.ready()` before `play()` so the first notes use the worklet; `renderSong()` and
-`bakeCue()` await it.
+`toneweft bake` await it.
 
 **Why.** The oscillator path made about 70 Web Audio nodes per note. A slow pedalled piece stacked
 hundreds of them (Clair de Lune: 621 oscillators at once), more than a phone's audio thread renders

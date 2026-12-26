@@ -32,7 +32,8 @@ export interface SfxBank {
   sounds: SfxSound[];
 }
 
-export type SfxParseResult = { ok: true; bank: SfxBank } | { ok: false; errors: string[] };
+/** With mistakes, `bank` still holds the sounds that have none, so a game loses one sound, not all; `broken` names the rest. */
+export type SfxParseResult = { ok: true; bank: SfxBank } | { ok: false; errors: string[]; bank: SfxBank; broken: string[] };
 
 const WAVES = new Set<SfxWave>(['sine', 'triangle', 'square', 'sawtooth']);
 const FILTERS = new Set<SfxFilter>(['lowpass', 'highpass', 'bandpass']);
@@ -147,7 +148,9 @@ export function parseSfx(text: string): SfxParseResult {
   const errors: string[] = [];
   const sounds: SfxSound[] = [];
   const names = new Set<string>();
+  const broken = new Set<SfxSound>();
   let current: SfxSound | null = null;
+  let known = 0;
   let sawSound = false;
   let sawContent = false;
   let sawLayer = false;
@@ -156,6 +159,8 @@ export function parseSfx(text: string): SfxParseResult {
 
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const line = index + 1;
+    if (current && errors.length > known) broken.add(current);
+    known = errors.length;
     const content = raw.trimStart();
     if (content === '' || content.startsWith('#')) continue;
     sawContent = true;
@@ -170,6 +175,8 @@ export function parseSfx(text: string): SfxParseResult {
       sawSound = true;
       if (current && current.layers.length === 0 && !sawLayer) {
         errors.push(`line ${current.line}: sound '${current.name}' has no layers`);
+        broken.add(current);
+        known = errors.length;
       }
       if (tokens.length !== 2) {
         errors.push(`line ${line}: expected 'sfx <name>'`);
@@ -373,11 +380,12 @@ export function parseSfx(text: string): SfxParseResult {
   if (current && current.layers.length === 0 && !sawLayer) {
     errors.push(`line ${current.line}: sound '${current.name}' has no layers`);
   }
+  if (current && errors.length > known) broken.add(current);
   if (!sawSound && !sawContent) errors.push('line 1: no sounds');
   for (const sound of sounds) {
     sound.length = sound.layers.reduce((max, layer) => Math.max(max, layer.at + layer.dur), 0);
   }
 
-  if (errors.length > 0) return { ok: false, errors };
+  if (errors.length > 0) return { ok: false, errors, bank: { sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
   return { ok: true, bank: { sounds } };
 }

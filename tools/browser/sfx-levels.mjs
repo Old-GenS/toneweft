@@ -29,7 +29,7 @@ try {
   const result = await browser.ev(`(async () => {
     try {
       const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
-      const { Sfx } = await import(${JSON.stringify(base + 'src/audio/sfx.ts')});
+      const { Sfx } = await import(${JSON.stringify(base + 'src/game/sfx.ts')});
       const parsed = parseSfx(${JSON.stringify(text)});
       if (!parsed.ok) return { errors: parsed.errors };
 

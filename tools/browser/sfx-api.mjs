@@ -19,7 +19,7 @@ try {
   const setup = await b.ev(`(async () => {
     try {
       const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
-      const { Sfx } = await import(${JSON.stringify(base + 'src/audio/sfx.ts')});
+      const { Sfx } = await import(${JSON.stringify(base + 'src/game/sfx.ts')});
       const demoText = ${JSON.stringify(demo)};
 
       function bank(text) {
@@ -66,36 +66,6 @@ try {
         return { check: 'output', pass: played === true && rendered > 0.01, played, peak: rendered };
       }
 
-      async function reverb() {
-        const wet = new OfflineAudioContext(1, 44100, 44100);
-        const dry = wet.createGain();
-        dry.gain.value = 0;
-        dry.connect(wet.destination);
-        const send = wet.createGain();
-        send.connect(wet.destination);
-        const wetSfx = new Sfx(wet, { destination: dry, reverb: send });
-        wetSfx.load(bank(demoText));
-        wetSfx.play('hit', { when: 0 });
-        const wetPeak = peak(await wet.startRendering());
-
-        const quiet = new OfflineAudioContext(1, 44100, 44100);
-        const quietDry = quiet.createGain();
-        quietDry.gain.value = 0;
-        quietDry.connect(quiet.destination);
-        const quietSend = quiet.createGain();
-        quietSend.connect(quiet.destination);
-        const quietSfx = new Sfx(quiet, { destination: quietDry, reverb: quietSend });
-        quietSfx.load(bank('sfx dry\\n  noise lowpass 300 dur=0.1 vol=0.2\\n'));
-        quietSfx.play('dry', { when: 0 });
-        const quietPeak = peak(await quiet.startRendering());
-        return {
-          check: 'reverb',
-          pass: wetPeak > 0.001 && quietPeak < 1e-6,
-          wetPeak,
-          quietPeak,
-        };
-      }
-
       async function limits() {
         const ctx = new OfflineAudioContext(1, 4410, 44100);
         const sfx = new Sfx(ctx, { destination: ctx.destination });
@@ -138,8 +108,8 @@ try {
           for (const [option, value] of [0, -1, NaN, Infinity].flatMap((v) => [['volume', v], ['pitch', v]])) {
             const ctx = new OfflineAudioContext(1, 9600, 48000);
             const sfx = new Sfx(ctx, { destination: ctx.destination });
-            sfx.load(bank(demoText));
-            if (baked) await sfx.bake();
+            const loaded = sfx.load(bank(demoText));
+            if (baked) await loaded;
             const played = sfx.play('hit', { when: 0, [option]: value });
             results.push({ baked, [option]: String(value), voices: sfx.voices.size, played, peak: peak(await ctx.startRendering()) });
           }
@@ -211,7 +181,7 @@ try {
         };
       }
 
-      window.__checks = { names, output, reverb, limits, shortAttack, silent, badTimes, vary, dispose, load };
+      window.__checks = { names, output, limits, shortAttack, silent, badTimes, vary, dispose, load };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -220,7 +190,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['names', 'output', 'reverb', 'limits', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
+  for (const name of ['names', 'output', 'limits', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

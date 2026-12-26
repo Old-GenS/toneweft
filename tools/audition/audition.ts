@@ -2,15 +2,16 @@
 // check results, an on-demand balance run and notes saved to the songs folder.
 import {
   Engine,
-  Sfx,
   STYLES,
   STYLE_DEFS,
   barAt,
-  parseSfx,
   parseSong,
   secondsToTick,
 } from '../../src/index';
-import type { SfxBank, Song, StyleId } from '../../src/index';
+import type { Song, StyleId } from '../../src/index';
+import { Sfx } from '../../src/game/sfx';
+import { parseSfx } from '../../src/sfx/parse';
+import type { SfxBank } from '../../src/sfx/parse';
 import { analyzeSong } from '../check/analyze';
 import type { SongAnalysis } from '../check/analyze';
 

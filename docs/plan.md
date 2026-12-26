@@ -541,11 +541,21 @@ It installs Toneweft from npm. The original steps:
 17. Game mode: baked cues and sfx with quality presets and length limits — done (`bakeCue()`,
     `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Emberfall does not use it yet.
 18. Baked audio files for shipped games — done (`toneweft bake`, `loadBakedCue()`,
-    [baked-files.md](baked-files.md)). Decided 2026-12-26 from measurements: a rich cue costs 14 to 26%
+    [games.md](games.md)). Decided 2026-12-26 from measurements: a rich cue costs 14 to 26%
     of a core live and 0.1% baked, but baking it on the player's device takes 8 to 21 s. So songs stay
     text while a game is made, and ship as files.
-19. `GameAudio` plays baked files, live while developing, and keeps only the songs it needs in memory.
-20. A check that shipped `GameAudio` never costs more CPU than simple hand-written Web Audio.
+19. One way to do game audio — done (2026-12-26): `toneweft/game` exports only `GameAudio`, a 9 KB download
+    that plays a song live until it is baked and from its files after, with no change in the code
+    ([games.md](games.md)). It replaced `bakeCue()` on the player's device, `BakedPlayer`, `loadBakedCue()`,
+    `Sfx`, `parseSfx()` and `STARTER_SFX` as public API, and a second crossfade. Endings went too: no game
+    used one. Steps 17 and 18 describe what it grew from.
+20. A check that shipped `GameAudio` never costs more CPU than the same job in simple hand-written Web Audio —
+    done (`npm run check:game-cpu`: 0.7% of a core each, and 0.9% against 4.4% with reverb). It found that
+    the reverb on the sound effects cost more than all the rest, so sounds are now rendered with it.
+21. Release 0.11.0 and move EmberSwarm and Emberfall to it. Tried on a copy of EmberSwarm (2026-12-26): in a
+    run its audio took 1.5% of the audio thread's time instead of 37%, and its script shrank from 292 to
+    159 KB. Its loops of 2 to 3 minutes would take about 100 MB of memory each in stereo, over the
+    50 MB that `bake` allows, so it needs shorter loops, and mono for some.
 
 ### Music library (trial, 2026-12-26)
 
@@ -694,12 +704,8 @@ sounding one. `dispose()` stops every voice and leaves the context open.
 
 ### Starter bank
 
-`STARTER_SFX` ships as an exported `.sfx` text with 20 common game sounds across UI, combat,
-rewards, movement and endings. It gives new games a usable effect set in one line
-(`sfx.load(parseSfx(STARTER_SFX).bank)`) without a sound library or editor, matching the music side's
-instrument bank and styles; games still write and tune their own banks. `examples/demo.sfx` remains
-the small demo file. `load()` replaces the whole bank, so overriding a starter sound means editing
-the text or building a bank from the blocks you keep.
+`starter.sfx` ships in the package with 20 common game sounds across UI, combat, rewards, movement and
+endings, to copy into a game and retune. `examples/demo.sfx` remains the small demo file.
 
 ## 18. Measured instruments
 

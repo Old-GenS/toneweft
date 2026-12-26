@@ -1,7 +1,4 @@
-// A starter bank of common game sound effects in the `.sfx` format, exported as text so a host can
-// parse it with `parseSfx(STARTER_SFX)` and replace or extend any sound it likes. Pure data; the
-// same string is checked by tests/sfx.test.ts and documented in docs/sfx-format.md.
-export const STARTER_SFX = `# Toneweft starter bank: common game sounds to copy, replace or extend.
+# Toneweft starter bank: common game sounds to copy, replace or extend.
 # UI
 sfx click
   tone triangle 1200>900 dur=0.04 vol=0.07 verb=0.1
@@ -113,4 +110,3 @@ sfx defeat
   notes triangle G4 E4 C4 step=0.16 dur=0.5 vol=0.09 glide=0.98 verb=0.3
   tone sine 65 dur=0.9 vol=0.08 verb=0.2
   limit voices=1 gap=0.1
-`;

@@ -1,6 +1,6 @@
 ---
 name: toneweft
-description: Compose, check and wire in music and sound effects for a browser game or app with Toneweft, a text-score Web Audio engine. Use when the user asks to write, revise or audition game music, a `.song` file, game sound effects or a `.sfx` file, add a soundtrack or SFX to a project that has `toneweft` in package.json, make a boss/intensity layer, loop a track, or play music or sounds with `Engine`, `Sfx`, `setLoop` or `setLayerVolume`.
+description: Compose, check and wire in music and sound effects for a browser game or app with Toneweft, a text-score Web Audio engine. Use when the user asks to write, revise or audition game music, a `.song` file, game sound effects or a `.sfx` file, add a soundtrack or SFX to a project that has `toneweft` in package.json, make a boss/intensity layer, loop a track, or play music or sounds with `GameAudio`, `Engine`, `setLoop` or `setLayerVolume`.
 ---
 
 # Toneweft
@@ -48,10 +48,10 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    `engine.setTrim(trimFor(id, style))` on every song or style change. Rerun after big changes; a
    full run is slow, so `node_modules/toneweft/docs/song-levels.md` has a CI workflow to copy.
 
-8. **Ship files, not synthesis** — for a finished game, bake the songs to audio files so players'
-   devices don't run the synth: `npx toneweft bake music --out public/music`, then `loadBakedCue()` and
-   `BakedPlayer`. Bake again after every edit, and put the same command with `--check` in the game's
-   tests. Needs `ffmpeg`. See `node_modules/toneweft/docs/baked-files.md`.
+8. **Ship files, not synthesis** — before a game ships, run `npx toneweft bake <songs folder>`. It saves
+   audio files beside the songs, and `GameAudio` plays those with no change in the code. Put the same
+   command with `--check` in the game's tests. It refuses a song over 50 MB of memory: shorten the loop, or
+   use `--mono`. Needs `ffmpeg`. See `node_modules/toneweft/docs/games.md`.
 
 **When the person wants an audio file** rather than music in an app, run
 `npx toneweft render music/<song>.song --out <song>.mp3` after the checks (`.wav` also works; MP3
@@ -104,7 +104,7 @@ track brass role=counter layer=boss
 
 ## Sound effects
 
-Sound effects live in `.sfx` files, separate from songs, and play with `Sfx`. Read
+Sound effects live in `.sfx` files, separate from songs, and play with `GameAudio`. Read
 [references/sfx.md](references/sfx.md) for the workflow and one example, or the installed
 `docs/sfx-format.md` for the full syntax. Write or revise the bank, then:
 

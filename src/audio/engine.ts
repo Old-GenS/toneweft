@@ -73,7 +73,7 @@ const RENDER_RATE = 44100;
 const RENDER_CHUNK = 2;
 
 /** Toneweft's final compressor, makeup gain, limiter and soft clip, wired in that order. */
-export interface MasterChain {
+interface MasterChain {
   compressor: DynamicsCompressorNode;
   makeup: GainNode;
   limiter: DynamicsCompressorNode;
@@ -84,8 +84,7 @@ export interface MasterChain {
   output: AudioNode;
 }
 
-/** Builds the master chain `Engine` and `BakedPlayer` share, so both sound the same. */
-export function createMasterChain(ctx: BaseAudioContext): MasterChain {
+function createMasterChain(ctx: BaseAudioContext): MasterChain {
   // A gentle glue compressor: it only catches peaks (2:1 above -14 dBFS) and lets attacks through
   // (20 ms), so songs keep their dynamics. Loudness between songs is matched before the master with
   // Engine.setTrim(), not by squashing. (DynamicsCompressorNode also adds its own makeup gain.)
@@ -688,7 +687,7 @@ export class Engine {
    * `toBar`, timed so the part's first bar starts at `preroll` seconds. Notes a micro-timing offset
    * pulls early land in the preroll; release and reverb ring on after the part. Loops and the
    * crackle and air beds are left out. With `layer`, only that layer's tracks are booked.
-   * `bakeCue()` uses it for each intro, loop and ending stem. Await the promise along with the
+   * `bakeCue()` uses it for each intro and loop stem. Await the promise along with the
    * render: it rejects if some notes could not be booked.
    */
   async bookOfflinePart(
