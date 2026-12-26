@@ -14,7 +14,7 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
 1. Confirm the package is installed: `node_modules/toneweft/` exists and `npx toneweft --help`
    works. If not, install it from npm at an exact version:
    `npm install --save-exact toneweft`, plus `npm install -D vite` for the `balance`,
-   `render`, `sfx`, `song-levels` and `audition` commands.
+   `render`, `bake`, `sfx`, `song-levels` and `audition` commands.
 2. Read the installed docs that match this version:
    - `node_modules/toneweft/docs/song-format.md` — full syntax (required before writing a song)
    - `node_modules/toneweft/docs/sfx-format.md` — full `.sfx` syntax (required before writing effects)
@@ -47,6 +47,11 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    (add `--styles home` when each song plays in its own style), then
    `engine.setTrim(trimFor(id, style))` on every song or style change. Rerun after big changes; a
    full run is slow, so `node_modules/toneweft/docs/song-levels.md` has a CI workflow to copy.
+
+8. **Ship files, not synthesis** — for a finished game, bake the songs to audio files so players'
+   devices don't run the synth: `npx toneweft bake music --out public/music`, then `loadBakedCue()` and
+   `BakedPlayer`. Bake again after every edit, and put the same command with `--check` in the game's
+   tests. Needs `ffmpeg`. See `node_modules/toneweft/docs/baked-files.md`.
 
 **When the person wants an audio file** rather than music in an app, run
 `npx toneweft render music/<song>.song --out <song>.mp3` after the checks (`.wav` also works; MP3

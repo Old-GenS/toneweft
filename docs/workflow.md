@@ -180,6 +180,18 @@ engine.setLayerVolume('boss', 0, 1.5);
 Call `engine.dispose()` when the scene tears down. Do not close the host `AudioContext`; the game
 owns it and its SFX. Start playback only after the first user gesture has resumed the context.
 
+### Ship audio files
+
+Playing songs live is right while you write them. Before the game ships, bake them to audio files, so
+players' devices don't run the synth:
+
+```bash
+npx toneweft bake music --out public/music   # again after every edit; unchanged songs are skipped
+npx toneweft bake music --out public/music --check   # in the game's tests: fails if one is out of date
+```
+
+Play them with `loadBakedCue()` and `BakedPlayer`: [baked-files.md](baked-files.md).
+
 ## 8. Sound effects
 
 Sound effects have their own format and player; they are not tracks in a song. Write one `.sfx`

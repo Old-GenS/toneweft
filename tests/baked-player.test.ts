@@ -91,11 +91,11 @@ describe('BakedPlayer', () => {
     player.play(cue({ intro: 4, loop: 8 }));
     // The intro's first bar is at now + preroll + 0.05, so its buffer starts 0.05 from now.
     expect(started('intro:base').map((source) => round(source.startedAt))).toEqual([10.05]);
-    // Nothing of the loop is within the 1 s lookahead yet.
-    expect(started('loop:base')).toEqual([]);
+    // The first pass is booked behind the intro at once, however far off it is.
+    expect(started('loop:base').map((source) => round(source.startedAt))).toEqual([14.05]);
     ctx.currentTime = 13.5;
     vi.advanceTimersByTime(50);
-    expect(started('loop:base').map((source) => round(source.startedAt))).toEqual([14.05]);
+    expect(started('loop:base')).toHaveLength(1);
     expect(player.playing).toBe(true);
   });
 
@@ -107,6 +107,42 @@ describe('BakedPlayer', () => {
     ctx.currentTime = 20;
     vi.advanceTimersByTime(50);
     expect(ctx.sources.filter((source) => source.buffer?.name === 'loop:base').length).toBe(4);
+  });
+
+  it('books the next pass as soon as one starts, so a frozen page has a whole loop to spare', () => {
+    const { ctx, player } = setup();
+    player.play(cue({ loop: 50 }));
+    expect(ctx.sources).toHaveLength(1);
+    ctx.currentTime = 10.1;
+    vi.advanceTimersByTime(50);
+    expect(ctx.sources.map((source) => round(source.startedAt))).toEqual([10.05, 60.05]);
+  });
+
+  it('forgets passes that are over', () => {
+    const { ctx, player } = setup();
+    player.play(cue({ loop: 2 }));
+    for (let i = 0; i < 200; i += 1) {
+      ctx.currentTime += 2;
+      vi.advanceTimersByTime(50);
+      for (const source of ctx.sources) if ((source.startedAt ?? 0) + 4.1 < ctx.currentTime) source.end();
+    }
+    const { session } = player as unknown as { session: { passes: Map<number, unknown>; sources: Set<unknown> } };
+    expect(ctx.sources.length).toBeGreaterThan(190);
+    expect(session.passes.size).toBeLessThan(5);
+    expect(session.sources.size).toBeLessThan(6);
+  });
+
+  it('drops a booked pass at once when it stops, without waiting for its end event', () => {
+    const { ctx, player } = setup(60);
+    const ended = vi.fn();
+    player.onEnded = ended;
+    player.play(cue({ loop: 20 }));
+    expect(ctx.sources.length).toBeGreaterThan(2);
+    ctx.currentTime = 12;
+    player.stop({ ending: true });
+    ctx.sources[0].end();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(ctx.sources.slice(1).every((source) => source.stoppedAt !== null && source.connected.length === 0)).toBe(true);
   });
 
   it('plays the ending at the end of the current pass and cancels later passes', () => {

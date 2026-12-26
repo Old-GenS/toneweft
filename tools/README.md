@@ -15,6 +15,7 @@ Dev scripts for writing and checking Toneweft songs. They are not part of the li
 A game project runs the installed package with `npx toneweft check <dir>`,
 `npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
 `npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>]`,
+`npx toneweft bake <song|dir> [--out <dir>] [--check]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
 `npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
 below are for working inside the Toneweft repo.
@@ -171,6 +172,15 @@ the loudness on a half-rate render, sets the trim, renders the file, and correct
 result is over 1 LU off.
 The options and `ffmpeg` arguments are in `browser/render-options.mjs`, tested by
 `tests/render.test.mjs`.
+
+```bash
+npm run bake -- examples --out tmp/baked
+```
+
+Saves game cues as audio files, the same as `npx toneweft bake` ([docs/baked-files.md](../docs/baked-files.md)):
+it bakes each song in a fresh page at `full` quality, encodes every part and layer, and writes the
+manifest last. `browser/bake-options.mjs` holds its options, manifest and change check, tested by
+`tests/bake-files.test.mjs`. `BAKE_TIMEOUT` sets the seconds one song may take (600).
 
 ## Song levels
 
