@@ -42,7 +42,8 @@ Commands:
   bake <song|dir> [--out <dir>]          Save a game's songs as audio files beside them, one per
         [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
-        [--force] [--check]              --check only fails if a song needs baking
+        [--force] [--check]              --check only fails if a song needs baking; a song over
+        [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)

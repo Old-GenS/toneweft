@@ -119,14 +119,12 @@ export function cueWarnings(song: Song, limits: CueLimits = DEFAULT_CUE_LIMITS):
 
 /**
  * The bytes a cue takes in a game's memory once baked: its intro and loop with their tails, once per
- * layer, as 32-bit float samples. `null` for a song with no `loop:` header.
+ * layer, as 32-bit float samples. `null` for a song without a bar to loop.
  */
 export function cueBytes(song: Song, quality: CueQuality = GAME_CUE_QUALITY): number | null {
-  const parts = cueParts(song);
-  if (!parts) return null;
-  const rendered = [parts.intro, parts.loop]
-    .filter((length) => length > 0)
-    .reduce((sum, length) => sum + length + quality.tailSeconds, 0);
+  const plan = cuePlan(song);
+  if (!plan) return null;
+  const rendered = [plan.intro, plan.loop].reduce((sum, part) => sum + (part ? part.seconds + quality.tailSeconds : 0), 0);
   return Math.round(rendered * quality.sampleRate) * quality.channels * 4 * cueLayers(song).length;
 }
 

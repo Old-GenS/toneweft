@@ -14,7 +14,7 @@ const manifest = (change = {}) => ({
 describe('toneweft bake options', () => {
   it('bakes to 96 kbps stereo MP3s beside the songs by default', () => {
     expect(parseBakeArgs(['music'])).toEqual({
-      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, style: null, mono: false, force: false, check: false,
+      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, maxMb: 50, style: null, mono: false, force: false, check: false,
     });
   });
 
@@ -23,6 +23,7 @@ describe('toneweft bake options', () => {
     [['a', 'b'], 'give one'],
     [['a', '--format', 'ogg'], 'mp3 or wav'],
     [['a', '--bitrate', '8'], '32 to 320'],
+    [['a', '--max-mb', '0'], 'above 0'],
     [['a', '--style', 'polka'], 'unknown style'],
     [['a', '--out'], 'needs a value'],
     [['a', '--loud'], 'unknown option'],

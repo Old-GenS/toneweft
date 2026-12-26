@@ -116,7 +116,7 @@ For tests: `playing` is `{ theme, source }`, with `source` `'live'` or `'files'`
 `musicWanted`, `state`, `ready` and `counts` (plays of each sound) read the rest, and `ctx`, `musicBus` and
 `sfxBus` are there to meter.
 
-More `bake` options: `--mono` halves the memory, `--bitrate <kbps>` (32 to 320, default 96), `--style <id>`,
+More `bake` options: `--mono` halves the memory, `--max-mb <n>` changes the 50 MB limit for a song, `--bitrate <kbps>` (32 to 320, default 96), `--style <id>`,
 `--out <dir>` for another folder (copy the `.song` files there as well), and `--force`.
 
 ## What it costs
@@ -130,8 +130,8 @@ Measured on one cloud machine, so compare only the columns; phones were not meas
 
 `GameAudio` is a 9 KB download. A song is about 0.7 MB a minute for each layer to download. Memory is the
 cost to watch: about 21 MB a minute for each layer once decoded, whatever the file size, which is why
-`load()` frees the songs it isn't given. A 2-minute loop with a boss layer takes about 85 MB, too much for a
-phone: keep loops under a minute, or bake with `--mono` for half. The 20 starter sounds take about 7 MB with their reverb.
+`load()` frees the songs it isn't given. `bake` refuses a song over 50 MB: a
+minute's loop with a boss layer fits, a 2-minute one needs `--mono`, which halves it. The 20 starter sounds take about 7 MB with their reverb.
 
 Live playback is far heavier, 14 to 26% of a core for a rich song, and it downloads the synth (113 KB).
 That is fine on your own machine and the reason to bake before you ship.

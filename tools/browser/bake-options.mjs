@@ -6,6 +6,8 @@ import { basename, extname, join, resolve } from 'node:path';
 import { STYLES } from './styles.mjs';
 
 const FORMATS = ['mp3', 'wav'];
+/** Memory one song may take in a game, in MB: a minute's loop with a boss layer fits in stereo. */
+const MAX_MB = 50;
 
 /** Reads the command line; throws an Error with a message for the user when it makes no sense. */
 export function parseBakeArgs(argv) {
@@ -16,7 +18,7 @@ export function parseBakeArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith('--')) positional.push(arg);
     else if (['--mono', '--force', '--check'].includes(arg)) flags.add(arg);
-    else if (['--out', '--format', '--bitrate', '--style'].includes(arg)) {
+    else if (['--out', '--format', '--bitrate', '--style', '--max-mb'].includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
       values[arg] = value;
@@ -28,6 +30,8 @@ export function parseBakeArgs(argv) {
   if (!FORMATS.includes(format)) throw new Error(`--format must be ${FORMATS.join(' or ')}`);
   const bitrate = Number(values['--bitrate'] ?? 96);
   if (!Number.isInteger(bitrate) || bitrate < 32 || bitrate > 320) throw new Error('--bitrate needs kbps from 32 to 320');
+  const maxMb = Number(values['--max-mb'] ?? MAX_MB);
+  if (!(maxMb > 0)) throw new Error('--max-mb needs a number above 0');
   const style = values['--style'] ?? null;
   if (style !== null && !STYLES.includes(style)) throw new Error(`unknown style ${style}; use ${STYLES.join(', ')}`);
   return {
@@ -36,6 +40,7 @@ export function parseBakeArgs(argv) {
     out: values['--out'] === undefined ? null : resolve(values['--out']),
     format,
     bitrate,
+    maxMb,
     style,
     mono: flags.has('--mono'),
     force: flags.has('--force'),

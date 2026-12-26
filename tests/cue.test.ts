@@ -117,8 +117,8 @@ describe('cueBytes', () => {
     expect(cueBytes(cue, GAME_CUE_QUALITY)).toBe(19 * 44100 * 2 * 4);
   });
 
-  it('is null without a loop header', () => {
-    expect(cueBytes(song('', `track a role=lead\n${EIGHT}`))).toBeNull();
+  it('counts the whole song without a loop header', () => {
+    expect(cueBytes(song('', `track a role=lead\n${EIGHT}`))).toBe(19 * 44100 * 2 * 4);
   });
 });
 

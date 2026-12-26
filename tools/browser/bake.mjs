@@ -207,11 +207,13 @@ try {
     const match = await inPage(filesMatch(`${base}tmp/${basename(folder)}/`));
     writeFileSync(join(folder, 'seam test.song'), `${seamTest}# edited\n`);
     const checkExitAfterEdit = bake('--check').status;
+    const tooBig = bake('--max-mb', '1');
+    const refusesTooBig = tooBig.status === 1 && tooBig.stderr.includes('over the limit of 1 MB');
     const files = readdirSync(folder).length; // the song, its .baked.json, and two parts of two layers
     const skipsUnchanged = again.stdout.includes('unchanged');
     const pass = first.status === 0 && Math.abs(match?.levelDb) < 1 && match.partDb < 3 && match.shiftMs < 1 && files === 6 &&
-      skipsUnchanged && checkExit === 0 && checkExitAfterEdit === 1;
-    report('files', { check: 'files', pass, format, ...match, files, skipsUnchanged, checkExit, checkExitAfterEdit, ...(pass ? {} : { output: first.stderr }) });
+      refusesTooBig && skipsUnchanged && checkExit === 0 && checkExitAfterEdit === 1;
+    report('files', { check: 'files', pass, format, ...match, files, refusesTooBig, skipsUnchanged, checkExit, checkExitAfterEdit, ...(pass ? {} : { output: first.stderr }) });
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
