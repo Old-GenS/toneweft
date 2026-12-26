@@ -1,0 +1,53 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { cueLayers, cueWarnings } from '../src/music/cue';
+import { parseSong } from '../src/music/song';
+
+// The library's rules (library/README.md), so it stays modular as it grows.
+const root = resolve(import.meta.dirname, '..');
+const read = (path: string): string => readFileSync(resolve(root, path), 'utf8');
+const names = (folder: string, extension: string): string[] =>
+  readdirSync(resolve(root, folder)).filter((file) => file.endsWith(extension)).map((file) => basename(file, extension)).sort();
+
+interface Labels { use: string[]; mood: string[]; energy: Record<string, number> }
+const vocabulary = JSON.parse(read('library/vocabulary.json')) as Pick<Labels, 'use' | 'mood'>;
+const pieces = names('library/pieces', '.song');
+
+describe('the library', () => {
+  it('stays out of the engine and the npm package', () => {
+    const files = JSON.parse(read('package.json')).files as string[];
+    expect(files.filter((file) => file.startsWith('library'))).toEqual([]);
+    const importers = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && /from '[^']*library\//.test(read(`src/${file}`)));
+    expect(importers).toEqual([]);
+  });
+
+  it('has a label file for every piece and no strays', () => {
+    expect(names('library/pieces', '.json')).toEqual(pieces);
+  });
+
+  it.each(pieces)('%s is a clean game cue with complete labels', (name) => {
+    const text = read(`library/pieces/${name}.song`);
+    const parsed = parseSong(text);
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    expect(parsed.song.meta.loop).not.toBeNull();
+    expect(cueWarnings(parsed.song)).toEqual([]);
+
+    const labels = JSON.parse(read(`library/pieces/${name}.json`)) as Labels;
+    expect(Object.keys(labels).sort()).toEqual(['energy', 'mood', 'use']);
+    for (const kind of ['use', 'mood'] as const) {
+      expect(labels[kind].length).toBeGreaterThan(0);
+      expect(labels[kind].filter((word) => !vocabulary[kind].includes(word))).toEqual([]);
+    }
+    expect(Object.keys(labels.energy).sort()).toEqual(cueLayers(parsed.song).sort());
+    for (const energy of Object.values(labels.energy)) expect([1, 2, 3, 4, 5]).toContain(energy);
+    expect(pieces.filter((other) => other !== name && text.includes(other))).toEqual([]);
+  });
+
+  it.each(names('library/sets', '.json'))('the %s set names only pieces that exist', (name) => {
+    const set = JSON.parse(read(`library/sets/${name}.json`)) as { pieces: string[] };
+    expect(set.pieces.length).toBeGreaterThan(0);
+    expect(set.pieces.filter((piece) => !pieces.includes(piece))).toEqual([]);
+  });
+});

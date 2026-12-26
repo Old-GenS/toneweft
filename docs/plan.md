@@ -541,6 +541,18 @@ It installs Toneweft from npm. The original steps:
 17. Game mode: baked cues and sfx with quality presets and length limits — done (`bakeCue()`,
     `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Emberfall does not use it yet.
 
+### Music library (trial, 2026-12-26)
+
+Goal: a developer picks ready music and sounds for a game, or an AI assistant that has read the game
+suggests them. The parts stay separate, so each can change alone: the engine, single pieces, their
+labels, sets (lists of pieces that fit together) and, later, the helpers that read the labels (a
+"score my game" part of the agent skill, `toneweft init`). [library/README.md](../library/README.md)
+holds the rules and `tests/library.test.ts` enforces them.
+
+Steps, each only if the one before works: one piece, judged by ear; one full set with sounds; the
+skill, tried on EmberSwarm with its audio hidden; then a package of its own, so the engine still
+ships no songs. No scanner program: an assistant already reads code better than a keyword search.
+
 ## 14. Commands and links
 
 ```bash
