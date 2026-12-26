@@ -1,11 +1,14 @@
 // Game mode check: bakes cues in headless Chromium, plays each through BakedPlayer offline (intro,
 // three loop passes, then the ending), and checks the result: every stem starts and ends silent,
 // no seam has a gap, the passes after the first match, the ending plays and onEnded fires. Then it
-// bakes the demo sound effects and checks each sounds as loud as when played live. Prints bake times
+// bakes the demo sound effects and checks each sounds as loud as when played live, freezes the page
+// across a loop point, and runs `toneweft bake`, loads its files and compares them with the live bake.
+// Those files are MP3 when ffmpeg is installed, else WAV. Prints bake times
 // and sizes, one JSON line per check, then {"ok":true|false}.
 //   npm run check:bake
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { openEdge } from './cdp.mjs';
 import { startServer } from './server.mjs';
 
@@ -223,6 +226,64 @@ try {
   })()`);
   if (!trim || trim.pass !== true) ok = false;
   console.log(JSON.stringify(trim ?? { check: 'baked-trim', pass: false, error: 'no result' }));
+
+  // The files `toneweft bake` writes must load and play as the same music, in time, in every part.
+  mkdirSync(resolve(root, 'tmp'), { recursive: true });
+  const folder = mkdtempSync(resolve(root, 'tmp/bake-check-'));
+  try {
+    writeFileSync(join(folder, 'seam test.song'), seamTest);
+    const format = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0 ? 'mp3' : 'wav';
+    const bake = (...extra) => spawnSync(process.execPath,
+      [resolve(root, 'bin/toneweft.mjs'), 'bake', folder, '--out', folder, '--format', format, ...extra], { encoding: 'utf8' });
+    const first = bake();
+    const again = bake();
+    const checked = bake('--check').status;
+    writeFileSync(join(folder, 'seam test.song'), `${seamTest}# edited\n`);
+    const edited = bake('--check').status;
+    const url = `${base}tmp/${basename(folder)}/seam%20test.json`;
+    const loaded = await b.ev(`(async () => {
+      try {
+        const T = await import(${JSON.stringify(base + 'src/index.ts')});
+        const cue = await T.bakeCue(T.parseSong(${JSON.stringify(seamTest)}).song, { quality: 'full' });
+        const ctx = new OfflineAudioContext(2, 1, 44100);
+        const files = await T.loadBakedCue(ctx, ${JSON.stringify(url)});
+        // Each bake draws its own reverb noise, so one quiet part can differ by a dB or two; the total can't.
+        let partDb = 0, liveSum = 0, fileSum = 0;
+        let shift = 0;
+        for (const part of ['intro', 'loop', 'ending']) for (const layer of cue.layers) {
+          const a = cue[part].stems[layer].getChannelData(0);
+          const b = files[part].stems[layer].getChannelData(0);
+          let ea = 0, eb = 0;
+          for (let i = 0; i < a.length; i += 1) { ea += a[i] * a[i]; eb += (b[i] ?? 0) ** 2; }
+          if (ea / a.length < 1e-8) continue;
+          partDb = Math.max(partDb, Math.abs(10 * Math.log10(eb / ea)));
+          liveSum += ea;
+          fileSum += eb;
+          // The lag at which the two match best is the shift: the reverb's noise differs, the notes don't.
+          let best = -Infinity, at = 0;
+          for (let lag = -600; lag <= 600; lag += 2) {
+            let sum = 0;
+            for (let i = 6000; i < 50000; i += 3) sum += a[i] * (b[i + lag] ?? 0);
+            if (sum > best) { best = sum; at = lag; }
+          }
+          shift = Math.max(shift, Math.abs(at));
+        }
+        return { levelDb: +(10 * Math.log10(fileSum / liveSum)).toFixed(2), partDb: +partDb.toFixed(2), shiftMs: +(shift / 44.1).toFixed(1), layers: files.layers, mb: +(files.bytes / 1e6).toFixed(1) };
+      } catch (e) {
+        return { error: String(e && e.stack || e) };
+      }
+    })()`);
+    const result = {
+      check: 'files', format, ...(loaded ?? { error: 'no result' }), bakeExit: first.status, files: readdirSync(folder).length,
+      skipsUnchanged: again.stdout.includes('unchanged'), checkExit: checked, checkExitAfterEdit: edited,
+    };
+    result.pass = first.status === 0 && Math.abs(result.levelDb) < 1 && result.partDb < 3 && result.shiftMs < 1 && result.files === 8 &&
+      result.skipsUnchanged && checked === 0 && edited === 1;
+    if (!result.pass) { ok = false; result.output = first.stderr; }
+    console.log(JSON.stringify(result));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 
   // Baked sound effects must sound like the live ones: same loudness and peak per sound.
   const sfx = await b.ev(`(async () => {

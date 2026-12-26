@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Toneweft command line: check and report songs, run the browser balance check, render a song to an
-// audio file, measure per-song loudness trims, or start the dev-only audition page for a folder of songs.
+// audio file, bake game cues to files, measure per-song loudness trims, or start the dev-only audition page for a folder of songs.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,7 +8,11 @@ import { STYLES } from '../tools/browser/styles.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CLI = pathToFileURL(resolve(ROOT, 'dist/cli.js')).href;
-const RENDER = resolve(ROOT, 'tools/browser/render.mjs');
+/** Commands that run in this process, not a child: stopping them then stops their browser too. */
+const IN_PROCESS = {
+  render: { script: 'render.mjs', needs: '<song>' },
+  bake: { script: 'bake-files.mjs', needs: '<song|dir>' },
+};
 /** Commands that run a browser script as it is: what each needs first, and whether that is a file here. */
 const SCRIPTS = {
   balance: { script: 'balance.mjs', needs: '<song>', path: true },
@@ -35,6 +39,10 @@ Commands:
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
+  bake <song|dir> [--out <dir>]          Save game cues (songs with loop:) as audio files, one per
+        [--mono] [--bitrate <kbps>]      layer, for a shipped game to play with loadBakedCue();
+        [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
+        [--force] [--check]              --check only fails if a song needs baking
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)
@@ -141,12 +149,13 @@ async function main(argv) {
     process.exitCode = result.status ?? 1;
     return;
   }
-  if (command === 'render') {
-    if (args.length === 0) fail('toneweft render: missing <song>');
-    await requireVite('render');
-    // In this process, not a child: stopping the command then stops the render and its browser too.
-    process.argv = [process.execPath, RENDER, ...args];
-    await import(pathToFileURL(RENDER).href);
+  if (Object.hasOwn(IN_PROCESS, command)) {
+    const { script, needs } = IN_PROCESS[command];
+    if (args.length === 0) fail(`toneweft ${command}: missing ${needs}`);
+    if (!args.includes('--check')) await requireVite(command);
+    const path = resolve(ROOT, 'tools/browser', script);
+    process.argv = [process.execPath, path, ...args];
+    await import(pathToFileURL(path).href);
     return;
   }
   if (command === 'audition') {

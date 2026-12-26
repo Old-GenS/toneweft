@@ -65,10 +65,13 @@ Rerun it after changing songs. Options and a CI workflow to copy:
 
 ## Game mode (baked)
 
-For a game that cannot spare CPU for the live synth, bake each cue at load and play the buffers:
+A shipped game should play finished audio, not run the live synth. Bake the songs to files before
+shipping (`npx toneweft bake music --out public/music`, songs need a `loop:` header) and load them:
 
 ```ts
-const cue = await bakeCue(parsed.song);              // needs a loop: header; ~1 s per cue
+const cue = await loadBakedCue(ctx, 'music/boss.json');
+// or, with no audio files, render it on the player's device: slow, 4-8 s for a rich cue on a fast machine
+// const cue = await bakeCue(parsed.song);
 const music = new BakedPlayer(ctx, { destination: musicBus });
 music.play(cue);                                     // intro, then the loop
 music.setLayerVolume('boss', 1, 1.5);
@@ -77,7 +80,9 @@ music.stop({ ending: true });                        // ending after the current
 await sfx.bake();                                    // sound effects from buffers too
 ```
 
-Nothing is stored: only the `.song` and `.sfx` text ship, and the buffers live in memory.
+Decoded audio takes about 21 MB a minute per stereo layer, so load what a scene needs and drop the
+rest. `GameAudio` plays songs live and can't use baked files yet. More:
+`node_modules/toneweft/docs/baked-files.md`.
 
 ## Rules of thumb
 

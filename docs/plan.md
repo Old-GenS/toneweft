@@ -540,6 +540,12 @@ It installs Toneweft from npm. The original steps:
 16. Port Emberfall's current SFX to `.sfx` files and wire `Sfx` — done.
 17. Game mode: baked cues and sfx with quality presets and length limits — done (`bakeCue()`,
     `BakedPlayer`, `Sfx.bake()`, `npm run check:bake`). Emberfall does not use it yet.
+18. Baked audio files for shipped games — done (`toneweft bake`, `loadBakedCue()`,
+    [baked-files.md](baked-files.md)). Decided 2026-12-26 from measurements: a rich cue costs 14 to 26%
+    of a core live and 0.1% baked, but baking it on the player's device takes 8 to 21 s. So songs stay
+    text while a game is made, and ship as files.
+19. `GameAudio` plays baked files, live while developing, and keeps only the songs it needs in memory.
+20. A check that shipped `GameAudio` never costs more CPU than simple hand-written Web Audio.
 
 ### Music library (trial, 2026-12-26)
 
