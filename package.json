@@ -65,6 +65,7 @@
     "check:late": "node tools/browser/late.mjs",
     "check:clicks": "node tools/browser/clicks.mjs",
     "check:cut": "node tools/browser/cut.mjs",
+    "song-cpu": "node tools/browser/song-cpu.mjs",
     "check:measured-cpu": "node tools/browser/measured-cpu.mjs",
     "bench:playback": "node tools/browser/bench-playback.mjs",
     "bench:realtime": "node tools/browser/bench-realtime.mjs",
