@@ -116,8 +116,9 @@ For tests: `playing` is `{ theme, source }`, with `source` `'live'` or `'files'`
 `musicWanted`, `state`, `ready` and `counts` (plays of each sound) read the rest, and `ctx`, `musicBus` and
 `sfxBus` are there to meter.
 
-More `bake` options: `--mono` halves the memory, `--max-mb <n>` changes the 50 MB limit for a song, `--bitrate <kbps>` (32 to 320, default 96), `--style <id>`,
-`--out <dir>` for another folder (copy the `.song` files there as well), and `--force`.
+More `bake` options: `--mono` halves the memory, `--max-mb <n>` changes the 50 MB limit for a song,
+`--bitrate <kbps>` (32 to 320, default 96), `--style <id>`, `--out <dir>` for another folder (copy the `.song`
+files there as well), and `--force`.
 
 ## What it costs
 

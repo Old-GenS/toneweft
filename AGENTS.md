@@ -142,6 +142,8 @@ For games that one way is `GameAudio`:
 - A song behaves the same live and baked. Both implement `GameSong` (`src/game/song.ts`), `GameAudio` knows
   nothing else about them, and `check:game-audio` runs every step on both.
 - A shipped game costs no more CPU than the same job in basic hand-written Web Audio (`check:game-cpu`).
+- A baked song takes at most 50 MB of the player's memory unless its author raises `--max-mb`; keep the loops of
+  game songs to a minute or less.
 - A mistake in a game's code or files gives a message that says what to do, once, and never an exception.
 - [docs/games.md](docs/games.md) is the only guide to it, and stays one page.
 

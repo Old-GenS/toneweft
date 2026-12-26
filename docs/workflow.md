@@ -30,7 +30,7 @@ Notes:
   “dark fantasy”.
 - **Tempo and key/mode** set the identity. Reuse a realm's tempo and key across its cues so the
   realm stays recognisable.
-- **Bars** is the full length; **loop bars** is the part a game repeats. A loop should start and end
+- **Bars** is the full length; **loop bars** is the part a game repeats. For a game, keep the loop to a minute or less, to save the player's memory. A loop should start and end
   on bar boundaries. Keep cues short: a loop of 30–60 s, and an intro and ending of a few bars at
   most (`check` warns past 60 s, 15 s and a 90 s song).
 - **Layers** name what enters and leaves. `base` always plays; `boss` is the common second layer, but

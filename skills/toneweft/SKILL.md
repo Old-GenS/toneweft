@@ -50,7 +50,8 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
 
 8. **Ship files, not synthesis** — before a game ships, run `npx toneweft bake <songs folder>`. It saves
    audio files beside the songs, and `GameAudio` plays those with no change in the code. Put the same
-   command with `--check` in the game's tests. Needs `ffmpeg`. See `node_modules/toneweft/docs/games.md`.
+   command with `--check` in the game's tests. It refuses a song over 50 MB of memory: shorten the loop, or
+   use `--mono`. Needs `ffmpeg`. See `node_modules/toneweft/docs/games.md`.
 
 **When the person wants an audio file** rather than music in an app, run
 `npx toneweft render music/<song>.song --out <song>.mp3` after the checks (`.wav` also works; MP3

@@ -92,6 +92,7 @@ npx toneweft copies src tools
 - `bake <song|dir> [--check]` saves a game's songs as audio files beside them, one per part and layer,
   which `GameAudio` plays instead of running the synth. MP3 at 96 kbps by default, which needs `ffmpeg`;
   `--format wav` doesn't. Unchanged songs are skipped, and `--check` fails when a song needs baking again.
+  A song that would take over 50 MB of the player's memory is refused; `--max-mb` changes that.
   It needs `vite`. Options and costs: [docs/games.md](docs/games.md).
 - `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
   length, peak, RMS loudness, the peak of eight rapid repeats and how many repeats a `limit`

@@ -554,8 +554,8 @@ It installs Toneweft from npm. The original steps:
     the reverb on the sound effects cost more than all the rest, so sounds are now rendered with it.
 21. Release 0.11.0 and move EmberSwarm and Emberfall to it. Tried on a copy of EmberSwarm (2026-12-26): in a
     run its audio took 1.5% of the audio thread's time instead of 37%, and its script shrank from 292 to
-    159 KB. Its loops of 2 to 3 minutes would take about 100 MB of memory each in stereo, so it needs `--mono`
-    or shorter loops.
+    159 KB. Its loops of 2 to 3 minutes would take about 100 MB of memory each in stereo, over the
+    50 MB that `bake` allows, so it needs shorter loops, and mono for some.
 
 ### Music library (trial, 2026-12-26)
 
