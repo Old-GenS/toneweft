@@ -58,6 +58,7 @@ npx toneweft render music/theme.song --out theme.mp3
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
 npx toneweft audition music --host --https
+npx toneweft bake music --out public/music
 npx toneweft song-levels music --table src/song-levels.ts --write
 npx toneweft patch-levels
 npx toneweft levels saw-lead:67,oboe:67
@@ -90,6 +91,11 @@ npx toneweft copies src tools
   ignored. It replaces an existing file of the same name, and needs `vite`. A long song can take a few
   minutes on a small machine; it prints its progress, and `RENDER_TIMEOUT` sets the seconds one render
   may take (600).
+- `bake <song|dir> [--out <dir>] [--check]` saves game cues (songs with a `loop:` header) as audio
+  files, one per part and layer, with a manifest that `loadBakedCue()` reads, so a shipped game never
+  runs the synth. MP3 at 96 kbps by default, which needs `ffmpeg`; `--format wav` doesn't. Unchanged
+  songs are skipped, and `--check` fails when a song needs baking again. It needs `vite`. Options and
+  costs: [docs/baked-files.md](docs/baked-files.md).
 - `sfx <file.sfx>` renders every sound in the file offline in headless Chromium and prints its
   length, peak, RMS loudness, the peak of eight rapid repeats and how many repeats a `limit`
   accepted. It flags clipping and long sounds, and needs `vite`.
@@ -393,9 +399,11 @@ sfx.dispose();
 music.dispose();
 ```
 
-- **Bake or play live.** `bakeCue()` renders each cue in about a second at load so playback is a
-  few buffer sources (the tables below show the memory cost per quality); a live `Engine` starts
-  instantly but synthesizes every note.
+- **Files, baked or live.** For a game you ship, bake the songs to audio files
+  (`npx toneweft bake`) and load them with `loadBakedCue()` instead of `bakeCue()`: the player waits
+  only for the download. `bakeCue()` needs no audio files but renders each cue on the player's device,
+  about 4 to 8 s for a rich one on a fast machine and longer on a phone. A live `Engine` starts
+  instantly but synthesizes every note, so use it while you write the music.
 - **Master chain.** The sample passes `masterChain: false` because the game's own master chain (the
   compressor above) is in the path; baked stems never include Toneweft's master. A game without its
   own chain should omit `masterChain` (default `true`) and connect the buses straight to
@@ -404,7 +412,8 @@ music.dispose();
   movement, endings). Load it as is, or copy the blocks you want into your own `.sfx` file and
   retune them; a repeated `sfx` name is a parse error, so delete or rename a starter block you
   replace. `Sfx.bake()` renders the bank to buffers too, like the music.
-- **No assets.** Only the `.song` and `.sfx` text ships; nothing is downloaded or stored.
+- **No assets, if you like.** With `bakeCue()` only the `.song` and `.sfx` text ships. Baked files add
+  about 0.7 MB a minute for each layer.
 - **Balance.** Keep music under the effects and leave headroom on the game's master bus: give
   cues a `trim` (or `Engine.setTrim`) for equal loudness and check the SFX peaks with
   `npx toneweft sfx`.
@@ -413,10 +422,16 @@ music.dispose();
 
 ## Game mode: baked music
 
-For games, a cue can be rendered once in the browser and played from buffers, instead of running the
-synth live. Nothing is stored or downloaded: the game ships the `.song` text, `bakeCue()` renders it
-when the game loads (about a second per cue on a low-power laptop), and the buffers live in memory
-until the page closes. Playback then costs a few buffer sources.
+For games, a cue can be rendered once and played from buffers, instead of running the synth live.
+Playback then costs a few buffer sources, about 0.1% of a CPU core. There are two ways to get the
+buffers, and `BakedPlayer` plays both the same:
+
+- **Before shipping:** `npx toneweft bake music --out public/music` writes audio files, and
+  `await loadBakedCue(ctx, 'music/boss.json')` loads them. Best for a finished game. See
+  [docs/baked-files.md](docs/baked-files.md).
+- **On the player's device:** the game ships the `.song` text and `bakeCue()` renders it when the game
+  loads. Nothing is downloaded, but a rich 50 s cue with two layers takes about 8 s on a fast machine
+  at `game` quality and about 20 s at `full`.
 
 A cue is a song with a `loop:` header: the intro plays once, the loop repeats, and the ending plays
 when the game stops it. Each part is rendered once per layer, with its reverb tail; the player starts
@@ -440,15 +455,18 @@ music.stop({ ending: true });            // ending at the end of the current pas
 | `game-stereo` | 22 050 Hz | stereo | 1.5 s | about 11 MB |
 | `full` | 44 100 Hz | stereo | none | about 21 MB |
 
+That is for each layer. The two `game` presets are 8 to 17 dB weaker above 9 kHz, so cymbals and bells
+sound duller; `full` matches live playback, and so do baked files.
+
 `bakeCue(song, { style?, quality?, onProgress?, trim? })` returns `{ intro, loop, ending, layers, preroll,
-quality, bytes }`; `intro` and `ending` are `null` when the song has none. A custom quality is
+quality, bytes }`, the same as `loadBakedCue(ctx, url, { fetch? })`; `intro` and `ending` are `null` when the song has none. A custom quality is
 `{ sampleRate, channels, reverbMaxSeconds, tailSeconds }`. Stems are rendered without the master
 chain, and the player runs one master chain over their sum. The crackle and air beds are not baked. `trim` (dB, like
 `Engine.setTrim`) is baked into every stem, so cues of different loudness play at the same level.
 
 | `BakedPlayer` member | What it does |
 | --- | --- |
-| `new BakedPlayer(ctx, options?)` | `destination` (default `ctx.destination`), `masterChain` (default `true`), `lookahead` seconds (default 1). |
+| `new BakedPlayer(ctx, options?)` | `destination` (default `ctx.destination`), `masterChain` (default `true`), `lookahead` seconds (default 5): music plays on through a frozen page for this long or a whole loop, whichever is more. |
 | `play(cue, { crossfade? })` | Plays the intro (if any), then repeats the loop. A playing cue is cut quickly, or crossfaded over `crossfade` seconds. |
 | `stop({ ending?, fadeSeconds? })` | With `ending`, finishes the current pass and plays the ending (or just stops at the end of the pass when there is none); otherwise fades out from now (default 0.03 s). |
 | `setLayerVolume(layer, value, fadeSeconds?)` | Fades a layer from 0 to 1; the volume holds for later cues with that layer. |
@@ -459,7 +477,8 @@ chain, and the player runs one master chain over their sum. The crackle and air 
 | `dispose()`, `disposed` | Stops everything and disconnects; the context stays open. |
 
 `npm run check:bake` bakes the demo song and a seam-test cue, plays each through the player, and
-checks the seams, the passes, the ending and the baked sound effects.
+checks the seams, the passes, the ending, a page that freezes across a loop point, the files from
+`toneweft bake` and the baked sound effects.
 
 ## Game integration
 
@@ -582,7 +601,8 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run check:stall` | Browser scheduler stall check. |
 | `npm run check:game-api` | Browser routing, loop, layer and dispose check. |
 | `npm run check:game-audio` | Browser check of `GameAudio`: themes, crossfades, boss layer, mute, effects, ducking, suspend and dispose. |
-| `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending, and baked sfx match live. |
+| `npm run bake -- <song\|dir> --out <dir>` | Saves game cues as audio files, the same as `npx toneweft bake`. |
+| `npm run check:bake` | Browser game-mode check: baked cues loop without gaps, end on their ending and play on through a frozen page; baked files and sfx match live. |
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |
 | `npm run levels -- <patch:note,...>` | Patch RMS, peak and energy-split check. |

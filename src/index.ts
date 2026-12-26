@@ -19,6 +19,8 @@ export { Engine, createMasterChain, renderSong } from './audio/engine';
 export type { MasterChain } from './audio/engine';
 export { BAKE_QUALITIES, bakeCue, resolveBakeQuality } from './audio/bake';
 export type { BakeOptions, BakeQuality, BakeQualitySettings, BakedCue, BakedPart } from './audio/bake';
+export { loadBakedCue, readBakedManifest } from './audio/baked-files';
+export type { BakedFilesPart, BakedManifest, LoadBakedCueOptions } from './audio/baked-files';
 export { BakedPlayer } from './audio/baked-player';
 export type { BakedPlayOptions, BakedPlayerOptions, BakedStopOptions } from './audio/baked-player';
 export { AUDITION_PHRASES, instrumentCatalog } from './audio/catalog';

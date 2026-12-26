@@ -32,7 +32,7 @@ flowchart LR
 5. **Mix and master.** Tracks are mixed, sent through the style's effects, then a compressor, a
    limiter and a soft clip.
 
-## Four ways to play
+## Five ways to play
 
 ```mermaid
 flowchart TB
@@ -42,6 +42,8 @@ flowchart TB
   sfx[".sfx"] --> sfxp["Sfx.play(name)"]
   live --> speak(("speakers"))
   off --> buf["AudioBuffer → WAV"]
+  song --> files["Baked files: npx toneweft bake<br/>MP3s made before shipping"]
+  files -->|"loadBakedCue()"| bp
   bake --> bp["BakedPlayer:<br/>intro, loop, ending<br/>from buffers"]
   bp --> speak
   sfxp --> speak
@@ -51,7 +53,8 @@ flowchart TB
 | --- | --- | --- |
 | **Live** (`Engine`) | Plays the song as it goes; style, volume, loops and layers change on the fly | music apps, the radio, Tabweft, game music that changes |
 | **Offline** (`renderSong`) | Renders the whole song to an `AudioBuffer` as fast as the CPU allows | WAV export, `npx toneweft render` (MP3 or WAV), checks, tests |
-| **Game mode** (`bakeCue`, `BakedPlayer`) | Renders a cue's intro, loop and ending once, then plays buffers | games that need music with almost no CPU |
+| **Baked files** (`npx toneweft bake`, `loadBakedCue`) | Turns cues into audio files before the game ships; layers still fade | finished games: about 0.1% of a CPU core, no wait but the download ([baked-files.md](baked-files.md)) |
+| **Game mode** (`bakeCue`, `BakedPlayer`) | Renders a cue's intro, loop and ending on the player's device, then plays buffers | small games that want no audio files |
 | **Sound effects** (`Sfx`) | One-shot sounds from a `.sfx` bank of short synthesized layers | hits, pickups, UI sounds ([sfx-format.md](sfx-format.md)) |
 
 ## Where the sounds come from
@@ -150,5 +153,6 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
 - [benchmarking.md](benchmarking.md): offline work, live render and target-machine playback benchmarks
 - [patch-levels.md](patch-levels.md): how loud each instrument plays
 - [song-levels.md](song-levels.md): matching loudness between songs
+- [baked-files.md](baked-files.md): shipping a game's music as audio files
 - [workflow.md](workflow.md): writing and checking a song
 - [plan.md](plan.md): history and decisions
