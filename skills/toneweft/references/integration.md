@@ -14,6 +14,7 @@ audio.playMusic('fight', true);  // with the boss layer; setIntensity(false) fad
 audio.sfx('hit', { pitch: 1.2, volume: 0.8 });     // raise pitch for combos instead of writing more sounds
 ```
 
+- No songs yet? Copy `node_modules/toneweft/library/pieces/*.song`: a gothic menu, exploring and boss song.
 - Before shipping: `npx toneweft bake public/music`, and the same with `--check` in the game's tests.
 - Do not build a mixer, copy one from another game, or import the engine in a game: that makes players
   download and run the synth.
