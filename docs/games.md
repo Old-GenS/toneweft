@@ -7,19 +7,28 @@ text, and call `playMusic()` and `sfx()`.
 
 ```text
 public/
-  music/menu.song
-  music/boss.song
+  music/candles-for-no-one.song
+  music/what-the-bell-woke.song
   sounds.sfx
 ```
 
 `public/` is the folder your bundler copies as it is (Vite, Next, Astro); without a bundler, any folder
-beside your page. Install with `npm install toneweft`, and for 20 ready sounds to start from:
+beside your page. Install with `npm install toneweft`, then copy the ready songs and sounds to start from:
 
 ```bash
+mkdir -p public/music
+cp node_modules/toneweft/library/pieces/*.song public/music/
 cp node_modules/toneweft/starter.sfx public/sounds.sfx
 ```
 
-They are `click`, `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`,
+| Song | For | `setIntensity(true)` adds |
+| --- | --- | --- |
+| `candles-for-no-one` | a menu | |
+| `the-ninth-bell` | exploring | a fight |
+| `what-the-bell-woke` | a boss | phase two |
+
+The three are one gothic set. They are yours to change, rename or delete, and players download only the songs
+your game plays. The 20 sounds are `click`, `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`,
 `coin`, `pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:
 [sfx-format.md](sfx-format.md), and [song-format.md](song-format.md) for songs.
 
@@ -30,12 +39,12 @@ import { GameAudio } from 'toneweft/game';
 
 const audio = new GameAudio({ music: 'music/', sfx: 'sounds.sfx' });
 
-audio.playMusic('menu');                            // music/menu.song; starts after init()
+audio.playMusic('candles-for-no-one');              // the file's name; starts after init()
 for (const type of ['pointerdown', 'keydown']) {    // browsers allow sound only after a click or key
   addEventListener(type, () => audio.init(), { once: true });
 }
 
-audio.playMusic('fight');                           // change song
+audio.playMusic('the-ninth-bell');                  // change song
 audio.setIntensity(true);                           // fade in its boss layer; false fades it out
 audio.sfx('hit');
 audio.sfx('coin', { pitch: 2 ** (streak / 12), volume: 0.6 });   // a semitone higher for each coin in a row

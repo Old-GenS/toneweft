@@ -15,12 +15,16 @@ const vocabulary = JSON.parse(read('library/vocabulary.json')) as Pick<Labels, '
 const pieces = names('library/pieces', '.song');
 
 describe('the library', () => {
-  it('stays out of the engine and the npm package', () => {
+  it('stays out of the engine, and ships only its songs', () => {
     const files = JSON.parse(read('package.json')).files as string[];
-    expect(files.filter((file) => file.startsWith('library'))).toEqual([]);
+    expect(files.filter((file) => file.startsWith('library'))).toEqual(['library/pieces/*.song']);
     const importers = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && /from '[^']*library\//.test(read(`src/${file}`)));
     expect(importers).toEqual([]);
+  });
+
+  it('lists every song in the games page, which tells people to copy them', () => {
+    expect(pieces.filter((name) => !read('docs/games.md').includes(`| \`${name}\` |`))).toEqual([]);
   });
 
   it('has a label file for every piece and no strays', () => {

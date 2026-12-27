@@ -27,6 +27,7 @@
     "tools/check/analyze.ts",
     "tools/analysis/report.ts",
     "starter.sfx",
+    "library/pieces/*.song",
     "README.md",
     "LICENSE",
     "docs/song-format.md",

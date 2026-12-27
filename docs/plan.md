@@ -566,8 +566,8 @@ labels, sets (lists of pieces that fit together) and, later, the helpers that re
 holds the rules and `tests/library.test.ts` enforces them.
 
 Steps, each only if the one before works: one piece, judged by ear; one full set with sounds; the
-skill, tried on EmberSwarm with its audio hidden; then a package of its own, so the engine still
-ships no songs. No scanner program: an assistant already reads code better than a keyword search.
+skill, tried on EmberSwarm with its audio hidden; then a package of its own, while the engine
+ships only the first set's three songs, as starter files to copy (2026-12-27). No scanner program: an assistant already reads code better than a keyword search.
 
 ## 14. Commands and links
 
