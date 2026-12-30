@@ -159,8 +159,9 @@ export function levelProblems(measured: MeasuredSong, text: string): LevelReport
   const kinds = new Map<string, Slip[]>();
   for (const slip of slips) kinds.set(`${slip.track} ${slip.kind}`, [...(kinds.get(`${slip.track} ${slip.kind}`) ?? []), slip]);
   for (const some of kinds.values()) {
-    // A bass that covers the lead is turned down for that first; the next check shows what is left.
+    // A bass over both the lead and the kick is one entry: turning it down helps both.
     if (some[0].kind === 'low end' && kinds.has(`${some[0].track} loud`)) continue;
+    const lowEnd = some[0].kind === 'loud' ? kinds.get(`${some[0].track} low end`) : undefined;
     const worst = some.reduce((a, b) => (Math.abs(b.change) > Math.abs(a.change) ? b : a));
     const track = tracks[worst.track];
     const mine = slips.filter((slip) => slip.track === worst.track);
@@ -183,7 +184,7 @@ export function levelProblems(measured: MeasuredSong, text: string): LevelReport
     } else {
       fix = `Set ${key}=${want.toFixed(2)} on ${track.id} (now ${track.vol}, ${step}).`;
     }
-    problems.push({ what: say(some), fix });
+    problems.push({ what: say(some) + (lowEnd ? `, and in ${say(lowEnd)}` : ''), fix });
   }
 
   for (const { name, lift } of layerLifts(measured)) {

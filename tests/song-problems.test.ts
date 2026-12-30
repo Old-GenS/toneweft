@@ -71,6 +71,13 @@ describe('levelProblems', () => {
     expect(judge(parts(-25)).problems[0].what).toBe('bars 1-8: the low end of low covers the kick in kit by 5 dB');
     expect(judge(parts(-30)).problems).toEqual([]);
   });
+
+  it('says both when a bass covers the lead and the kick', () => {
+    const { problems } = judge([['tune', 'lead', [-30]], ['low', 'bass', [-24], { low: -25 }], ['kit', 'drums', [-30], { low: -30 }], ['pad', 'pad', [-40]]]);
+    expect(problems.map(({ what }) => what)).toEqual([
+      'bars 1-8: low covers the lead, tune, by 6 LU, and in bars 1-8: the low end of low covers the kick in kit by 5 dB',
+    ]);
+  });
 });
 
 const song = (...lines: string[]) => ['title: T', 'composer: SZ', 'year: 2026', 'source: original', 'category: originals',
