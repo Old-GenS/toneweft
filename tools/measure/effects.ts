@@ -29,6 +29,8 @@ interface Source {
   fadeIn?: number;
   /** Plays only the tones, once for each hit, `pitch` times as high. */
   hits?: { at: number; pitch: number }[];
+  /** Rings the tones of another source over it, `level` times as loud, at these seconds and pitches. */
+  bell?: { of: string; level: number; hits: { at: number; pitch: number }[] };
   /** For a gun or an explosion: finished the way such sounds are made for games. */
   bang?: Bang;
 }
@@ -64,7 +66,8 @@ const SOURCES: Record<string, Source> = {
   doorbell: { clip: 203944, by: 'FrogPrince79', what: 'a doorbell chime', from: 0.07, seconds: 2.5, loudness: -22, points: 8, rings: 7, hits: [{ at: 0, pitch: 1 }, { at: 0.55, pitch: 0.794 }] },
   'church-bell': { clip: 378799, by: 'kgeshev', what: 'a church bell', from: 0.12, seconds: 4.2, loudness: -21, points: 8, rings: 16 },
   'school-bell': { clip: 270587, by: 'michorvath', what: 'a large metal bell', from: 0.87, seconds: 2.5, loudness: -25, points: 8, rings: 4, hits: Array.from({ length: 16 }, (_, i) => ({ at: i * 0.06, pitch: 1 })) },
-  'cash-register': { clip: 387992, by: 'monotraum', what: 'a cash register', from: 1.95, seconds: 1.3, loudness: -26, points: 14, rings: 8 },
+  'cash-register': { clip: 387992, by: 'monotraum', what: 'a cash register', from: 1.95, seconds: 0.5, loudness: -25, points: 14,
+    bell: { of: 'ding', level: 1.6, hits: [{ at: 0.13, pitch: 0.62 }, { at: 0.21, pitch: 0.78 }] } },
   knock: { clip: 349286, by: 'Adam_N', what: 'knocking on a front door', from: 0.05, seconds: 0.95, loudness: -23, points: 16 },
   'door-close': { clip: 352439, by: 'Kinoton', what: 'a wooden door', from: 2.9, seconds: 0.9, loudness: -22, points: 12 },
   footstep: { clip: 423710, by: 'Aurelon', what: 'steps indoors', from: 4.36, seconds: 0.35, loudness: -28, points: 10 },
@@ -184,15 +187,21 @@ function finishBang(measured: Effect, { bass, thump, fall, shots = [0] }: Bang, 
   throw new Error('unreachable');
 }
 
+/** The part of a recording a source names, downloaded unless it is there; null when it can't be. */
+function record(folder: string, source: Source): Float32Array | null {
+  const file = join(folder, `${source.clip}.wav`);
+  const at = (part: string): string => `https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/${part}/${source.clip}.wav`;
+  if (!existsSync(file) && !download(at('dev'), file) && !download(at('eval'), file)) return null;
+  return cut(file, source);
+}
+
 export function writeEffects(folder: string, only: string[]): void {
   mkdirSync(folder, { recursive: true });
   for (const name of only.length > 0 ? only : Object.keys(SOURCES)) {
     const source = SOURCES[name];
     if (!source) throw new Error(`no source for '${name}'; there are ${Object.keys(SOURCES).join(', ')}`);
-    const file = join(folder, `${source.clip}.wav`);
-    const at = (part: string): string => `https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/${part}/${source.clip}.wav`;
-    if (!existsSync(file) && !download(at('dev'), file) && !download(at('eval'), file)) continue;
-    const recording = cut(file, source);
+    const recording = record(folder, source);
+    if (!recording) continue;
     let effect: Effect = measureEffect(recording, source);
     const off = distance(recording, play(effect, recording.length));
     if (source.hits) {
@@ -200,12 +209,22 @@ export function writeEffects(folder: string, only: string[]): void {
       effect = { bands: [], seconds: effect.seconds, rings: source.hits.flatMap(({ at: later, pitch }) =>
         rings.map((ring) => ({ ...ring, hertz: ring.hertz * pitch, at: later }))) };
     }
+    if (source.bell) {
+      const { of, level, hits } = source.bell;
+      const struck = record(folder, SOURCES[of]);
+      if (!struck) continue;
+      const rings = measureEffect(struck, SOURCES[of]).rings.filter(({ hertz }) => hertz < 14000);
+      const louder = (level * 10 ** (loudest(play(effect, recording.length)) / 20)) / 10 ** (loudest(play({ bands: [], rings, seconds: 1 }, RATE)) / 20);
+      effect = { ...effect, rings: hits.flatMap(({ at, pitch }) =>
+        rings.map((ring) => ({ ...ring, hertz: ring.hertz * pitch, vol: Math.min(1, ring.vol * louder), dur: Math.min(1.4, ring.dur), at }))) };
+    }
     let gain = source.loudness - loudest(play(effect, recording.length));
     if (source.bang) [effect, gain] = finishBang(effect, source.bang, source.loudness);
     const lines = effectLines(effect, gain);
     const target = resolve(import.meta.dirname, '../..', name === 'explode' ? STARTER : EVERYDAY);
-    const credit = `  # Measured from ${source.what}: freesound.org/s/${source.clip} by ${source.by}, CC0`;
-    writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [credit, ...lines]));
+    const credit = ({ what, clip, by }: Source): string => `  # Measured from ${what}: freesound.org/s/${clip} by ${by}, CC0`;
+    const credits = [source, ...(source.bell ? [SOURCES[source.bell.of]] : [])].map(credit);
+    writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [...credits, ...lines]));
     console.log(`${name.padEnd(16)} ${off.toFixed(1)} dB from its recording, ${effect.rings.length} tones, ${effect.bands.length} bands`);
   }
 }
