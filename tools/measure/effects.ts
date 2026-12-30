@@ -77,7 +77,7 @@ const SOURCES: Record<string, Source> = {
   thunder: { clip: 394959, by: 'parabolix', what: 'thunder half a kilometre away', from: 0.5, seconds: 4.8, loudness: -21, points: 16 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
-    bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [220, 420, 750, 1250, 1900, 2500] } },
+    bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
 };
 
 const loudest = (sound: Float32Array): number => {
