@@ -1,7 +1,7 @@
 // Plays the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
 // costs one buffer source and no reverb runs in the game: a live one cost more than everything else
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb.
-import { BAND_Q, bandGain, bandNoise } from '../sfx/band';
+import { BAND_Q, bandGain, bandNoise, squashed } from '../sfx/band';
 import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 
 export interface SfxOptions {
@@ -97,7 +97,17 @@ export class Sfx {
       (send as GainNode).gain.value = HALL_LEVEL;
       send.connect(reverb).connect(ctx.destination);
     }
-    const renderer = new Sfx(ctx, { destination: ctx.destination });
+    let out: AudioNode = ctx.destination;
+    if (sound.squash !== null) {
+      const ceiling = 10 ** (sound.squash / 20);
+      // Layers can add up past full scale, where a shaper's curve ends, so it gets a quarter of the level.
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = Float32Array.from({ length: 8193 }, (_, i) => squashed(i / 1024 - 4, ceiling));
+      out = ctx.createGain();
+      (out as GainNode).gain.value = 0.25;
+      out.connect(shaper).connect(ctx.destination);
+    }
+    const renderer = new Sfx(ctx, { destination: out });
     renderer.bandNoise = this.bandNoise;
     for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
     this.bandNoise = renderer.bandNoise;

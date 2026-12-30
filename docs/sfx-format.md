@@ -48,7 +48,7 @@ ignored. A `#` after content on a line is **not** a comment; it is an error. Not
 ## `sfx <name>`
 
 Starts a sound. The name matches `^[a-z0-9][a-z0-9_-]*$` and must be unique in the file. A block
-contains one or more layer lines, then optional `vary` and `limit` lines. A sound with no layers is
+contains one or more layer lines, then optional `squash`, `vary` and `limit` lines. A sound with no layers is
 an error.
 
 ## Layers
@@ -106,6 +106,12 @@ parser as songs. A glide's end frequency is also range-checked.
 Frequencies, including a glide's end frequency, must be 20 to 20000 Hz. An option that does not
 apply to a layer is an unknown option, and the same option twice on one line is a duplicate.
 
+### `squash <dB>`
+
+Bends the loud moments of the whole sound over, so nothing goes past this level: from −40 to below 0 dB. Quiet moments
+pass unchanged. Raise the layers and the bang gets denser and its tail louder while the peak stays put, which is most
+of what makes a gun or an explosion sound big. One line per sound.
+
 ### `vary [pitch=<pct>] [vol=<pct>]`
 
 Sets per-play random variation for the sound. `pitch` and `vol` are percentages from 0 to 50 and
@@ -156,8 +162,8 @@ When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets
 `boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
 blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 26 more for shots, bells and daily life: `pistol`,
-`shotgun`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
 `school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
 `switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
@@ -166,8 +172,11 @@ needs into its own file: a game keeps every sound of its file in memory.
 
 A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
 takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
-24 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
+25 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
 `band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
+
+Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone
+under the bang (`tone sine 130>48`), and a hard `squash`.
 
 To use one, copy its block. For a sound that isn't there, start from the nearest one. To measure a recording of
 your own, see `npm run measure -- effects` in the Toneweft repo

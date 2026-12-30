@@ -85,8 +85,12 @@ The same idea works for noises. `npm run measure -- effects <folder> [sound ...]
 3. The points are corrected until the sound they make measures like the recording. `src/sfx/band.ts` holds the one
    noise and filter that both the tool and the player use, so what is fitted is what is heard.
 
-It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 24
-sounds are 2 to 5 dB off, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
+4. A `bang` gets what a small recorder misses: more level in the lowest bands, a falling low tone, and a `squash` it is
+   pushed into. The recorded pistol had 10 to 15 dB less between 60 and 250 Hz than gun sounds made for games, and the
+   first version, true to it, was heard as thin.
+
+It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 25
+sounds are 2 to 5 dB off, before step 4, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
 number can't tell a ring from a hiss, so listen too: `drop` stayed hand-written because bands can't make its rising
 pitch.
 

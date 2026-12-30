@@ -29,15 +29,27 @@ interface Source {
   fadeIn?: number;
   /** Plays only the tones, once for each hit, `pitch` times as high. */
   hits?: { at: number; pitch: number }[];
+  /** For a bang: what a small recorder misses, and how such sounds are finished. */
+  bang?: {
+    /** dB added to the lowest bands, less towards 640 Hz. */
+    bass: number;
+    /** A falling low tone under each bang: how loud against the rest, its pitches, its length and its times. */
+    thump: { level: number; from: number; to: number; seconds: number; at: number[] };
+  };
 }
 
 const EVERYDAY = 'library/sounds/everyday.sfx';
 const STARTER = 'starter.sfx';
 
 const SOURCES: Record<string, Source> = {
-  pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.6, loudness: -20, points: 10 },
-  shotgun: { clip: 159706, by: 'AnthonyChan0', what: 'a Mossberg 500A in the woods', from: 0.27, seconds: 2.2, loudness: -19, points: 10 },
-  'rifle-burst': { clip: 148831, by: 'cedarstudios', what: 'a .223 rifle, at the gun', from: 0.19, seconds: 1.6, loudness: -20, points: 20 },
+  pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.6, loudness: -15, points: 10,
+    bang: { bass: 10, thump: { level: 0.8, from: 130, to: 48, seconds: 0.35, at: [0.002] } } },
+  shotgun: { clip: 159706, by: 'AnthonyChan0', what: 'a Mossberg 500A in the woods', from: 0.27, seconds: 2.2, loudness: -14, points: 10,
+    bang: { bass: 4, thump: { level: 0.7, from: 110, to: 38, seconds: 0.5, at: [0.002] } } },
+  rifle: { clip: 432366, by: 'SuperPhat', what: 'an AR-15', from: 0.2, seconds: 1.5, loudness: -14.5, points: 10,
+    bang: { bass: 0, thump: { level: 0.3, from: 120, to: 45, seconds: 0.35, at: [0.002] } } },
+  'rifle-burst': { clip: 148831, by: 'cedarstudios', what: 'a .223 rifle, at the gun', from: 0.19, seconds: 1.6, loudness: -15.5, points: 20,
+    bang: { bass: 11, thump: { level: 0.7, from: 130, to: 50, seconds: 0.2, at: [0.002, 0.25, 0.49, 0.72] } } },
   reload: { clip: 145209, by: 'lensflare8642', what: 'loading a shotgun', from: 1.2, seconds: 0.95, loudness: -27, points: 16 },
   sword: { clip: 326841, by: 'JohnBuhr', what: 'two swords', from: 0, seconds: 1.2, loudness: -25, points: 10, rings: 10 },
   swing: { clip: 395264, by: 'Pinball_Wiz', what: 'a sword through the air', from: 0, seconds: 0.6, loudness: -28, points: 10 },
@@ -58,7 +70,8 @@ const SOURCES: Record<string, Source> = {
   splash: { clip: 391949, by: 'ssierra1202', what: 'a coin dropped in water', from: 0.01, seconds: 0.5, loudness: -26, points: 12 },
   thunder: { clip: 394959, by: 'parabolix', what: 'thunder half a kilometre away', from: 0.5, seconds: 4.8, loudness: -21, points: 16 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
-  explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.4, loudness: -19, points: 12 },
+  explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.4, loudness: -14, points: 12,
+    bang: { bass: 0, thump: { level: 0.5, from: 80, to: 30, seconds: 0.9, at: [0.002] } } },
 };
 
 const loudest = (sound: Float32Array): number => {
@@ -109,7 +122,28 @@ export function writeEffects(folder: string, only: string[]): void {
       effect = { bands: [], seconds: effect.seconds, rings: source.hits.flatMap(({ at: later, pitch }) =>
         rings.map((ring) => ({ ...ring, hertz: ring.hertz * pitch, at: later }))) };
     }
-    const lines = effectLines(effect, source.loudness - loudest(play(effect, recording.length)));
+    let gain = source.loudness - loudest(play(effect, recording.length));
+    if (source.bang) {
+      const { bass, thump } = source.bang;
+      const vol = Math.SQRT2 * thump.level * 10 ** (loudest(play(effect, recording.length)) / 20);
+      effect = {
+        ...effect,
+        squash: source.loudness + 5.5,
+        bands: effect.bands.map(({ hertz, points }) => {
+          const more = bass * Math.min(1, Math.max(0, Math.log2(640 / hertz) / 2));
+          return { hertz, points: points.map(([ms, level]) => [ms, level + more]) };
+        }),
+        rings: [...effect.rings, ...thump.at.map((time) => ({ hertz: thump.from, to: thump.to, dur: thump.seconds, vol, at: time }))],
+      };
+      // Pushed into the squash until it is as loud as asked, which is what makes a bang dense.
+      let [low, high] = [-40, 40];
+      for (let i = 0; i < 14; i += 1) {
+        gain = (low + high) / 2;
+        if (loudest(play(effect, Math.min(recording.length, RATE), gain)) < source.loudness) low = gain;
+        else high = gain;
+      }
+    }
+    const lines = effectLines(effect, gain);
     const target = resolve(import.meta.dirname, '../..', name === 'explode' ? STARTER : EVERYDAY);
     const credit = `  # Measured from ${source.what}: freesound.org/s/${source.clip} by ${source.by}, CC0`;
     writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [credit, ...lines]));

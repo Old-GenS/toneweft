@@ -16,6 +16,9 @@ export function bandNoise(sampleRate: number): Float32Array<ArrayBuffer> {
   return noise;
 }
 
+/** What `squash` does to a sample: quiet ones pass, loud ones bend over and never go past `ceiling`. */
+export const squashed = (x: number, ceiling: number): number => ceiling * Math.tanh(x / ceiling);
+
 /** The gain that brings the filtered noise to 0 dB, measured as an average (RMS). */
 export function bandGain(hertz: number, sampleRate: number): number {
   const width = (Math.PI / 4) * (hertz / BAND_Q);

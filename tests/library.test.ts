@@ -62,6 +62,20 @@ describe('the library', () => {
     expect(pieces.filter((other) => other !== name && text.includes(other))).toEqual([]);
   });
 
+  it('has no two songs that open alike, unless they are a set', () => {
+    /** The first four notes of the lead: their rhythm, and whether each note goes up, down or stays. */
+    const opening = (name: string): string => {
+      const parsed = parseSong(read(`library/pieces/${name}.song`));
+      if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+      const notes = parsed.song.tracks.find((track) => track.role === 'lead')!.notes.slice(0, 4);
+      return notes.map((note, i) => `${note.ticks}${i === 0 ? '' : Math.sign(note.pitches[0] - notes[i - 1].pitches[0])}`).join(' ');
+    };
+    const sets = names('library/sets', '.json').map((name) => (JSON.parse(read(`library/sets/${name}.json`)) as { pieces: string[] }).pieces);
+    const alike = pieces.flatMap((a, i) => pieces.slice(i + 1)
+      .filter((b) => opening(a) === opening(b) && !sets.some((set) => set.includes(a) && set.includes(b))).map((b) => `${a} and ${b}`));
+    expect(alike).toEqual([]);
+  });
+
   it.each(names('library/sets', '.json'))('the %s set names only pieces that exist', (name) => {
     const set = JSON.parse(read(`library/sets/${name}.json`)) as { pieces: string[] };
     expect(set.pieces.length).toBeGreaterThan(0);

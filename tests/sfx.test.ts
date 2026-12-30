@@ -139,6 +139,17 @@ describe('starter bank', () => {
   });
 });
 
+describe('squash', () => {
+  it('is the level a sound is held under, and off by default', () => {
+    expect(bank('sfx a\n  tone sine 100 dur=1 vol=1\n  squash -9').sounds[0].squash).toBe(-9);
+    expect(bank('sfx a\n  tone sine 100 dur=1 vol=1').sounds[0].squash).toBeNull();
+  });
+
+  it.each(['squash', 'squash 3', 'squash loud', 'squash -9 -3'])('refuses "%s"', (line) => {
+    expect(errors(`sfx a\n  tone sine 100 dur=1 vol=1\n  ${line}`).join()).toContain('squash needs a level from -40 to below 0 dB');
+  });
+});
+
 describe('band layers', () => {
   const layer = (line: string) => bank(`sfx thud\n  ${line}`).sounds[0];
 

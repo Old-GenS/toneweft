@@ -34,7 +34,7 @@ The first three are one gothic set; the others are folk, a cosy bounce and synth
 change, rename or delete, and players download only the songs your game plays. The 20 sounds are `click`,
 `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`,
 `jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:
-[sfx-format.md](sfx-format.md), which also lists 26 everyday sounds to copy, and [song-format.md](song-format.md) for songs.
+[sfx-format.md](sfx-format.md), which also lists 27 everyday sounds to copy, and [song-format.md](song-format.md) for songs.
 
 ## 2. Play them
 

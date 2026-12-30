@@ -25,6 +25,8 @@ export interface SfxSound {
   line: number;
   layers: SfxLayer[];
   vary: { pitch: number; vol: number };
+  /** The level in dB the whole sound is squashed under, or null. */
+  squash: number | null;
   voices: number;
   gap: number;
   length: number;
@@ -202,6 +204,7 @@ export function parseSfx(text: string): SfxParseResult {
         line,
         layers: [],
         vary: { pitch: 0, vol: 0 },
+        squash: null,
         voices: 6,
         gap: 0.015,
         length: 0,
@@ -367,6 +370,15 @@ export function parseSfx(text: string): SfxParseResult {
           points: points.map(([ms, level]) => [ms / 1000, level]),
         });
       }
+      continue;
+    }
+
+    if (keyword === 'squash') {
+      const level = Number(tokens[1]);
+      if (!current) errors.push(`line ${line}: squash before any sfx`);
+      else if (current.squash !== null) errors.push(`line ${line}: duplicate squash`);
+      else if (tokens.length !== 2 || !(level >= -40 && level < 0)) errors.push(`line ${line}: squash needs a level from -40 to below 0 dB, got '${tokens.slice(1).join(' ')}'`);
+      else current.squash = level;
       continue;
     }
 

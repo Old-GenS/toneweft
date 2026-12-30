@@ -26,8 +26,8 @@ sfx click
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`. Copy it into the project and retune it.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 26 more for shots, bells and daily life: `pistol`,
-`shotgun`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
 `school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
 `switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
@@ -40,6 +40,7 @@ sound real (a shot, a door, glass, a step, a bell, thunder) copy the nearest mea
 write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
 
 - Smaller or further away: take dB off the lowest bands, or off the highest.
+- More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
 - A drier room: bring the last points of each band in. A bigger one: move them out.
 - A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
 

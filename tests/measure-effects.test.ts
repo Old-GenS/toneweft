@@ -44,7 +44,7 @@ describe('measuring a sound effect', () => {
 });
 
 it('names the public-domain source of every measured sound', () => {
-  for (const [path, count] of [['library/sounds/everyday.sfx', 23], ['starter.sfx', 1]] as const) {
+  for (const [path, count] of [['library/sounds/everyday.sfx', 24], ['starter.sfx', 1]] as const) {
     const text = readFileSync(resolve(import.meta.dirname, '..', path), 'utf8');
     const measured = text.split(/^sfx /m).filter((block) => block.includes('  band ') || /dur=[\d.]+ vol=[\d.e-]+ attack=0\.001/.test(block));
     expect(measured).toHaveLength(count);

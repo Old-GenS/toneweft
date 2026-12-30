@@ -2,7 +2,7 @@
 //
 // The recording goes through the bands of src/sfx/band.ts, each band's level over time becomes a few points,
 // and the points are then corrected until the sound they make measures like the recording. Dev-only.
-import { BAND_Q, bandGain, bandNoise } from '../../src/sfx/band.ts';
+import { BAND_Q, bandGain, bandNoise, squashed } from '../../src/sfx/band.ts';
 import { fft } from './dsp.ts';
 
 export const RATE = 44100;
@@ -14,8 +14,8 @@ const RANGE = 58;
 
 type Points = [ms: number, level: number][];
 export interface Band { hertz: number; points: Points }
-export interface Ring { hertz: number; vol: number; dur: number; at?: number }
-export interface Effect { bands: Band[]; rings: Ring[]; seconds: number }
+export interface Ring { hertz: number; vol: number; dur: number; at?: number; to?: number }
+export interface Effect { bands: Band[]; rings: Ring[]; seconds: number; squash?: number }
 
 /** The band-pass Web Audio uses: 0 dB at its centre. */
 function bandpass(input: Float32Array, hertz: number, q: number): Float32Array {
@@ -73,7 +73,7 @@ function trace(curve: Float64Array, loudest: number, error: number, most: number
 }
 
 /** The sound a list of bands and rings makes, as src/game/sfx.ts plays it. */
-export function play({ bands, rings }: Effect, length: number): Float32Array {
+export function play({ bands, rings, squash }: Effect, length: number, gain = 0): Float32Array {
   const noise = bandNoise(RATE).slice(0, length);
   const out = new Float32Array(length);
   for (const { hertz, points } of bands) {
@@ -82,14 +82,18 @@ export function play({ bands, rings }: Effect, length: number): Float32Array {
     const end = Math.min(length, Math.round((points[points.length - 1][0] / 1000) * RATE));
     for (let i = 0; i < end; i += 1) out[i] += filtered[i] * full * 10 ** (levelAt(points, (i / RATE) * 1000) / 20);
   }
-  for (const { hertz, vol, dur, at = 0 } of rings) {
+  for (const { hertz, vol, dur, at = 0, to = hertz } of rings) {
     const start = Math.round(at * RATE);
     const end = Math.min(length - start, Math.round(dur * RATE));
+    let turn = 0;
     for (let i = 0; i < end; i += 1) {
-      out[start + i] += Math.min(1, i / 44) * vol * (0.0001 / vol) ** (i / (dur * RATE)) * Math.sin((2 * Math.PI * hertz * i) / RATE);
+      out[start + i] += Math.min(1, i / 44) * vol * (0.0001 / vol) ** (i / (dur * RATE)) * Math.sin(2 * Math.PI * turn);
+      turn += (hertz * (to / hertz) ** (i / (dur * RATE))) / RATE;
     }
   }
-  return out;
+  const louder = 10 ** (gain / 20);
+  const ceiling = squash === undefined ? 0 : 10 ** (squash / 20);
+  return out.map((x) => (ceiling ? squashed(x * louder, ceiling) : x * louder));
 }
 
 /** Pure tones that ring on after the strike: their pitch, level and length. */
@@ -196,12 +200,13 @@ export function distance(a: Float32Array, b: Float32Array): number {
 }
 
 /** The `.sfx` lines of an effect, `gain` dB louder. */
-export function effectLines({ bands, rings }: Effect, gain: number): string[] {
+export function effectLines({ bands, rings, squash }: Effect, gain: number): string[] {
   const louder = 10 ** (gain / 20);
   return [
-    ...rings.map(({ hertz, vol, dur, at }) =>
-      `  tone sine ${hertz.toFixed(hertz < 1000 ? 1 : 0)} dur=${dur.toFixed(2)} vol=${Number((vol * louder).toPrecision(2))} attack=0.001${at ? ` at=${Number(at.toFixed(3))}` : ''}`),
+    ...rings.map(({ hertz, vol, dur, at, to }) =>
+      `  tone sine ${Number(hertz.toFixed(hertz < 1000 ? 1 : 0))}${to ? `>${to}` : ''} dur=${dur.toFixed(2)} vol=${Number((vol * louder).toPrecision(2))} attack=0.001${at ? ` at=${Number(at.toFixed(3))}` : ''}`),
     ...bands.map(({ hertz, points }) =>
       `  band ${hertz} ${points.map(([ms, level]) => `${Math.round(ms)}:${Math.max(-120, Math.min(0, Math.round(level + gain)))}`).join(' ')}`),
+    ...(squash === undefined ? [] : [`  squash ${squash}`]),
   ];
 }

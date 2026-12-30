@@ -1,4 +1,4 @@
-# Calm, exploring outdoors. A picked guitar never stops; the flute sings four bars and rests, and the cello
+# Calm, exploring outdoors. A picked guitar never stops; the flute climbs, sings and rests, and the cello
 # answers. The soft beat comes in at bar 5, so the loop opens up and settles again.
 title: Long Grass
 composer: SZ and AI
@@ -16,10 +16,10 @@ loop: 1-16
 # chords: D G D A Bm G D A G D Em A G Bm Em A
 
 track flute role=lead inst=bank:concert-flute vol=0.6
-| v=88 F#5/4. E5/8 v=82 D5/4 A4/4 | v=86 B4/2. r/4 | v=86 D5/4. E5/8 v=92 F#5/4 v=100 A5/4 | v=90 E5/2. r/4 |
-| v=92 F#5/4. G5/8 v=88 F#5/4 D5/4 | v=104 B5/4. A5/8 v=96 G5/4 v=88 D5/4 | v=92 F#5/2 v=84 D5/4 r/4 | R |
-| R | r/2 v=90 A5/4 v=86 F#5/4 | v=94 G5/4. F#5/8 v=88 E5/4 B4/4 | v=86 C#5/4 v=94 E5/4 v=102 A5/2 |
-| v=106 B5/2 v=98 G5/2 | v=94 F#5/4. E5/8 v=88 D5/4 B4/4 | v=88 E5/4 v=94 G5/4 v=84 B4/2 | v=80 A4/2 r/2 |
+| r/4 v=80 A4/4 v=86 D5/4 v=92 F#5/4 | v=102 B5/2. v=92 A5/8 G5 | v=94 A5/2 v=86 F#5/4 D5/4 | v=88 E5/2. r/4 |
+| r/4 v=82 B4/4 v=88 D5/4 v=94 F#5/4 | v=98 G5/4 B5/4 v=108 D6/2 | v=96 A5/2. v=86 F#5/4 | R |
+| R | r/2 v=84 D5/8 E5 v=90 F#5/4 | v=96 G5/2 v=88 E5/4 B4/4 | v=86 C#5/4 v=94 E5/4 v=102 A5/2 |
+| v=104 B5/4 D6/4 v=98 B5/2 | v=92 F#5/2 v=86 D5/4 B4/4 | v=88 E5/2 v=94 G5/2 | v=80 A4/2 r/2 |
 
 # Answers the flute, then holds a low line under it
 track cello role=counter inst=bank:cello vol=0.8 pan=-0.2
