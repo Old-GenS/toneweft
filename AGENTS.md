@@ -98,7 +98,7 @@ docs/         overview, plan, song and sfx formats, workflow, games, measured in
 skills/       agent skill (SKILL.md + references), shipped in the package
 tools/        song and sfx checks, audition page, browser level/scheduler checks, CLI bodies
 tools/cli/    the check command's body, used by the CLI bundle
-tools/measure/  measured-instrument recording analysis, take splitter and comparison page (dev-only, not shipped)
+tools/measure/  measured-instrument and sound-effect recording analysis, take splitter and comparison page (dev-only, not shipped)
 ```
 
 ## Product boundary

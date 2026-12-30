@@ -15,6 +15,7 @@ import type { Cloth } from './weave';
 
 const songTexts = import.meta.glob<string>('../library/pieces/*.song', { query: '?raw', import: 'default', eager: true });
 const songLabels = import.meta.glob<{ use: string[] }>('../library/pieces/*.json', { import: 'default', eager: true });
+const songSets = import.meta.glob<{ title: string; about: string; pieces: string[] }>('../library/sets/*.json', { import: 'default', eager: true });
 const soundTexts = import.meta.glob<string>('../library/sounds/*.sfx', { query: '?raw', import: 'default', eager: true });
 
 const FAMILY_NAMES: Record<Family, string> = {
@@ -73,6 +74,7 @@ function read(text: string): Song {
 // --- Songs: one is on the loom, and the swatches pick which ---
 
 interface Piece {
+  name: string;
   song: Song;
   use: string;
   dye: string;
@@ -158,7 +160,7 @@ const pieces = Object.entries(songTexts).sort(([a], [b]) => firstUse(a) - firstU
   const words = make('span', 'swatch-words');
   words.append(make('strong', '', song.meta.title), make('span', '', use));
   swatch.append(makeCloth(song, true).element, words);
-  return { song, use, dye, swatch, layersOn: new Set() };
+  return { name: path.replace(/^.*\/|\.song$/g, ''), song, use, dye, swatch, layersOn: new Set() };
 });
 for (const piece of pieces) {
   piece.swatch.addEventListener('click', () => {
@@ -168,8 +170,15 @@ for (const piece of pieces) {
     stage.scrollIntoView({ block: 'start' });
   });
 }
-find('#song-list').append(...pieces.map((piece) => piece.swatch));
-putOnLoom(pieces[0]);
+// Songs written to go together stand together, and say so; the others come first.
+const sets = Object.values(songSets);
+const alone = pieces.filter((piece) => !sets.some((set) => set.pieces.includes(piece.name)));
+find('#song-list').append(group('Each on its own', 'swatches', alone.map((piece) => piece.swatch)), ...sets.map((set) => {
+  const section = group(`${set.title}, a set`, 'swatches', pieces.filter((piece) => set.pieces.includes(piece.name)).map((piece) => piece.swatch));
+  section.querySelector('h3')?.after(make('p', 'lead', set.about));
+  return section;
+}));
+putOnLoom(alone[0] ?? pieces[0]);
 
 // --- Sounds ---
 

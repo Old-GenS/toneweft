@@ -35,6 +35,14 @@ needs into its own file: a game keeps every sound of its file in memory.
 A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
 voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
+Most of these, and `explode`, are measured from real recordings: long blocks of `band` lines. For anything meant to
+sound real (a shot, a door, glass, a step, a bell, thunder) copy the nearest measured block and change it; don't
+write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
+
+- Smaller or further away: take dB off the lowest bands, or off the highest.
+- A drier room: bring the last points of each band in. A bigger one: move them out.
+- A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
+
 ## Workflow
 
 1. Read the installed `node_modules/toneweft/docs/sfx-format.md` before writing a bank. It lists

@@ -1,6 +1,7 @@
 // Plays the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
 // costs one buffer source and no reverb runs in the game: a live one cost more than everything else
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb.
+import { BAND_Q, bandGain, bandNoise } from '../sfx/band';
 import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 
 export interface SfxOptions {
@@ -35,6 +36,8 @@ const RENDER_RATE = 44100;
 const HALL_LEVEL = 0.9;
 /** The hall is cut where it falls this far below the sound's peak (-40 dB): unheard, but it costs CPU. */
 const UNHEARD = 0.01;
+/** A sound's own tail is part of it, so it is cut much lower (-54 dB). */
+const UNHEARD_TAIL = 0.002;
 const CUT_FADE = 0.05;
 
 /** False for 0, negative numbers, NaN and Infinity. */
@@ -49,6 +52,7 @@ export class Sfx {
   private hall: AudioBuffer | null = null;
   private readonly random: () => number;
   private readonly noise: AudioBuffer;
+  private bandNoise: AudioBuffer | null = null;
   private bank: SfxBank = { sounds: [] };
   private sounds = new Map<string, SfxSound>();
   private limits = new Map<string, { last: number; plays: AcceptedPlay[] }>();
@@ -94,9 +98,11 @@ export class Sfx {
       send.connect(reverb).connect(ctx.destination);
     }
     const renderer = new Sfx(ctx, { destination: ctx.destination });
+    renderer.bandNoise = this.bandNoise;
     for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
+    this.bandNoise = renderer.bandNoise;
     const buffer = await ctx.startRendering();
-    return wet ? trimTail(ctx, buffer) : buffer;
+    return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
 
   has(name: string): boolean {
@@ -211,6 +217,29 @@ export class Sfx {
       osc.connect(gain);
       nodes.push(osc);
       source = osc;
+    } else if (layer.points) {
+      const { ctx } = this;
+      const rate = RENDER_RATE;
+      if (!this.bandNoise) {
+        const samples = bandNoise(rate);
+        this.bandNoise = ctx.createBuffer(1, samples.length, rate);
+        this.bandNoise.copyToChannel(samples, 0);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.bandNoise;
+      noise.playbackRate.value = pitchMul;
+      let node: AudioNode = noise;
+      for (let i = 0; i < 2; i += 1) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = BAND_Q;
+        filter.frequency.value = layer.from * pitchMul;
+        nodes.push(node);
+        node = node.connect(filter);
+      }
+      nodes.push(node);
+      node.connect(gain);
+      source = noise;
     } else {
       const noise = this.ctx.createBufferSource();
       noise.buffer = this.noise;
@@ -230,11 +259,22 @@ export class Sfx {
 
     // The attack must end before the decay does. Web Audio sorts events by time, so a later attack
     // would play after the decay and leave the sound at full level until the source stops.
-    const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
-    gain.gain.setValueAtTime(0.0001, s);
-    if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
-    else gain.gain.setValueAtTime(peak, s);
-    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    if (layer.points) {
+      const full = peak * bandGain(layer.from * pitchMul, RENDER_RATE);
+      gain.gain.value = 0;
+      layer.points.forEach(([at, level], i) => {
+        const value = full * 10 ** (level / 20);
+        if (i === 0) gain.gain.setValueAtTime(value, s + at);
+        else gain.gain.exponentialRampToValueAtTime(value, s + at);
+      });
+      gain.gain.linearRampToValueAtTime(0, stop);
+    } else {
+      const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
+      gain.gain.setValueAtTime(0.0001, s);
+      if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
+      else gain.gain.setValueAtTime(peak, s);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    }
 
     gain.connect(this.destination);
     if (layer.verb > 0 && reverb) {
@@ -274,12 +314,12 @@ function hall(ctx: BaseAudioContext, seconds: number): AudioBuffer {
 }
 
 /** The buffer up to its last audible sample, with a short fade so the cut makes no click. */
-function trimTail(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+function trimTail(ctx: BaseAudioContext, buffer: AudioBuffer, unheard: number): AudioBuffer {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
   let peak = 0;
   for (const data of channels) for (const x of data) peak = Math.max(peak, Math.abs(x));
   let end = buffer.length;
-  while (end > 1 && channels.every((data) => Math.abs(data[end - 1]) < peak * UNHEARD)) end -= 1;
+  while (end > 1 && channels.every((data) => Math.abs(data[end - 1]) < peak * unheard)) end -= 1;
   const fade = Math.round(CUT_FADE * buffer.sampleRate);
   const length = Math.min(buffer.length, end + fade);
   const trimmed = ctx.createBuffer(channels.length, length, buffer.sampleRate);

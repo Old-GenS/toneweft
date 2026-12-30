@@ -363,13 +363,18 @@ async function main(): Promise<void> {
   else if (command === 'thin') thin(args);
   else if (command === 'derive') derive(args);
   else if (command === 'notes') printNotes();
+  else if (command === 'effects') {
+    if (!args[0]) throw new Error('usage: npm run measure -- effects <folder for the downloads> [sound ...]');
+    const { writeEffects } = await import('./effects.ts');
+    writeEffects(args[0], args.slice(1));
+  }
   else if (command === 'compare') {
     const { startCompare } = await import('./compare-server.ts');
     const port = option(args, '--port');
     const { url } = await startCompare(args[0] ?? '', { port: port ? Number(port) : 0, host: args.includes('--host') });
     console.log(`comparison page: ${url}`);
   } else {
-    console.log('usage: npm run measure -- analyze <dir> --name <id> | thin <model-file> | compare <dir> | notes');
+    console.log('usage: npm run measure -- analyze <dir> --name <id> | thin <model-file> | compare <dir> | notes | effects <dir> [sound ...]');
     process.exitCode = command ? 1 : 0;
   }
 }

@@ -74,6 +74,29 @@ samples the oscillators' first sample passed at that level: a one-sample spike, 
 some notes of every measured instrument (2026-12-11). The knock also rises over 1.5 ms, and no
 partial falls faster than `LIVE_MIN_DECAY` (40 ms).
 
+## Sound effects
+
+The same idea works for noises. `npm run measure -- effects <folder> [sound ...]` downloads the recordings listed in
+`tools/measure/effects.ts` and writes each sound's layers into its `.sfx` file, keeping its `vary` and `limit`:
+
+1. `findRings()` finds the pure tones that ring on after the strike, for a bell or a sword: pitch, level and decay.
+2. The rest goes through eighteen half-octave bands, and each band's level over time becomes a few points, placed
+   where they are most heard.
+3. The points are corrected until the sound they make measures like the recording. `src/sfx/band.ts` holds the one
+   noise and filter that both the tool and the player use, so what is fitted is what is heard.
+
+It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 24
+sounds are 2 to 5 dB off, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
+number can't tell a ring from a hiss, so listen too: `drop` stayed hand-written because bands can't make its rising
+pitch.
+
+To add one, find a recording in the public domain (CC0) with a clean start and little background, add it to the list
+with its clip number, its author and the seconds to use, and run the tool. FSD50K gives each Freesound clip's own
+licence. Prefer recordings whose uploader says how they made them.
+
+The method follows published work: [NoiseBandNet](https://arxiv.org/abs/2307.08007) rebuilds footsteps, thunder, knocking
+and metal from filtered noise bands.
+
 ## Names
 
 Until 0.4.0 the models were all called pianos, though most are not: `PianoModel`, the `piano:`

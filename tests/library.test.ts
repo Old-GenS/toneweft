@@ -32,7 +32,7 @@ describe('the library', () => {
     const [starter, everyday] = [read('starter.sfx'), read('library/sounds/everyday.sfx')];
     const both = parseSfx(`${starter}\n${everyday}`);
     expect(both.ok ? [] : both.errors).toEqual([]);
-    if (both.ok) expect(both.bank.sounds.filter((sound) => sound.length > 4).map((sound) => sound.name)).toEqual([]);
+    if (both.ok) expect(both.bank.sounds.filter((sound) => sound.length > 6).map((sound) => sound.name)).toEqual([]);
     const names = [...everyday.matchAll(/^sfx (\S+)/gm)].map((match) => match[1]);
     expect(everyday.match(/^  limit /gm)).toHaveLength(names.length);
     for (const page of ['docs/sfx-format.md', 'skills/toneweft/references/sfx.md']) {

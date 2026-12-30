@@ -671,6 +671,13 @@ only. The parser collects line-numbered errors for unknown keywords and options,
 options, duplicates, layering before a sound and empty files. The full format is
 [sfx-format.md](sfx-format.md); `examples/demo.sfx` is the example bank.
 
+### Measured sounds (2026-12-30)
+
+The first everyday sounds were written by hand and heard as poor, the gunshots most of all. Recordings showed why: the
+pistol lasted 0.13 s against 0.6 to 1.5 s for a real one, with no tail. Real sounds are now measured from public-domain
+recordings into the `band` layer, as text, like the measured instruments. Steady tones (a car horn, a siren) are
+still missing: a `tone` can't hold its level.
+
 ### Player
 
 `Sfx` is constructed with the host's `BaseAudioContext`, a destination and optionally a reverb node

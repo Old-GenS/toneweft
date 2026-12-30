@@ -7,7 +7,7 @@ library will become its own package if it grows.
 | Folder | What it holds |
 | --- | --- |
 | `pieces/` | One `<name>.song` per piece, with its labels in `<name>.json`. |
-| `sounds/` | `everyday.sfx`: shots, bells and daily life, to copy one block at a time. |
+| `sounds/` | `everyday.sfx`: shots, bells and daily life, to copy one block at a time. Most are measured from recordings (`npm run measure -- effects`): never edit those by hand here. |
 | `sets/` | Lists of pieces that go well together. A set holds no music. |
 | `vocabulary.json` | The words the `use` and `mood` labels may use. |
 

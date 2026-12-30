@@ -69,6 +69,22 @@ Expands to one tone layer per note. The i-th note starts at `at + i*step` and, w
 present and not 1, glides from its frequency to `frequency*glide` over `dur`. With no `glide` the
 pitch is steady.
 
+### `band <freq> <ms>:<dB> <ms>:<dB> ...`
+
+Noise half an octave wide around `freq`, whose level follows the points: milliseconds from the start of the
+sound, and dB of full scale (0 is as loud as it gets, −120 is silence), joined by straight lines. It takes no
+options. Eighteen of them, half an octave apart from 40 Hz to 14.5 kHz, can stand in for a recording:
+
+```text
+sfx thud
+  band 57 0:-30 8:-14 120:-34 400:-70
+  band 160 0:-34 5:-20 60:-38 200:-72
+  band 1280 0:-28 3:-24 20:-52 80:-80
+```
+
+Nobody writes these from nothing: they are measured ([Real sounds](#real-sounds)). They are easy to change by hand,
+though: take 6 dB off the low bands for a smaller gun, or bring the last points in for a drier room.
+
 ### Frequencies
 
 A `<freq>` is a number in Hz (`440`) or a note name (`C5`, `F#4`, `Bb3`) parsed with the same pitch
@@ -120,7 +136,7 @@ returns `true`. A `when` that is negative or not a finite number drops the play 
 
 ## Envelope
 
-For each layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
+For each `tone`, `notes` and `noise` layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
 to `vol` over `attack` (over half of `dur` when `attack` is not shorter than `dur`); otherwise it is
 set to `vol` at `s`. It then ramps exponentially back to
 `0.0001` at `s + dur`, and the source stops at `s + dur + 0.05`.
@@ -145,6 +161,18 @@ blocks. A repeated sound name is an error, so edit or rename a starter block ins
 `school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
 `switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
+
+## Real sounds
+
+A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
+takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
+24 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
+`band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
+
+To use one, copy its block. For a sound that isn't there, start from the nearest one. To measure a recording of
+your own, see `npm run measure -- effects` in the Toneweft repo
+([measured-instruments.md](measured-instruments.md#sound-effects)).
+
 Hear them with `npx toneweft audition node_modules/toneweft/library/sounds`. A bundler can also import the
 files as they are, as `toneweft/starter.sfx` and `toneweft/library/sounds/everyday.sfx`.
 
