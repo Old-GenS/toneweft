@@ -93,6 +93,9 @@ The same idea works for noises. `npm run measure -- effects <folder> [sound ...]
      sounds came back up by 0 to 4 dB after the bang; the recording's echo off its surroundings came back by 7 to 10.
    - **A light `squash`**, 7 dB over the sound's loudness, with the fall corrected after it.
 
+A recording without the part people listen for can borrow it: `bell` rings the tones of another source over a sound, as
+the cash register does with the service bell.
+
 It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 25
 sounds are 2 to 5 dB off, before step 4, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
 number can't tell a ring from a hiss, so listen too: `drop` stayed hand-written because bands can't make its rising
