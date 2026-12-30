@@ -59,28 +59,25 @@ signature, and it reports the line and the tokens in that bar.
 
 ## 3. Check the songs
 
-From the game repository, run the installed CLI against the folder that holds the `.song` files:
+From the game repository:
 
 ```bash
+npx toneweft check music/ashen-gate.song
 npx toneweft check music
-npx toneweft report music/ashen-gate.song
-npx toneweft balance music/ashen-gate.song
 ```
 
-- `check` parses every `.song` directly in the folder (or one song) and reports long semitone
-  clashes and, when the song has a `# chords:` map, off-chord notes. Parse errors fail the command.
-  Use `--detail` for every detail line. It exits nonzero on a parse error or an empty folder.
-- `report` prints one song's per-track density, register, velocity spread and energy map.
-  `npx toneweft report music/ashen-gate.song --verbose` also lists the track order.
-- `balance` renders the song offline in a browser and compares each track's playing loudness with
-  the lead per section. It reports flags rather than failing unless `BALANCE_STRICT=1` is set. Fix a
-  flag with `vol=` on the track or `vol.<style>=` for one style; use a `# balance-ok` comment when
-  the imbalance is deliberate. For a starting `vol`, read the instrument's measured playing
-  loudness in `node_modules/toneweft/docs/patch-levels.md` (or `docs/patch-levels.md` in the
-  Toneweft repo): two patches that differ by d LU need volumes in the ratio 10^(d/20).
+With one song, `check` prints how much plays and how loud in each section, with and without each layer, how
+loud every part plays, and a list of what to fix with the edit to try: clashes, notes outside the
+`# chords:` map, parts lost under or covering the lead, a boss layer too weak to notice, a loop that is too
+long or rings over its own start. It renders the song in a browser, so it takes about 15 seconds. `--detail`
+adds each part's density, range and load.
 
-Inside the Toneweft repo itself, the equivalents are `npm run check:songs`,
-`npm run report:song -- <song>`, and `npm run balance -- <song>`.
+With a folder it prints one quick line for each song. It exits nonzero on a parse error or an empty folder.
+
+Fix a level with `vol=` on the track or `vol.<style>=` for one style; use a `# balance-ok` comment when it is
+deliberate. For a starting `vol`, read the instrument's measured playing loudness in
+`node_modules/toneweft/docs/patch-levels.md` (or `docs/patch-levels.md` in the Toneweft repo): two patches that
+differ by d LU need volumes in the ratio 10^(d/20).
 
 A clash or off-chord count is a report, not a failure. If a note is intentional, explain it in the
 song with a `# ok @<bar> <track> <note>: <reason>` line. The reason should say what the note is
@@ -107,7 +104,7 @@ Open the printed `Audition:` URL, or the one it prints when port 5180 is busy. T
 - **Layer checkboxes** fade a layer in or out. Unchecking a layer is the same as a game fading it
   out with `setLayerVolume(layer, 0, 1.5)`.
 - **Position** shows the current bar and time.
-- **Run balance** runs the balance check for that song and shows its output on the card.
+- **What to fix** runs `toneweft check` on that song and shows its output on the card.
 - **Notes** saves a note to `<songs dir>/notes.md` when **Save note** is clicked.
 
 The page watches the folder. When a `.song` file changes, its card reloads; if that song is playing,
@@ -140,7 +137,7 @@ Bar 7 feels empty after the drums drop out.
 ```
 
 An agent reads `notes.md` after the listening pass, changes the named bars or tracks, runs
-`npx toneweft check music` and `npx toneweft balance music/<song>.song`, and then asks for another
+`npx toneweft check music/<song>.song`, and then asks for another
 listen. Keep the
 section heading exactly the file name so the page and the agent agree on which song a note belongs
 to.
@@ -150,7 +147,7 @@ to.
 - Keep the header keys in the documented order; the parser rejects unknown keys.
 - Keep one track's bars on the same line count as the others. Long lines are fine, but a newline
   does not start a new bar.
-- Use `|` at every bar boundary. Let `check:songs` report a bar that does not add up.
+- Use `|` at every bar boundary. Let `check` report a bar that does not add up.
 - Write the duration on the first note of a phrase and let later notes inherit it, unless the
   rhythm changes.
 - Put a `# chords:` line above the tracks when the harmony is deliberate. It makes the off-chord

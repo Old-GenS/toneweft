@@ -25,6 +25,21 @@ function parseOkLines(text: string): OkLine[] {
   });
 }
 
+/** One clash or off-chord note. */
+export interface NoteFinding {
+  bar: number;
+  track: string;
+  midi: number;
+  /** For a clash: the pad or bass note a semitone below, in some octave. */
+  over?: { track: string; midi: number };
+  /** Pitch classes the note could move to: the bar's chord, else what the pad and bass play under it. */
+  safe: number[];
+  /** The bar's chord, when the song's `# chords:` map names one there. */
+  chord: string | null;
+  /** The reason of the song's `# ok` line for this note. */
+  ok?: string;
+}
+
 export interface SongAnalysis {
   ok: boolean;
   /** Parse errors (first 3) when `!ok`. */
@@ -36,6 +51,8 @@ export interface SongAnalysis {
   /** `null` when the song has no `# chords:` map. */
   offChord: number | null;
   clashByTrack: Record<string, number>;
+  /** Every clash, then every off-chord note, explained ones included. */
+  findings: NoteFinding[];
   /** The `--detail` lines: clashes first, then off-chord notes. */
   details: string[];
   unusedOk: string[];
@@ -57,6 +74,7 @@ const empty = (errors: string[]): SongAnalysis => ({
   explained: 0,
   offChord: null,
   clashByTrack: {},
+  findings: [],
   details: [],
   unusedOk: [],
   clashAt: [],
@@ -87,20 +105,30 @@ export function analyzeSong(text: string): SongAnalysis {
   const under = new Set(
     song.tracks.flatMap((t, i) => (t.role === 'pad' || t.role === 'bass' ? [i] : [])),
   );
+  let chordMap: ChordMap | null = null;
+  let chordError: string | null = null;
+  try {
+    chordMap = parseChordMap(text);
+  } catch (error) {
+    chordError = error instanceof Error ? error.message : String(error);
+  }
   const where: string[] = [];
+  const findings: NoteFinding[] = [];
   const details: string[] = [];
   const perTrack = new Map<number, number>();
   let clashes = 0;
   let explainedClashes = 0;
   for (const note of timeline.notes) {
     if (!checked.has(note.track) || note.duration < MIN_SECONDS) continue;
-    for (const other of timeline.notes) {
-      if (!under.has(other.track)) continue;
-      if (other.start > note.start + 1e-6 || other.start + other.duration <= note.start + 1e-6) continue;
+    const below = timeline.notes.filter((other) => under.has(other.track)
+      && other.start <= note.start + 1e-6 && other.start + other.duration > note.start + 1e-6);
+    const sounding = [...new Set(below.flatMap((other) => other.pitches.map((pitch) => pitch % 12)))];
+    for (const other of below) {
       for (const a of note.pitches) {
         for (const b of other.pitches) {
           if ((((a - b) % 12) + 12) % 12 !== 1) continue;
           const bar = barAt(song, secondsToTick(song, note.start)).number;
+          const chord = chordMap?.chordAt(bar) ?? null;
           const ok = explain(bar, note.track, a);
           if (ok) {
             explainedClashes += 1;
@@ -109,19 +137,16 @@ export function analyzeSong(text: string): SongAnalysis {
             perTrack.set(note.track, (perTrack.get(note.track) ?? 0) + 1);
             if (where.length < 3) where.push(`${note.start.toFixed(1)}s`);
           }
+          findings.push({
+            bar, track: song.tracks[note.track].id, midi: a, over: { track: song.tracks[other.track].id, midi: b },
+            chord, safe: (chord && chordTones(chord)) || sounding, ok: ok?.reason,
+          });
           details.push(
             `  ${note.start.toFixed(1)}s ${song.tracks[note.track].id} ${noteName(a)} (${note.duration.toFixed(2)}s) over ${song.tracks[other.track].id} ${noteName(b)}${ok ? ` ok: ${ok.reason}` : ''}`,
           );
         }
       }
     }
-  }
-  let chordMap: ChordMap | null = null;
-  let chordError: string | null = null;
-  try {
-    chordMap = parseChordMap(text);
-  } catch (error) {
-    chordError = error instanceof Error ? error.message : String(error);
   }
   const offPerTrack = new Map<number, number>();
   let offChord = 0;
@@ -157,6 +182,7 @@ export function analyzeSong(text: string): SongAnalysis {
           offChord += 1;
           offPerTrack.set(trackIndex, (offPerTrack.get(trackIndex) ?? 0) + 1);
         }
+        findings.push({ bar: bar.number, track: track.id, midi: offending, chord, safe: tones, ok: ok?.reason });
         const start = tickToSeconds(song, note.tick);
         details.push(
           `  off-chord bar ${bar.number} (${chord}) ${track.id} ${noteName(offending)} (${length.toFixed(2)}s) at ${start.toFixed(1)}s${ok ? ` ok: ${ok.reason}` : ''}`,
@@ -181,6 +207,7 @@ export function analyzeSong(text: string): SongAnalysis {
     explained: explainedClashes,
     offChord: chordMap ? offChord : null,
     clashByTrack,
+    findings,
     details,
     unusedOk,
     clashAt: where,

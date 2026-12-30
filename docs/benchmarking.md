@@ -38,7 +38,7 @@ For each fixture it renders a 44.1 kHz stereo `OfflineAudioContext` through the 
 - **ms/audio s** — render wall milliseconds per rendered audio second; lower is better.
 - **× realtime** — rendered seconds ÷ wall seconds; higher is better.
 - **vs synth-5** — median ÷ `synth-5` median; the hardware-independent ratio used for baseline comparisons.
-- **load mean/peak** and **tracks** — written-duration `patchLoad` load and measured-track count from `tools/analysis/report.ts`. This does not yet include measured release tails (a known gap — see the playback CPU review plan).
+- **load mean/peak** and **tracks** — written-duration `patchLoad` load and measured-track count from `tools/check/stats.ts`. This does not yet include measured release tails (a known gap — see the playback CPU review plan).
 
 `--json <file>` saves the full result. `--compare <file>` compares each measured fixture's **vs synth-5** ratio with a saved baseline and exits 1 if it regressed by more than `--threshold` percent (default 15). Only fixtures with measured tracks are gated; `rest` is information and `synth-5` is the reference. Ratios travel better between machines than absolute milliseconds; for strict absolute gates run both revisions on the same runner. The checked-in `tools/bench/baseline.json` was recorded on the Hetzner VPS/headless Chromium and is meant as a relative reference.
 

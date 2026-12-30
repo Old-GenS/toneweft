@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseSong } from '../src/music/song';
-import { songLoad } from '../tools/analysis/report';
+import { songLoad } from '../tools/check/stats';
 
 const root = resolve(import.meta.dirname, '..');
 const fixtureDir = join(root, 'tools/bench/fixtures');

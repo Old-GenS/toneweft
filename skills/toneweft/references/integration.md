@@ -1,26 +1,8 @@
-# Wiring Toneweft in
+# Toneweft in a music app
 
-## A game
+A game uses `GameAudio` instead: see SKILL.md.
 
-Use `GameAudio` from `toneweft/game` and nothing else. Read `node_modules/toneweft/docs/games.md`, one page
-with every call and option, before writing code. In short:
-
-```ts
-import { GameAudio } from 'toneweft/game';
-const audio = new GameAudio({ music: 'music/', sfx: 'sounds.sfx' });   // public/music/*.song, public/sounds.sfx
-audio.playMusic('menu');         // remembered until init()
-button.onclick = () => audio.init();
-audio.playMusic('fight', true);  // with the boss layer; setIntensity(false) fades it out
-audio.sfx('hit', { pitch: 1.2, volume: 0.8 });     // raise pitch for combos instead of writing more sounds
-```
-
-- No songs yet? Copy `node_modules/toneweft/library/pieces/*.song`: a gothic menu, exploring and boss song.
-- Before shipping: `npx toneweft bake public/music`, and the same with `--check` in the game's tests.
-- Do not build a mixer, copy one from another game, or import the engine in a game: that makes players
-  download and run the synth.
-- Read the browser console: every wrong name, option or file is reported there with what to do.
-
-## A music app
+## The engine
 
 An app that seeks, changes styles or shows a position uses the engine directly:
 

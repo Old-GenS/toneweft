@@ -150,14 +150,13 @@ npm install --save-exact toneweft
 An unreleased commit can still be installed with `npm install github:Old-GenS/toneweft#<commit>`. A
 Git install runs the `prepare` script, which builds `dist/toneweft.js`, the declarations and
 `dist/cli.js`; the committed source has no built output. Vite stays an optional peer dependency:
-the library never imports it, and only the browser commands (`balance`, `render`, `sfx`, `song-levels`, `audition`) need it.
+the library never imports it, and only the browser commands (`check <song>`, `render`, `sfx`, `song-levels`, `audition`) need it.
 
 `bin/toneweft.mjs` is plain ESM and exposes the tools against the consumer's files:
 
 ```bash
-npx toneweft check <dir|song> [--detail]
-npx toneweft report <song> [--verbose]
-npx toneweft balance <song> [style|all] [bars]
+npx toneweft check <song> [--style <id|all>] [--detail]
+npx toneweft check <dir> [--detail]
 npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>] [--target <lufs>]
 npx toneweft sfx <file.sfx>
 npx toneweft audition <dir> [--host] [--https]
@@ -483,8 +482,7 @@ It installs Toneweft from npm. The original steps:
 - `npm run build` — library bundle and declarations.
 - `npm run dev` — manual browser demo; Vitest has no Web Audio.
 - `npm run check:songs` — parse songs, report clashes and off-chord notes.
-- `npm run report:song` — per-track density, register, dynamics and energy report.
-- `npm run balance -- <song>` — per-track offline playing-loudness balance check.
+- `npx toneweft check <song>` — one song in full, with what to fix.
 - `npm run check:late` — scheduler late-note browser check.
 - `npm run check:stall` — scheduler stall browser check.
 - `npm run check:game-api` — routing, loop, loop-volume, layer and `dispose()` browser check.
@@ -598,22 +596,24 @@ ship in the package.
   commands.
 - **Audition page** (`npm run audition -- <songs dir>`): a dev-only page that lists every `.song` in
   a folder as a cue card, with playback, style, bar-loop and seam controls, layer checkboxes, live
-  reload, check results, an on-demand balance run and per-song notes saved to `notes.md`. The page
+  reload, check results, a full check on demand and per-song notes saved to `notes.md`. The page
   imports `src/` and the shared `tools/check/analyze.ts`, never ships in the library bundle, and is
   a listening/review tool rather than an editor.
 - **Song check** (`npm run check:songs`): parses every song in `examples/` , fails
   on parse errors, and reports semitone clashes between pitched parts and the pad or bass under
   them. `# chords:` comment maps add an off-chord report; `# ok` comments explain deliberate notes.
   `--detail` and `--siblings` expand the report.
-- **Song report** (`npm run report:song`): prints one song's per-track density, register, velocity
-  spread, repetition, melody shape, and 8-bar energy map. `SONG` picks the file; `VERBOSE=1` adds
-  track order. It is a report, not a pass/fail gate.
-- **Balance** (`npm run balance -- <song> [style|all] [bars]`): starts its own Vite server and
-  renders the song offline in headless Chromium through the real engine, then prints each track's
-  BS.1770-4 gated playing loudness and K-weighted peak per section. It flags supporting parts too
-  far under or over the lead, and a bass too loud against the lead or kick. `# balance-ok` comments
-  explain deliberate exceptions; `BALANCE_STRICT`, `BALANCE_GAPS`, `BALANCE_TIMEOUT`, and
-  `BALANCE_TRIES` tune the run.
+- **One song** (`npx toneweft check <song>`): the same notes check, then renders the song offline in headless
+  Chromium through the real engine and prints the energy and the BS.1770-4 gated playing loudness of each part
+  per section, and one list of what to fix with the edit to try. It replaced `report` and `balance`
+  (2026-12-30): people and agents ran one of the three commands and missed what the others said.
+  Decisions made then, measured on the finished songs of the radio and both games:
+  - `report`'s busy, never-rests, flat-velocity (on supporting parts) and high-melody flags are gone. `report`
+    flagged 73 of the 76 songs, so its flags said nothing.
+  - A lead is judged wherever it has notes. `balance` skipped a lead under −45 LU as silent, so a lead turned
+    down far enough gave "No flags"; none of 87 finished songs plays its lead under −43.
+  - A layer must add 2.5 LU to the base. EmberSwarm's first Ashen boss layer added 2.3 and its fight was heard
+    as unchanged; the layers accepted by ear add 3 to 6.
 - **Late notes** (`npm run check:late`): starts its own server, plays, seeks, changes styles and
   reloads songs while recording the lead time of every booked source; exits nonzero if any sound
   is booked late or none was booked.

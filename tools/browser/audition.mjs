@@ -90,6 +90,13 @@ try {
   })()`);
   report('sfx-spam', /played [1-8]\/8/.test(spamStatus ?? ''), { status: spamStatus });
 
+  // The full check of a song, as `toneweft check <song>` prints it.
+  await browser.ev(`document.querySelector('.card[data-file="demo.song"] [data-action="check"]').click()`);
+  const checkOutput = `document.querySelector('.card[data-file="demo.song"] pre').textContent`;
+  for (let waited = 0; waited < 90 && !/fix/i.test(await browser.ev(checkOutput)); waited += 1) await sleep(1000);
+  const checked = await browser.ev(checkOutput);
+  report('check', /Energy:[\s\S]*Levels in[\s\S]*(To fix|Nothing to fix)/.test(checked), { lines: checked.split('\n').length });
+
   const clicked = await browser.ev(`(() => {
     const button = document.querySelector('.card[data-file="demo.song"] [data-action="play"]');
     if (!button) return false;

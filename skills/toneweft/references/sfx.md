@@ -38,7 +38,7 @@ sfx click
 5. Ask the person to audition the bank with `npx toneweft audition public`. Each `.sfx` card has a
    button per sound and a **×8** button that reports `played k/8`, so both the sound and its repeat
    limit can be judged.
-6. Give `GameAudio` the file's address ([integration.md](integration.md)) and play sounds by name.
+6. Give `GameAudio` the file's address (SKILL.md) and play sounds by name.
 
 ## Craft notes
 

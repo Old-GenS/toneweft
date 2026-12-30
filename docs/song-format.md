@@ -223,7 +223,7 @@ different sizes are errors.
 
 ## Check annotations (comments)
 
-These are comments to the parser. Only `npm run check:songs` and `npm run balance` read them.
+These are comments to the parser. Only `npx toneweft check` reads them.
 
 A song may declare its chord progression in `# chords:` comment lines: one symbol per bar,
 cycling, with `# chords @N:` to change from bar N. `-` means no chord. The supported qualities are
@@ -248,9 +248,8 @@ A deliberate balance exception is written in the song as:
 # balance-ok [@<from>-<to>|@<bar>] <track>: <reason>
 ```
 
-`@<from>-<to>` covers those bars, `@<bar>` one bar, and no `@` the whole song. The balance check
-prints the flag under `Explained (balance-ok):` with its reason instead of under `Flags:`, does not
-count against `BALANCE_STRICT`, and gives no volume suggestion for it.
+`@<from>-<to>` covers those bars, `@<bar>` one bar, and no `@` the whole song. `npx toneweft check <song>`
+then prints it under `Explained in the song` with its reason, not in the list of things to fix.
 
 ## Example
 

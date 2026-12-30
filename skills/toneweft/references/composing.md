@@ -8,13 +8,13 @@ Practical craft notes for writing `.song` files that sound good, not just parse.
 1. **Harmony first**: write the pad (or chords) and bass for the whole loop, one chord per bar or
    two. Add a `# chords:` line with the same progression so `check` can flag off-chord notes.
 2. **Melody**: the lead where it should be present. Leave bars without a lead; a melody that never
-   rests tires the ear (`report` flags "never rests").
+   rests tires the ear, and `check` lists it.
 3. **Rhythm**: drums at the density the game state needs. A menu or map often needs none or a soft
    pulse; a battle needs a kit; a boss needs more.
 4. **Layers**: put everything that should come and go with intensity on a named layer.
 5. **Shape**: vary the loop. Change the drum pattern or lead every 4–8 bars, drop a part for a few
-   bars, add a fill before the loop wraps. `report` shows how many bars of each track are unique;
-   a very low number means a loop that will grate after a minute.
+   bars, add a fill before the loop wraps. `check --detail` shows how many bars of each track are
+   different; a very low number means a loop that will grate after a minute.
 
 ## Voicing and ranges
 
@@ -31,7 +31,8 @@ written to fit on top of every bar of the loop.
 - Add energy, not decoration: double-time hats or toms, crash on bar 1 of each phrase, low brass
   or power stabs on the chord changes, a high line above the lead.
 - Test it both ways: the base alone must still work, and base + boss must not mask the lead.
-  `balance` renders every layer at full volume, so the numbers show the boss-on mix.
+  `check` plays every layer at full volume, so its levels show the boss-on mix, and its energy table shows
+  the loop without and with the layer.
 
 ## Loops and seams
 
@@ -50,18 +51,20 @@ written to fit on top of every bar of the loop.
 ## Levels
 
 - Default track `vol` is 0.8. Get a starting value from the instrument's measured loudness in
-  `node_modules/toneweft/docs/patch-levels.md`; set `vol=` per track to fix a balance flag;
+  `node_modules/toneweft/docs/patch-levels.md`; set `vol=` per track to fix a part that is lost or too loud;
   `vol.<style>=` changes one style only.
 - `vol@N=X` / `vol@N-M=A..B` automate a track over bars (fade a pad in, drop the drums for a break).
 - Use velocity (`v=80`, `:120`) for accents and dynamics inside a part; a flat velocity everywhere
-  sounds mechanical (`report` flags it).
+  sounds mechanical.
 
-## Reading the checks
+## Reading the check
 
-- `check`: a clash is a long note a semitone from the pad or bass under it. A few are normal
-  (passing notes, a maj7); a spike usually means a wrong note or a wrong chord in the pad.
-- `report`: density per track, register, velocity spread, unique bars and an 8-bar energy map.
-  Use it to see whether the song builds and breathes.
-- `balance`: each cell is `<playing loudness>/<peak>` per section. Flags name buried or too-loud
-  parts and suggest a `vol=`. Fix the song; do not add `# balance-ok` unless the imbalance is a
-  choice you can explain.
+`npx toneweft check <song>` ends with a list of things to fix. What the entries mean:
+
+- **A semitone above the pad or bass:** a long note that grinds. Move it, unless it is a passing note or a major
+  seventh you want; then explain it with the `# ok` line it prints.
+- **Not in the chord:** a long note on a beat outside the `# chords:` map. Either the note or the map is wrong.
+- **Lost, covers the lead, buried:** set the `vol=` it gives. Do not add `# balance-ok` unless you can say in
+  musical terms why the part should be that quiet or loud.
+- **The layer adds only … LU:** nobody will notice the fight begin. Add drums and low brass, not only volume.
+- **Energy table:** a loop whose sections all have the same numbers doesn't go anywhere. Thin one out.

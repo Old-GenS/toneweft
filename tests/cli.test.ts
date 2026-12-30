@@ -1,9 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runCheck } from '../tools/cli/check';
-import { runReport } from '../tools/cli/report';
+import { checkSong, runCheck } from '../tools/cli/check';
+import type { MeasuredSong } from '../tools/check/levels';
+import { songLoad } from '../tools/check/stats';
+import { parseSong } from '../src/music/song';
 
 const root = resolve(import.meta.dirname, '..');
 const tempDirs: string[] = [];
@@ -25,13 +27,6 @@ describe('toneweft check', () => {
     expect(result.output).toContain('demo.sfx');
     expect(result.output).toContain('6 sounds');
     expect(result.output).toContain('1 songs, 1 sfx files, 0 parse errors');
-  });
-
-  it('checks one song file', () => {
-    const result = runCheck(join(root, 'examples/demo.song'));
-    expect(result.code).toBe(0);
-    expect(result.output).toContain('demo.song');
-    expect(result.output).toContain('1 songs, 0 parse errors');
   });
 
   it('fails when a folder has no songs', () => {
@@ -122,6 +117,72 @@ describe('toneweft check on cues', () => {
   });
 });
 
+describe('toneweft check on one song', () => {
+  /** Stands in for the browser: every part plays at -30, or at the level given for it. */
+  const measure = (at: Record<string, number> = {}) => async (text: string): Promise<MeasuredSong[]> => {
+    const parsed = parseSong(text);
+    if (!parsed.ok) throw new Error('measured a song that does not parse');
+    const { tracks, bars, meta } = parsed.song;
+    return [{
+      style: meta.style, home: meta.style, tracks,
+      sections: [{ from: 1, to: bars.length, start: 0 }],
+      levels: tracks.map((track) => {
+        const level = at[track.id] ?? -30;
+        return [{ loud: level, play: level, peak: level + 12, low: null, plays: track.notes.length > 0 }];
+      }),
+    }];
+  };
+  const song = (lead: string) => {
+    const file = join(tempDir(), 'one.song');
+    writeFileSync(file, ['title: One', 'composer: SZ', 'year: 2026', 'source: original', 'category: originals', 'style: studio',
+      'key: C major', 'tempo: 120', 'time: 4/4', '# chords: C C', 'track tune role=lead vol=0.4', lead,
+      'track pad role=pad', '| [C3 E3 G3]/1 | % |', 'track strings role=chords layer=boss', '| [C4 E4 G4]/1 | % |'].join('\n'));
+    return file;
+  };
+
+  it('prints the energy and level tables, and says when there is nothing to fix', async () => {
+    const result = await checkSong(song('| E4/1 | G4/1 |'), { measure: measure({ strings: -27 }) });
+    expect(result.code).toBe(0);
+    expect(result.output).toMatch(/bars\s+base\s+\+boss\n1-2\s+2 at -27\s+3 at -24/);
+    expect(result.output).toMatch(/bars\s+tune\s+pad\s+strings\n1-2\s+-30\s+-30\s+-27/);
+    expect(result.output).toContain('Nothing to fix');
+  });
+
+  it('lists a clash and a buried lead together, each with its edit', async () => {
+    const result = await checkSong(song('| F4/1 | G4/1 |'), { measure: measure({ tune: -48 }) });
+    expect(result.code).toBe(0);
+    expect(result.output).toContain('To fix (2)');
+    expect(result.output).toContain('bar 1: tune F4 is a semitone above pad E3\n     Move it to E4 or G4.');
+    expect(result.output).toContain('the lead, tune, is buried');
+  });
+
+  it('names a parse error without rendering', async () => {
+    const result = await checkSong(song('| E4/2 | G4/1 |'), { measure: () => { throw new Error('rendered'); } });
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('PARSE ERROR');
+  });
+
+  it('adds every part\'s density and load with detail', async () => {
+    const result = await checkSong(join(root, 'examples/demo.song'), { measure: measure(), detail: true });
+    expect(result.output).toMatch(/Parts \(load: mean [\d.]+, peak \d+ oscillators; \d+ of \d+ on measured instruments\)/);
+  });
+});
+
+describe('songLoad', () => {
+  it('counts every measured part', () => {
+    const load = (tracks: number) => {
+      const parsed = parseSong(loadSong(tracks));
+      if (!parsed.ok) throw new Error(parsed.errors.join());
+      return songLoad(parsed.song);
+    };
+    const [one, five] = [load(1), load(5)];
+    expect([one.measuredTracks, five.measuredTracks]).toEqual([1, 5]);
+    expect(one.peak).toBeGreaterThan(0);
+    expect(five.peak).toBe(one.peak * 5);
+    expect(five.mean).toBeCloseTo(one.mean * 5, 5);
+  });
+});
+
 function loadSong(tracks: number): string {
   const header = [
     'title: Load test',
@@ -140,53 +201,3 @@ function loadSong(tracks: number): string {
   ).join('\n\n');
   return `${header}\n\n${body}\n`;
 }
-
-describe('toneweft report', () => {
-  it('reports load and measured tracks, heavier with five measured lines', () => {
-    const dir = tempDir();
-    const one = join(dir, 'one.song');
-    const five = join(dir, 'five.song');
-    writeFileSync(one, loadSong(1));
-    writeFileSync(five, loadSong(5));
-    const a = runReport(one);
-    const b = runReport(five);
-    expect(a.code).toBe(0);
-    expect(b.code).toBe(0);
-    expect(a.output).toContain('measured tracks 1 of 1');
-    expect(b.output).toContain('measured tracks 5 of 5');
-    const parse = (out: string) => {
-      const match = /load: mean ([\d.]+) osc, peak (\d+) osc/.exec(out);
-      expect(match).not.toBeNull();
-      return { mean: Number(match![1]), peak: Number(match![2]) };
-    };
-    const single = parse(a.output);
-    const heavy = parse(b.output);
-    expect(single.peak).toBeGreaterThan(0);
-    expect(heavy.peak).toBe(single.peak * 5);
-    expect(heavy.mean).toBeCloseTo(single.mean * 5, 1);
-  });
-
-  it('flags the budget and exits 1 when peak load exceeds it', () => {
-    const dir = tempDir();
-    const one = join(dir, 'one.song');
-    const five = join(dir, 'five.song');
-    writeFileSync(one, loadSong(1));
-    writeFileSync(five, loadSong(5));
-    const once = runReport(one);
-    const peak = Number(/load: mean [\d.]+ osc, peak (\d+) osc/.exec(once.output)![1]);
-    expect(runReport(one, { budget: peak }).code).toBe(0);
-    expect(runReport(one, { budget: peak }).output).not.toContain('over budget');
-    const over = runReport(five, { budget: peak });
-    expect(over.code).toBe(1);
-    expect(over.output).toContain(`over budget ${peak}`);
-  });
-
-  it('reports every track id in the demo song', () => {
-    const file = join(root, 'examples/demo.song');
-    const result = runReport(file);
-    expect(result.code).toBe(0);
-    const ids = [...readFileSync(file, 'utf8').matchAll(/^track\s+(\S+)/gm)].map((match) => match[1]);
-    expect(ids.length).toBeGreaterThan(0);
-    for (const id of ids) expect(result.output).toContain(id);
-  });
-});
