@@ -1,0 +1,11 @@
+{
+  "use": [
+    "explore"
+  ],
+  "mood": [
+    "calm"
+  ],
+  "energy": {
+    "base": 2
+  }
+}

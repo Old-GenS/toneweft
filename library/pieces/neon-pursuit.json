@@ -1,0 +1,14 @@
+{
+  "use": [
+    "battle",
+    "boss"
+  ],
+  "mood": [
+    "urgent",
+    "heroic"
+  ],
+  "energy": {
+    "base": 4,
+    "boss": 5
+  }
+}

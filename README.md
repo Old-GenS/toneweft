@@ -379,7 +379,7 @@ src/game/     toneweft/game: GameAudio, baked and live songs, sound effects, the
 src/sfx/      sound-effect parser
 src/index.ts  public exports (src/game/index.ts for games)
 starter.sfx   20 common game sounds to copy
-library/      three songs to copy into a game, with their labels and sets
+library/      six songs to copy into a game, with their labels and sets
 src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds

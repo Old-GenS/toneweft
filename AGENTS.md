@@ -117,7 +117,7 @@ Toneweft does **not** own:
 
 - a full app UI, dial, playlist, jukebox or PWA
 - an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
-- a growing song library: `library/` is a trial. Its first set ships as starter files to copy; more than that becomes its own
+- a growing song library: `library/` is a trial. Its six songs ship as starter files to copy, one for each common job; more than that becomes its own
   package
 - song-generation/arranger scripts
 - a full game SFX system beyond one-shot synthesized sounds: sample playback and spatial audio stay in
