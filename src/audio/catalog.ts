@@ -78,3 +78,17 @@ export function instrumentCatalog(): CatalogEntry[] {
       id, name: patch.name, family, techniques: techniques(patch), uses: usesOf(patch),
     })));
 }
+
+/** The style to hear an instrument in: the first that gives it a role, else the first that lists it. */
+export function defaultStyle(entry: CatalogEntry): StyleId {
+  return (entry.uses.find((use) => use.roles.length > 0) ?? entry.uses[0])?.style ?? 'synthwave';
+}
+
+/** A one-track song in which an instrument plays its family's audition phrase twice. */
+export function auditionSongText(entry: CatalogEntry, style: StyleId): string {
+  const { role, bars } = AUDITION_PHRASES[entry.family];
+  return [
+    `title: ${entry.name}`, 'composer: Toneweft', 'year: 2026', 'source: original', 'category: originals', `style: ${style}`,
+    'key: C major', 'tempo: 100', 'time: 4/4', '', `track audition role=${role} inst=bank:${entry.id}`, bars, bars, '',
+  ].join('\n');
+}

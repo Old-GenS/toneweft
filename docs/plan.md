@@ -105,7 +105,7 @@ Rejected names and why:
 - `src/audio/`: `engine.ts`, `voices.ts`, `instruments.ts`, `patches.ts`, `styles.ts`, `curves.ts`,
   `strings.ts`, `wav.ts`
 - `src/index.ts`: public exports
-- `src/demo.ts` and `index.html`: small browser demo
+- a small browser demo, replaced on 2026-12-30 by the listening page in `site/`
 - `examples/demo.song`: short original demo loop
 - `tests/`: pure parser/audio/helper tests and a fixture song
 - `docs/song-format.md`: engine-facing song format reference
@@ -480,7 +480,7 @@ It installs Toneweft from npm. The original steps:
 - `npm test` — parser, timing, patches, styles, strings, WAV, demo song, notes and docs coverage.
 - `npm run typecheck` — strict TypeScript for the library, tools and tests.
 - `npm run build` — library bundle and declarations.
-- `npm run dev` — manual browser demo; Vitest has no Web Audio.
+- `npm run dev` — the listening page, to hear a change; Vitest has no Web Audio.
 - `npm run check:songs` — parse songs, report clashes and off-chord notes.
 - `npx toneweft check <song>` — one song in full, with what to fix.
 - `npm run check:late` — scheduler late-note browser check.

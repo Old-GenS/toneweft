@@ -1,6 +1,5 @@
 // Shared Vite-server helper for the browser checks: starts the dev server on a free port so a
 // browser check needs no server of its own, and closes it when the check ends.
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
 
@@ -14,13 +13,12 @@ export async function startServer() {
     server: { port: 0, strictPort: false, fs: { allow: [root] } },
     plugins: [
       {
-        // An installed package has no index.html at its root, so give the browser checks a blank
-        // document to run their dynamic imports from. The repo keeps its own page.
+        // A blank document for the browser checks to run their dynamic imports from.
         name: 'toneweft-check-index',
         configureServer(dev) {
           dev.middlewares.use((req, res, next) => {
             const pathname = (req.url ?? '/').split('?')[0];
-            if (pathname !== '/' || req.method !== 'GET' || existsSync(resolve(root, 'index.html'))) {
+            if (pathname !== '/' || req.method !== 'GET') {
               next();
               return;
             }

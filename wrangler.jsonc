@@ -1,0 +1,11 @@
+// Cloudflare serves the listening page (site/): main at its address, and every other branch at a test link.
+// Branch builds fail without this file.
+{
+  "name": "toneweft",
+  "compatibility_date": "2026-12-26",
+  "preview_urls": true,
+  // Branch builds need this block, even empty.
+  "previews": {},
+  "build": { "command": "npm run build:site" },
+  "assets": { "directory": "./dist-site" }
+}

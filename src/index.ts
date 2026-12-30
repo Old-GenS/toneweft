@@ -15,7 +15,7 @@ export * from './music/song';
 export * from './music/timing';
 
 export { Engine, renderSong } from './audio/engine';
-export { AUDITION_PHRASES, instrumentCatalog } from './audio/catalog';
+export { AUDITION_PHRASES, auditionSongText, defaultStyle, instrumentCatalog } from './audio/catalog';
 export type { CatalogEntry, Family, InstrumentUse } from './audio/catalog';
 export { PATCH_LOUDNESS } from './audio/patch-levels';
 export { volumeForLoudness } from './audio/loudness';

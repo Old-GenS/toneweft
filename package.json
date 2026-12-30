@@ -59,11 +59,12 @@
     "./tools/loudness": "./tools/browser/loudness.mjs"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite site",
     "build": "npm run typecheck && npm run build:lib && npm run build:cli",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "preview": "vite preview",
+    "build:site": "vite build site",
+    "check:site": "node tools/browser/site.mjs",
     "check:songs": "npm run -s build:cli && node bin/toneweft.mjs check examples",
     "render": "node tools/browser/render.mjs",
     "check:sfx": "node tools/browser/sfx-api.mjs",
@@ -95,6 +96,7 @@
     "prepublishOnly": "npm test && npm run typecheck"
   },
   "devDependencies": {
+    "@fontsource-variable/instrument-sans": "6.0.0",
     "@types/node": "24.19.2",
     "@vitejs/plugin-basic-ssl": "2.3.0",
     "typescript": "7.0.2",
