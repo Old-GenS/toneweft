@@ -97,17 +97,7 @@ export class Sfx {
       (send as GainNode).gain.value = HALL_LEVEL;
       send.connect(reverb).connect(ctx.destination);
     }
-    let out: AudioNode = ctx.destination;
-    if (sound.squash !== null) {
-      const ceiling = 10 ** (sound.squash / 20);
-      // Layers can add up past full scale, where a shaper's curve ends, so it gets a quarter of the level.
-      const shaper = ctx.createWaveShaper();
-      shaper.curve = Float32Array.from({ length: 8193 }, (_, i) => squashed(i / 1024 - 4, ceiling));
-      out = ctx.createGain();
-      (out as GainNode).gain.value = 0.25;
-      out.connect(shaper).connect(ctx.destination);
-    }
-    const renderer = new Sfx(ctx, { destination: out });
+    const renderer = new Sfx(ctx, { destination: squashInto(ctx.destination, sound, 1) });
     renderer.bandNoise = this.bandNoise;
     for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
     this.bandNoise = renderer.bandNoise;
@@ -142,9 +132,8 @@ export class Sfx {
       this.playBuffer(buffer, t, pitchMul, volMul);
       return true;
     }
-    for (const layer of sound.layers) {
-      this.playLayer(layer, t, pitchMul, volMul);
-    }
+    const out = squashInto(this.destination, sound, volMul);
+    for (const layer of sound.layers) this.playLayer(layer, t, pitchMul, sound.squash === null ? volMul : 1, undefined, out);
     return true;
   }
 
@@ -208,7 +197,7 @@ export class Sfx {
     source.start(t);
   }
 
-  private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number, reverb?: AudioNode): void {
+  private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number, reverb?: AudioNode, out = this.destination): void {
     const peak = layer.vol * volMul;
     const s = t + layer.at;
     const end = s + layer.dur;
@@ -286,7 +275,7 @@ export class Sfx {
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
     }
 
-    gain.connect(this.destination);
+    gain.connect(out);
     if (layer.verb > 0 && reverb) {
       const send = this.ctx.createGain();
       send.gain.value = layer.verb;
@@ -310,6 +299,19 @@ export class Sfx {
     source.start(s);
     source.stop(stop);
   }
+}
+
+/** Where a sound's layers go to be squashed, if it is, on the way to `destination` at `volume`. */
+function squashInto(destination: AudioNode, { squash }: SfxSound, volume: number): AudioNode {
+  if (squash === null) return destination;
+  const { context: ctx } = destination;
+  // Layers can add up past full scale, where a shaper's curve ends, so it gets a quarter of their level.
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = Float32Array.from({ length: 8193 }, (_, i) => volume * squashed(i / 1024 - 4, 10 ** (squash / 20)));
+  const input = ctx.createGain();
+  input.gain.value = 0.25;
+  input.connect(shaper).connect(destination);
+  return input;
 }
 
 /** A hall made of decaying noise. */
