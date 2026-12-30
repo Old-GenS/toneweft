@@ -72,6 +72,11 @@ describe('levelProblems', () => {
     expect(judge(parts(-30)).problems).toEqual([]);
   });
 
+  it('never asks to lose the bass under a soft kick', () => {
+    const [problem] = judge([['tune', 'lead', [-30]], ['low', 'bass', [-30], { low: -25 }], ['kit', 'drums', [-40], { low: -38 }]]).problems;
+    expect(problem.fix).toContain('turn low down a little and kit up');
+  });
+
   it('says both when a bass covers the lead and the kick', () => {
     const { problems } = judge([['tune', 'lead', [-30]], ['low', 'bass', [-24], { low: -25 }], ['kit', 'drums', [-30], { low: -30 }], ['pad', 'pad', [-40]]]);
     expect(problems.map(({ what }) => what)).toEqual([

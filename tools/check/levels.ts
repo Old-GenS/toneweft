@@ -46,6 +46,8 @@ const LAYER_LIFT = 2.5;
 const MARGIN = 2;
 // A change past this isn't a matter of level: the part is faded out, or the two sounds don't fit.
 const MOST = 15;
+// Closing a bigger gap than this with the bass alone would lose the bass.
+const FAR_BASS = 6;
 const SILENT = -70;
 
 type Kind = 'quiet' | 'loud' | 'low end' | 'buried lead';
@@ -170,8 +172,8 @@ export function levelProblems(measured: MeasuredSong, text: string): LevelReport
     const step = `${worst.change > 0 ? 'up' : 'down'} ${Math.abs(worst.change).toFixed(0)} dB`;
     const want = track.vol * 10 ** (worst.change / 20);
     let fix: string;
-    if (Math.abs(worst.change) > MOST && worst.kind === 'low end') {
-      fix = `They are far apart: turn ${track.id} down and ${worst.against} up, or pick a kit with a deeper kick.`;
+    if (worst.change < -FAR_BASS && worst.kind === 'low end') {
+      fix = `Too far for one volume: turn ${track.id} down a little and ${worst.against} up. If the bass should carry the low end, as under a soft kit, say so: # balance-ok ${track.id}: <reason>`;
     } else if (worst.change > MOST && worst.kind === 'quiet') {
       fix = `It can hardly be heard: raise its ${key}= (now ${track.vol}), vol@ or v= there, or delete those notes.`;
     } else if (mixed || new Set(mine.map((slip) => slip.section)).size * 2 < playing) {

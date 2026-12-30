@@ -105,7 +105,7 @@ Rejected names and why:
 - `src/audio/`: `engine.ts`, `voices.ts`, `instruments.ts`, `patches.ts`, `styles.ts`, `curves.ts`,
   `strings.ts`, `wav.ts`
 - `src/index.ts`: public exports
-- `src/demo.ts` and `index.html`: small browser demo
+- a small browser demo, replaced on 2026-12-30 by the listening page in `site/`
 - `examples/demo.song`: short original demo loop
 - `tests/`: pure parser/audio/helper tests and a fixture song
 - `docs/song-format.md`: engine-facing song format reference
@@ -480,7 +480,7 @@ It installs Toneweft from npm. The original steps:
 - `npm test` — parser, timing, patches, styles, strings, WAV, demo song, notes and docs coverage.
 - `npm run typecheck` — strict TypeScript for the library, tools and tests.
 - `npm run build` — library bundle and declarations.
-- `npm run dev` — manual browser demo; Vitest has no Web Audio.
+- `npm run dev` — the listening page, to hear a change; Vitest has no Web Audio.
 - `npm run check:songs` — parse songs, report clashes and off-chord notes.
 - `npx toneweft check <song>` — one song in full, with what to fix.
 - `npm run check:late` — scheduler late-note browser check.
@@ -565,7 +565,9 @@ holds the rules and `tests/library.test.ts` enforces them.
 
 Steps, each only if the one before works: one piece, judged by ear; one full set with sounds; the
 skill, tried on EmberSwarm with its audio hidden; then a package of its own, while the engine
-ships only the first set's three songs, as starter files to copy (2026-12-27). No scanner program: an assistant already reads code better than a keyword search.
+ships only the songs, as starter files to copy (2026-12-27): the gothic set, and since 2026-12-30 a calm
+exploring, a shop and a battle song in other styles, because agents copied the gothic mood into
+everything. No scanner program: an assistant already reads code better than a keyword search.
 
 ## 14. Commands and links
 
@@ -668,6 +670,14 @@ Frequencies are Hz numbers or note names. `a>b` is an exponential glide. Comment
 only. The parser collects line-numbered errors for unknown keywords and options, missing required
 options, duplicates, layering before a sound and empty files. The full format is
 [sfx-format.md](sfx-format.md); `examples/demo.sfx` is the example bank.
+
+### Measured sounds (2026-12-30)
+
+The first everyday sounds were written by hand and heard as poor, the gunshots most of all. Recordings showed why: the
+pistol lasted 0.13 s against 0.6 to 1.5 s for a real one, with no tail. Real sounds are now measured from public-domain
+recordings into the `band` layer, as text, like the measured instruments. The guns were then heard as short of bass and body, so
+bangs also get a low tone and `squash`. Steady tones (a car horn, a siren) are
+still missing: a `tone` can't hold its level.
 
 ### Player
 

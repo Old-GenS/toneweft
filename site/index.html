@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Every song, sound effect and instrument that ships with Toneweft, played by the engine in your browser." />
+    <meta name="theme-color" content="#28348f" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2328348f' d='M0 0h16v16H0z'/%3E%3Cg stroke-width='2'%3E%3Cpath d='M2 4h9' stroke='%23fff'/%3E%3Cpath d='M5 8h9' stroke='%23ffd84d'/%3E%3Cpath d='M2 12h6' stroke='%238ff0c8'/%3E%3C/g%3E%3C/svg%3E" />
+    <title>Toneweft: listen</title>
+  </head>
+  <body>
+    <header class="stage" id="stage">
+      <div class="masthead">
+        <h1>Toneweft</h1>
+        <nav aria-label="On this page">
+          <a href="#songs">Songs</a>
+          <a href="#sounds">Sounds</a>
+          <a href="#instruments">Instruments</a>
+          <a href="https://github.com/Old-GenS/toneweft">GitHub</a>
+        </nav>
+      </div>
+      <p class="intro">Music and sound effects written as text. There are no recordings here: your browser plays every note.</p>
+      <div id="loom"></div>
+      <div class="now">
+        <button id="play" class="play" type="button" aria-pressed="false" aria-label="Play"></button>
+        <div class="now-words">
+          <h2 id="title"></h2>
+          <p id="about"></p>
+        </div>
+        <div id="layers"></div>
+      </div>
+    </header>
+    <main>
+      <section id="songs">
+        <h2>Songs</h2>
+        <p class="lead">Ready to copy into a game. Pick one and it goes up on the loom.</p>
+        <div id="song-list"></div>
+      </section>
+      <section id="sounds">
+        <h2>Sounds</h2>
+        <p class="lead">Each picture is the sound itself: higher is a higher pitch and thicker is louder. The ones in many thin bands were measured from real recordings.</p>
+        <div id="sound-list"></div>
+      </section>
+      <section id="instruments">
+        <h2>Instruments</h2>
+        <p class="lead">Pick one to hear a short phrase. In a song, write its name after <code>inst=bank:</code></p>
+        <div class="controls">
+          <label>Style <select id="style"></select></label>
+          <label>Find <input id="filter" type="search" placeholder="guitar, bell, FM" /></label>
+        </div>
+        <div id="instrument-list"></div>
+        <p id="no-match" hidden>No instrument matches. Try a shorter word.</p>
+      </section>
+    </main>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

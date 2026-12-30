@@ -1,14 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { AUDITION_PHRASES, instrumentCatalog } from '../src/audio/catalog';
+import { AUDITION_PHRASES, auditionSongText, defaultStyle, instrumentCatalog } from '../src/audio/catalog';
 import { INSTRUMENTS } from '../src/audio/instruments';
 import { isMeasured, patchOctave } from '../src/audio/patches';
 import { parseSong } from '../src/music/song';
-import { drumForMidi, DRUMS } from '../src/music/roles';
+import { drumForMidi, DRUMS, STYLES } from '../src/music/roles';
 import { chordTones, parseChordSymbol } from '../src/music/chords';
 import { midiName, NOTE_NAMES } from '../src/music/pitch';
 
 describe('instrument catalogue', () => {
   const catalog = instrumentCatalog();
+
+  it('gives every instrument a song to hear it with, in every style', () => {
+    for (const entry of catalog) {
+      for (const style of STYLES) expect(parseSong(auditionSongText(entry, style)).ok, `${entry.id} in ${style}`).toBe(true);
+    }
+  });
+
+  it('picks a style that gives the instrument a role', () => {
+    const harp = catalog.find((entry) => entry.id === 'concert-harp');
+    expect(harp && defaultStyle(harp)).toBe('orchestral');
+  });
 
   it('lists every bank instrument once and says how each is made', () => {
     expect(catalog.map((entry) => entry.id).sort()).toEqual(Object.keys(INSTRUMENTS).sort());

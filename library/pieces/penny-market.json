@@ -1,0 +1,13 @@
+{
+  "use": [
+    "shop",
+    "menu"
+  ],
+  "mood": [
+    "playful",
+    "calm"
+  ],
+  "energy": {
+    "base": 2
+  }
+}

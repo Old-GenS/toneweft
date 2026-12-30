@@ -71,13 +71,13 @@ try {
       for (const sound of parsed.bank.sounds) {
         const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 0.5) * RATE), RATE);
         const sfx = new Sfx(ctx, { destination: ctx.destination, random: () => 0.5 });
-        sfx.load(parsed.bank);
+        await sfx.load({ sounds: [sound] });
         sfx.play(sound.name, { when: 0 });
         const single = stats(await ctx.startRendering());
 
         const spam = new OfflineAudioContext(1, Math.ceil((sound.length + 0.6) * RATE), RATE);
         const spamSfx = new Sfx(spam, { destination: spam.destination, random: mulberry32(1) });
-        spamSfx.load(parsed.bank);
+        await spamSfx.load({ sounds: [sound] });
         let played = 0;
         for (let i = 0; i < 8; i += 1) {
           if (spamSfx.play(sound.name, { when: i * 0.012 })) played += 1;

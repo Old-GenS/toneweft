@@ -48,7 +48,7 @@ ignored. A `#` after content on a line is **not** a comment; it is an error. Not
 ## `sfx <name>`
 
 Starts a sound. The name matches `^[a-z0-9][a-z0-9_-]*$` and must be unique in the file. A block
-contains one or more layer lines, then optional `vary` and `limit` lines. A sound with no layers is
+contains one or more layer lines, then optional `squash`, `vary` and `limit` lines. A sound with no layers is
 an error.
 
 ## Layers
@@ -68,6 +68,22 @@ cutoff. `q` is the filter Q. The optional `a>b` form glides the cutoff over `dur
 Expands to one tone layer per note. The i-th note starts at `at + i*step` and, when `glide` is
 present and not 1, glides from its frequency to `frequency*glide` over `dur`. With no `glide` the
 pitch is steady.
+
+### `band <freq> <ms>:<dB> <ms>:<dB> ...`
+
+Noise half an octave wide around `freq`, whose level follows the points: milliseconds from the start of the
+sound, and dB of full scale (0 is as loud as it gets, −120 is silence), joined by straight lines. It takes no
+options. Eighteen of them, half an octave apart from 40 Hz to 14.5 kHz, can stand in for a recording:
+
+```text
+sfx thud
+  band 57 0:-30 8:-14 120:-34 400:-70
+  band 160 0:-34 5:-20 60:-38 200:-72
+  band 1280 0:-28 3:-24 20:-52 80:-80
+```
+
+Nobody writes these from nothing: they are measured ([Real sounds](#real-sounds)). They are easy to change by hand,
+though: take 6 dB off the low bands for a smaller gun, or bring the last points in for a drier room.
 
 ### Frequencies
 
@@ -89,6 +105,12 @@ parser as songs. A glide's end frequency is also range-checked.
 
 Frequencies, including a glide's end frequency, must be 20 to 20000 Hz. An option that does not
 apply to a layer is an unknown option, and the same option twice on one line is a duplicate.
+
+### `squash <dB>`
+
+Bends the loud moments of the whole sound over, so nothing goes past this level: from −40 to below 0 dB. Quiet moments
+pass unchanged. Raise the layers and the bang gets denser and its tail louder while the peak stays put, which is most
+of what makes a gun or an explosion sound big. One line per sound.
 
 ### `vary [pitch=<pct>] [vol=<pct>]`
 
@@ -120,7 +142,7 @@ returns `true`. A `when` that is negative or not a finite number drops the play 
 
 ## Envelope
 
-For each layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
+For each `tone`, `notes` and `noise` layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
 to `vol` over `attack` (over half of `dur` when `attack` is not shorter than `dur`); otherwise it is
 set to `vol` at `s`. It then ramps exponentially back to
 `0.0001` at `s + dur`, and the source stops at `s + dur + 0.05`.
@@ -139,6 +161,32 @@ When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
 blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
+
+`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+needs into its own file: a game keeps every sound of its file in memory.
+
+## Real sounds
+
+A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
+takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
+25 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
+`band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
+
+Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone
+under the bang (`tone sine 140>50`), and a light `squash`. Squash hard and the tail and any echo come up with the bang:
+if a gun sounds echoey, bring the later points of its bands down.
+
+To use one, copy its block. For a sound that isn't there, start from the nearest one. To measure a recording of
+your own, see `npm run measure -- effects` in the Toneweft repo
+([measured-instruments.md](measured-instruments.md#sound-effects)).
+
+Hear them with `npx toneweft audition node_modules/toneweft/library/sounds`. A bundler can also import the
+files as they are, as `toneweft/starter.sfx` and `toneweft/library/sounds/everyday.sfx`.
+
+A sound has no steady part ([Envelope](#envelope)), so a held tone such as a car horn or a siren isn't possible yet.
 
 ## Errors
 

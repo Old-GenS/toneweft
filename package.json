@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "A small Web Audio engine that plays plain-text music scores in the browser, for music apps, games and sound effects.",
   "license": "MIT",
   "author": "SZ",
@@ -27,6 +27,7 @@
     "tools/check/analyze.ts",
     "starter.sfx",
     "library/pieces/*.song",
+    "library/sounds/*.sfx",
     "README.md",
     "LICENSE",
     "docs/song-format.md",
@@ -52,15 +53,18 @@
       "types": "./dist/game/index.d.ts",
       "import": "./dist/game.js"
     },
+    "./starter.sfx": "./starter.sfx",
+    "./library/*": "./library/*",
     "./tools/browser": "./tools/browser/cdp.mjs",
     "./tools/loudness": "./tools/browser/loudness.mjs"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite site",
     "build": "npm run typecheck && npm run build:lib && npm run build:cli",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "preview": "vite preview",
+    "build:site": "vite build site",
+    "check:site": "node tools/browser/site.mjs",
     "check:songs": "npm run -s build:cli && node bin/toneweft.mjs check examples",
     "render": "node tools/browser/render.mjs",
     "check:sfx": "node tools/browser/sfx-api.mjs",
@@ -92,6 +96,7 @@
     "prepublishOnly": "npm test && npm run typecheck"
   },
   "devDependencies": {
+    "@fontsource-variable/instrument-sans": "6.0.0",
     "@types/node": "24.19.2",
     "@vitejs/plugin-basic-ssl": "2.3.0",
     "typescript": "7.0.2",

@@ -1,0 +1,101 @@
+# A shop where everything on the shelves plays the tune: plucked strings, a xylophone and a music box take a
+# beat each, so no one of them has the whole of it. Tuba and guitar go oom and pah. At bar 9 the shopkeeper
+# (a clarinet) sings it in another key, A flat; at bar 15 the tune falls down the stairs, one note to a toy,
+# and lands back in F. 12/8, so a beat is a quarter and an eighth.
+title: Penny Market
+composer: SZ and AI
+about: A clockwork shop tune, passed from toy to toy a beat at a time.
+year: 2026
+source: original
+category: originals
+style: studio
+key: F major
+tempo: 168
+time: 12/8
+loop: 1-16
+
+# balance-ok tuba: a tuba over sticks and a cowbell, so the tuba carries the low end
+# chords: F D7 G7 C7 F D7 Gm C7 Ab Fm Bbm Eb7 Ab Db7 C7 C7
+
+# One tune in three pieces
+track strings role=lead inst=bank:pizzicato vol=1
+| v=108 F4/4 A4/8 r/4. C5/4 A4/8 r/4. | v=112 F#4/4 A4/8 r/4. A4/4. r/4. |
+| v=116 G4/4 B4/8 r/4. D5/4 B4/8 r/4. | v=122 r/2. r/4. C5/4. |
+| v=120 r/2. F4/4 A4/8 C5/4. | v=116 r/2. F#4/4 A4/8 D5/4. |
+| v=110 r/2. Bb4/4 G4/8 r/4. | R |
+| R | R |
+| R | R |
+| R | R |
+| v=124 r/4 Bb5/8 r/4 G5/8 r/4 E5/8 r/4 C#5/8 | v=116 C5/4. r/2. r/4. |
+
+track xylophone role=lead inst=bank:xylophone vol=0.5 pan=-0.3
+| v=88 r/4. C5/4 D5/8 r/2. | v=92 r/4. C5/4 D5/8 r/2. |
+| v=96 r/4. D5/4 E5/8 r/2. | v=102 E5/4 G5/8 r/4. G5/4 E5/8 r/4. |
+| v=100 r/4. C5/4 A4/8 r/2. | v=96 r/4. C5/4 A4/8 r/2. |
+| v=90 Bb4/4 D5/8 r/2. D5/4. | v=94 C5/4 E5/8 r/2. r/4. |
+| R | R |
+| R | R |
+| R | R |
+| v=104 r/8 B5/8 r/4 G#5/8 r/4 F5/8 r/4 D5/8 r | v=96 r/2. E5/4. r/4. |
+
+track music-box role=lead inst=bank:music-box vol=0.75 pan=0.3
+| v=96 r/2. r/4. F5/4. | v=100 r/2. r/4. F#5/4. |
+| v=104 r/2. r/4. G5/4. | v=110 r/4. Bb5/4. r/2. |
+| v=108 A5/4 F5/8 r/4. r/2. | v=104 F#5/4 D5/8 r/4. r/2. |
+| v=98 r/4. G5/4. r/2. | v=102 r/4. G5/4 Bb5/8 r/4. C6/4. |
+| R | R |
+| R | R |
+| R | R |
+| v=112 C6/8 r/4 A5/8 r/4 F#5/8 r/4 Eb5/8 r/4 | v=104 r/2. r/4. G5/4. |
+
+# The shopkeeper
+track clarinet role=lead inst=bank:woodwind vol=0.55
+| R | R | R | R |
+| R | R | R | R |
+| v=92 Eb5/2. v=86 C5/4. Ab4/4. | v=90 C5/2.^ Ab4/2. | v=94 Db5/2. v=102 F5/4. Db5/4. | v=92 Bb4/2.^ G4/2. |
+| v=94 C5/4. Eb5/4. v=106 Ab5/2. | v=100 Ab5/4. F5/4. v=92 B4/2. | R | R |
+
+track vibes role=arp inst=bank:vibraphone vol=0.55 pan=0.25
+| R | R |
+| R | R |
+| R | R |
+| R | R |
+| v=66 Ab4/8 C5 Eb5 C5 Eb5 C5 Ab4 C5 Eb5 C5 Eb5 C5 | F4/8 Ab4 C5 Ab4 C5 Ab4 F4 Ab4 C5 Ab4 C5 Ab4 |
+| F4/8 Bb4 Db5 Bb4 Db5 Bb4 F4 Bb4 Db5 Bb4 Db5 Bb4 | G4/8 Bb4 Eb5 Bb4 Eb5 Bb4 G4 Bb4 Eb5 Bb4 Eb5 Bb4 |
+| Ab4/8 C5 Eb5 C5 Eb5 C5 Ab4 C5 Eb5 C5 Eb5 C5 | F4/8 Ab4 B4 Ab4 B4 Ab4 F4 Ab4 B4 Ab4 B4 Ab4 |
+| R | R |
+
+# Someone comes in
+track door role=counter inst=bank:fm-bells vol=0.35 pan=-0.4
+| v=84 r/8 C6/8 F6/4 r/4 r/4. r/4. | R | R | R |
+| R | R | R | R |
+| v=80 r/8 Eb6/8 C6/4 r/4 r/4. r/4. | R | R | R |
+| R | R | R | R |
+
+# Pah
+track guitar role=chords inst=bank:nylon-guitar vol=0.8 pan=-0.2
+| v=84 r/4. [A3 C4 F4]/8' r/4 r/4. [A3 C4 F4]/8' r/4 | r/4. [A3 C4 F#4]/8' r/4 r/4. [A3 C4 F#4]/8' r/4 |
+| r/4. [B3 D4 F4]/8' r/4 r/4. [B3 D4 F4]/8' r/4 | r/4. [Bb3 C4 E4]/8' r/4 r/4. [Bb3 C4 E4]/8' r/4 |
+| r/4. [A3 C4 F4]/8' r/4 r/4. [A3 C4 F4]/8' r/4 | r/4. [A3 C4 F#4]/8' r/4 r/4. [A3 C4 F#4]/8' r/4 |
+| r/4. [Bb3 D4 G4]/8' r/4 r/4. [Bb3 D4 G4]/8' r/4 | r/4. [Bb3 C4 E4]/8' r/4 r/4. [Bb3 C4 E4]/8' r/4 |
+| r/4. [Ab3 C4 Eb4]/8' r/4 [Ab3 C4 Eb4]/8':70 r/4 [Ab3 C4 Eb4]/8' r/4 | r/4. [Ab3 C4 F4]/8' r/4 [Ab3 C4 F4]/8':70 r/4 [Ab3 C4 F4]/8' r/4 |
+| r/4. [Bb3 Db4 F4]/8' r/4 [Bb3 Db4 F4]/8':70 r/4 [Bb3 Db4 F4]/8' r/4 | r/4. [G3 Db4 Eb4]/8' r/4 [G3 Db4 Eb4]/8':70 r/4 [G3 Db4 Eb4]/8' r/4 |
+| r/4. [Ab3 C4 Eb4]/8' r/4 [Ab3 C4 Eb4]/8':70 r/4 [Ab3 C4 Eb4]/8' r/4 | r/4. [Ab3 B3 F4]/8' r/4 [Ab3 B3 F4]/8':70 r/4 [Ab3 B3 F4]/8' r/4 |
+| R | r/4. [Bb3 C4 E4]/8' r/4 r/4. [Bb3 C4 E4]/8' r/4 |
+
+# Oom
+track tuba role=bass inst=bank:fm-brass vol=0.7
+| v=92 F2/4. r/4. C2/4. r/4. | D2/4. r/4. A1/4. r/4. | G1/4. r/4. D2/4. r/4. | C2/4. r/4. G1/4. r/4. |
+| F2/4. r/4. C2/4. r/4. | D2/4. r/4. A1/4. r/4. | G1/4. r/4. D2/4. r/4. | C2/4. r/4. G1/4 A1/8 Bb1/4. |
+| Ab1/4. r/4. Eb2/4. r/4. | F2/4. r/4. C2/4. r/4. | Bb1/4. r/4. F2/4. r/4. | Eb2/4. r/4. Bb1/4. r/4. |
+| Ab1/4. r/4. Eb2/4. r/4. | Db2/4. r/4. Ab1/4. r/4. | R | C2/4. r/4. G1/4 A1/8 E2/4. |
+
+track clock role=drums inst=bank:studio-kit vol=0.6
+| rim/4:70 h/8:44 rim/4:54 h/8:44 rim/4:66 h/8:44 rim/4:54 rim/8:48 | rim/4:70 h/8:44 rim/4:54 h/8:44 k/4:70 h/8:44 rim/4:54 h/8:50 |
+| rim/4:70 h/8:44 rim/4:54 h/8:44 rim/4:66 h/8:44 rim/4:54 rim/8:48 | rim/4:70 h/8:44 rim/4:54 h/8:44 k/4:70 h/8:44 rim/4:54 h/8:50 |
+| rim/4:70 h/8:44 rim/4:54 h/8:44 rim/4:66 h/8:44 rim/4:54 rim/8:48 | rim/4:70 h/8:44 rim/4:54 h/8:44 k/4:70 h/8:44 rim/4:54 h/8:50 |
+| rim/4:70 h/8:44 rim/4:54 h/8:44 rim/4:66 h/8:44 rim/4:54 rim/8:48 | cb/4.:62 r/4. cb/4:54 cb/8:60 cb/4.:66 |
+| k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 | k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 |
+| k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 | k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 |
+| k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 | k/4:66 h/8:40 h/4:44 h/8:40 s/4:44 h/8:40 h/4:44 h/8:46 |
+| R | k/4.:80 r/4. cb/4.:60 cb/4.:66 |

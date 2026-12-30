@@ -165,6 +165,7 @@ describe('toneweft check on one song', () => {
   it('adds every part\'s density and load with detail', async () => {
     const result = await checkSong(join(root, 'examples/demo.song'), { measure: measure(), detail: true });
     expect(result.output).toMatch(/Parts \(load: mean [\d.]+, peak \d+ oscillators; \d+ of \d+ on measured instruments\)/);
+    expect(result.output).toMatch(/lead moves: steps \d+%, leaps \d+%, wider \d+%, repeats \d+%/);
   });
 });
 

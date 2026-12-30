@@ -20,11 +20,30 @@ sfx click
   limit voices=2 gap=0.04
 ```
 
-## Starter bank
+## Ready sounds
 
 `node_modules/toneweft/starter.sfx` has 20 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`. Copy it into the project and retune it.
+
+`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+needs into its own file: a game keeps every sound of its file in memory.
+
+A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
+voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
+
+Most of these, and `explode`, are measured from real recordings: long blocks of `band` lines. For anything meant to
+sound real (a shot, a door, glass, a step, a bell, thunder) copy the nearest measured block and change it; don't
+write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
+
+- Smaller or further away: take dB off the lowest bands, or off the highest.
+- One bang, then one smooth fall: a band that rises again later is heard as an echo.
+- More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
+- A drier room: bring the last points of each band in. A bigger one: move them out.
+- A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
 
 ## Workflow
 

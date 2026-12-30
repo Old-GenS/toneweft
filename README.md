@@ -65,7 +65,7 @@ npx toneweft copies src tools
   plays and how loud in each section with and without each layer, how loud every part plays, and then one
   list of what to fix, each with the edit to try. It renders the song in headless Chromium (about 15 seconds
   for a game song), so it needs `vite`. `--style <id|all>` checks it in another style, and `--detail` adds
-  each part's density, range, velocities, different bars and load, and every clash and off-chord note.
+  each part's density, range, velocities, different bars and load, how the lead moves, and every clash and off-chord note.
 - `check <dir|sfx>` is the quick look at a folder: a line for every `.song` and `.sfx` directly in it, or one
   sfx file, with each song's length, clashes and off-chord count and each sfx file's sound count. `--detail`
   lists the notes, and `--siblings <style>` lists each song in that style with its key, tempo, length and
@@ -117,7 +117,8 @@ npm install
 npm run dev
 ```
 
-Open the printed URL, then edit `examples/demo.song` and refresh.
+Open the printed URL: it is the listening page, with every song, sound and instrument in the package. Edit one of
+their files and it reloads.
 
 To listen to a folder of songs with the audition page:
 
@@ -327,6 +328,12 @@ mkdir -p .claude/skills && cp -r node_modules/toneweft/skills/toneweft .claude/s
 For a personal install across projects, copy it to `~/.claude/skills/` instead. Re-copy after
 upgrading Toneweft.
 
+## Listening page
+
+`site/` is a page with every song, sound and instrument the package ships, read from their files, so a new one
+shows up by itself. Cloudflare builds it from `wrangler.jsonc`, with a link for every branch, so a change can be heard
+before it is merged or published. Its typeface is Instrument Sans (SIL Open Font License 1.1).
+
 ## Scripts
 
 These scripts are for working on Toneweft itself. A game that installs the package should use the
@@ -335,8 +342,9 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests. |
-| `npm run dev` | Browser demo. |
-| `npm run preview` | Preview a production build. |
+| `npm run dev` | The listening page: every song, sound and instrument in the package. |
+| `npm run build:site` | Build that page into `dist-site/`, which Cloudflare Pages serves. |
+| `npm run check:site` | Browser check of the built page: every song, sound and instrument family plays. |
 | `npm run typecheck` | Strict TypeScript check for the library and tools. |
 | `npm run build` | Typecheck, library bundle, type declarations and CLI bundle. |
 | `npm run build:lib` | Library bundle and type declarations only. |
@@ -379,8 +387,8 @@ src/game/     toneweft/game: GameAudio, baked and live songs, sound effects, the
 src/sfx/      sound-effect parser
 src/index.ts  public exports (src/game/index.ts for games)
 starter.sfx   20 common game sounds to copy
-library/      three songs to copy into a game, with their labels and sets
-src/demo.ts   browser demo
+library/      six songs and 27 everyday sounds to copy into a game, with labels and sets
+site/         the listening page: every song, sound and instrument, built from their files
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
 tests/        unit tests and fixture song

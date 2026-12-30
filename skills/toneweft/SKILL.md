@@ -15,9 +15,20 @@ agent revises. You cannot hear the music, so the checks plus the person's notes 
    `npm install --save-exact toneweft` and `npm install -D vite`.
 2. Read `node_modules/toneweft/docs/song-format.md` before writing a song, and
    `node_modules/toneweft/docs/sfx-format.md` before writing sounds.
-3. Open a finished song before you write your own: `node_modules/toneweft/library/pieces/*.song` are a menu,
-   an exploring and a boss song. Copy how they are built, not how they sound: they are gothic, so a shop or a
-   puzzle needs its own key, tempo, instruments and drums from the table below.
+3. Open the nearest finished song in `node_modules/toneweft/library/pieces/` before you write your own. Copy how
+   it is built, not how it sounds: key, tempo, instruments and drums come from the brief. Then give yours **one idea of
+   its own**, as each of these has, and say it in the first comment: an odd meter, a tune split between instruments,
+   chords that never land, a part that slides. Four safe chords in four-bar phrases with a tune on top is what every
+   first draft sounds like.
+
+   | Song | For | Sound | Boss layer |
+   | --- | --- | --- | --- |
+   | `candles-for-no-one` | menu | gothic, 3/4, no drums | |
+   | `the-ninth-bell` | tense exploring | gothic, slow | a fight |
+   | `what-the-bell-woke` | boss | gothic, fast | phase two |
+   | `long-grass` | calm exploring | five beats: guitar and harp share a pattern, a hum slides | |
+   | `penny-market` | shop, town | clockwork: the tune passed from toy to toy, oom-pah | |
+   | `neon-pursuit` | battle, chase | synthwave in seven, chords that keep climbing | phase two |
 
 ## A game, start to finish
 

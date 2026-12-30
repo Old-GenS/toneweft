@@ -1,0 +1,76 @@
+# Calm, exploring outdoors, in five: three beats and then two, a walk with a skip in it. The guitar and the
+# harp share one pattern, each playing where the other rests. The voice hums and slides (^) between notes.
+# E over a D in the bass opens it up; at bar 9 it clouds over, F and C from another key, and the beat stops.
+title: Long Grass
+composer: SZ and AI
+about: A walk in five through open country, with a humming voice, a guitar and a harp.
+year: 2026
+source: original
+category: originals
+style: studio
+key: D major
+tempo: 116
+time: 5/4
+loop: 1-16
+
+# balance-ok bass: an upright bass over a soft beat, so the bass carries the low end
+# chords: D E D E Bm7 A Gmaj7 F#m7 Fmaj7 C G D Bm7 E G A
+# ok @2 bass D2: the bass stays on D under the E chord, which is the colour of this song
+# ok @2 bass A2: the bass stays on D and its fifth under the E chord
+# ok @4 bass D2: the bass stays on D under the E chord
+
+track hum role=lead inst=bank:choir-ooh vol=0.95
+| R | v=88 G#4/2.^ B4/2 | v=92 A4/2. v=84 F#4/4 D4/4 | v=80 E4/2. r/2 |
+| v=86 F#4/4 A4/4 v=94 B4/2. | v=98 C#5/2.^ A4/2 | v=92 B4/4 D5/4 v=104 F#5/2. | v=98 E5/2.^ C#5/2 |
+| v=90 C5/2. A4/2 | v=88 G4/2.^ E5/2 | v=94 D5/4 B4/4 v=86 G4/2. | v=84 A4/2. r/2 |
+| r/2. v=90 D5/4 v=96 F#5/4 | v=108 G#5/2.^ E5/2 | v=96 D5/2.^ B4/2 | v=84 A4/2. r/2 |
+
+# The two halves of one pattern
+track guitar role=arp inst=bank:nylon-guitar vol=0.75 pan=-0.25
+| v=84 D3/8:96 A3 r F#4 r A3 D3:90 r F#4 r | E3/8:96 B3 r G#4 r B3 E3:90 r G#4 r |
+| D3/8:96 A3 r F#4 r A3 D3:90 r F#4 r | E3/8:96 B3 r G#4 r B3 E3:90 r G#4 r |
+| B2/8:96 F#3 r D4 r F#3 B2:90 r D4 r | A2/8:96 E3 r C#4 r E3 A2:90 r C#4 r |
+| G2/8:96 D3 r B3 r D3 G2:90 r B3 r | F#2/8:96 C#3 r A3 r C#3 F#2:90 r A3 r |
+| F2/8:96 C3 r A3 r C3 F2:90 r A3 r | C3/8:96 G3 r E4 r G3 C3:90 r E4 r |
+| G2/8:96 D3 r B3 r D3 G2:90 r B3 r | D3/8:96 A3 r F#4 r A3 D3:90 r F#4 r |
+| B2/8:96 F#3 r D4 r F#3 B2:90 r D4 r | E3/8:96 B3 r G#4 r B3 E3:90 r G#4 r |
+| G2/8:96 D3 r B3 r D3 G2:90 r B3 r | A2/8:96 E3 r C#4 r E3 A2:90 r C#4 r |
+
+track harp role=arp inst=bank:concert-harp vol=1 pan=0.3
+| R | v=74 r/4 E5/8 r G#5 r/4 B4/8 r E5 |
+| r/4 D5/8 r F#5 r/4 A4/8 r D5 | r/4 E5/8 r G#5 r/4 B4/8 r E5 |
+| r/4 D5/8 r F#5 r/4 A4/8 r B4 | r/4 C#5/8 r E5 r/4 A4/8 r C#5 |
+| r/4 B4/8 r D5 r/4 F#4/8 r B4 | r/4 A4/8 r C#5 r/4 E4/8 r A4 |
+| r/4 A4/8 r C5 r/4 E4/8 r A4 | r/4 C5/8 r E5 r/4 G4/8 r C5 |
+| r/4 B4/8 r D5 r/4 G4/8 r B4 | r/4 D5/8 r F#5 r/4 A4/8 r D5 |
+| r/4 D5/8 r F#5 r/4 A4/8 r B4 | r/4 E5/8 r G#5 r/4 B4/8 r E5 |
+| r/4 B4/8 r D5 r/4 G4/8 r B4 | r/4 C#5/8 r E5 r/4 A4/8 r C#5 |
+
+track cello role=counter inst=bank:cello vol=0.7 pan=-0.1
+| R | R | R | r/2. v=80 E3/4 G#3/4 |
+| R | R | R | R |
+| R | R | R | r/2. v=80 F#3/4 A3/4 |
+| v=88 B3/2. A3/2 | G#3/2. B3/2 | v=92 B3/2. D4/2 | v=88 C#4/2. E4/2 |
+
+# Only while it clouds over
+track clouds role=pad inst=bank:string-pad vol=0.8
+| R | R | R | R |
+| R | R | R | R |
+| v=70 [A3 C4 F4]/2. [A3 C4 F4]/2 | [G3 C4 E4]/2. [G3 C4 E4]/2 | [G3 B3 D4]/2. [G3 B3 D4]/2 | [F#3 A3 D4]/2. [F#3 A3 D4]/2 |
+| R | R | R | R |
+
+track bass role=bass inst=bank:string-bass vol=0.5
+| v=84 D2/2. A2/2:74 | D2/2. A2/2:74 | D2/2. A2/2:74 | D2/2. B1/2:74 |
+| B1/2. F#2/2:74 | A1/2. E2/2:74 | G1/2. D2/2:74 | F#1/2. C#2/2:74 |
+| F1/2. C2/2:74 | C2/2. G2/2:74 | G1/2. D2/2:74 | D2/2. A2/2:74 |
+| B1/2. F#2/2:74 | E2/2. B2/2:74 | G1/2. D2/2:74 | A1/2. E2/2:74 |
+
+track brushes role=drums inst=bank:dusty-kit vol=0.9
+| R | R |
+| R | R |
+| k/4:66 h/8:38 h:48 h/4:40 rim/8:50 h:38 k:46 h:44 | k/4:66 h/8:38 h:48 k/8:44 h:40 rim/8:52 h:38 h:46 rim:40 |
+| k/4:66 h/8:38 h:48 h/4:40 rim/8:50 h:38 k:46 h:44 | k/4:66 h/8:38 h:48 k/8:44 h:40 rim/8:52 h:38 h:46 rim:40 |
+| h/4:34 r/2 h/4:38 r/4 | h/4:34 r/2 h/4:38 r/4 |
+| h/4:34 r/2 h/4:38 r/4 | r/2. rim/8:44 h:40 h:48 k:56 |
+| k/4:66 h/8:38 h:48 h/4:40 rim/8:50 h:38 k:46 h:44 | k/4:66 h/8:38 h:48 k/8:44 h:40 rim/8:52 h:38 h:46 rim:40 |
+| k/4:66 h/8:38 h:48 h/4:40 rim/8:50 h:38 k:46 h:44 | k/4:66 h/8:38 h:48 k/8:44 h:40 rim/8:52 h:38 h:46 rim:40 |

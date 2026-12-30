@@ -26,11 +26,15 @@ cp node_modules/toneweft/starter.sfx public/sounds.sfx
 | `candles-for-no-one` | a menu | |
 | `the-ninth-bell` | exploring | a fight |
 | `what-the-bell-woke` | a boss | phase two |
+| `long-grass` | calm exploring, outdoors | |
+| `penny-market` | a shop or a town | |
+| `neon-pursuit` | a battle or a chase | phase two |
 
-The three are one gothic set. They are yours to change, rename or delete, and players download only the songs
-your game plays. The 20 sounds are `click`, `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`,
-`coin`, `pickup`, `jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:
-[sfx-format.md](sfx-format.md), and [song-format.md](song-format.md) for songs.
+The first three are one gothic set; the others are a walk in five, a clockwork shop and a synth chase in seven. They are yours to
+change, rename or delete, and players download only the songs your game plays. The 20 sounds are `click`,
+`hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`,
+`jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:
+[sfx-format.md](sfx-format.md), which also lists 27 everyday sounds to copy, and [song-format.md](song-format.md) for songs.
 
 ## 2. Play them
 

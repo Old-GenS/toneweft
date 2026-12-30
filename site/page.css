@@ -1,0 +1,230 @@
+/* A song is a dyed cloth. The dyes colour the stage and the swatches; everything else stays plain. */
+:root {
+  color-scheme: light dark;
+  --dye-1: #28348f;
+  --dye-2: #0b6350;
+  --dye-3: #59264f;
+  --dye-4: #5a1fc4;
+  --dye-5: #9b1b38;
+  --dye-6: #94520a;
+  --ground: #ffffff;
+  --ink: #171b33;
+  --quiet: #5a607c;
+  --edge: #d5d9e6;
+  --tint: #eef0f8;
+  --thread: #28348f;
+  --thread-2: #9b1b38;
+  --side: clamp(1rem, 4vw, 3.5rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #151829;
+    --ink: #eef0fb;
+    --quiet: #a5abc8;
+    --edge: #343a59;
+    --tint: #1f2439;
+    --thread: #a9b6ff;
+    --thread-2: #ff9f8a;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1rem/1.5 'Instrument Sans Variable', system-ui, sans-serif;
+}
+
+h1, h2, h3, p { margin: 0; }
+button { color: inherit; font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--thread); outline-offset: 3px; }
+
+/* The stage */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: min(100svh, 56rem);
+  background: var(--dye);
+  color: #ffffff;
+  transition: background-color 0.5s ease;
+}
+.stage :focus-visible { outline-color: #ffffff; }
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 2rem;
+  padding: 0.9rem var(--side) 0;
+}
+.masthead h1 { font-size: 1.6rem; font-weight: 700; font-stretch: 80%; letter-spacing: -0.02em; }
+.masthead nav { display: flex; gap: 1.25rem; }
+.masthead a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 500; text-decoration: none; }
+.masthead a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+
+.intro { max-width: 34rem; padding: 0 var(--side); color: rgb(255 255 255 / 0.86); }
+
+#loom { flex: 1; min-height: 14rem; margin: 1.5rem 0; position: relative; }
+
+.cloth { position: absolute; inset: 0; overflow: hidden; }
+.cloth div { position: absolute; inset: 0; }
+.cloth canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.5s linear; }
+.pattern { opacity: 0.42; animation: string-up 1.4s cubic-bezier(0.3, 0, 0.1, 1); }
+.pattern .off { opacity: 0.25; }
+.woven .off { opacity: 0; }
+#loom .woven { clip-path: inset(0 calc(100% - var(--woven, 0%)) 0 0); }
+#loom .woven::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--woven, 0%);
+  width: 3px;
+  margin-left: -3px;
+  background: #ffffff;
+}
+@keyframes string-up { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.now {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 0 var(--side) 2rem;
+}
+.now h2 { font-size: clamp(2.5rem, 8.5vw, 6.5rem); font-weight: 700; font-stretch: 75%; letter-spacing: -0.035em; line-height: 0.92; text-wrap: balance; }
+.now p { margin-top: 0.6rem; max-width: 38rem; font-size: 1.05rem; color: rgb(255 255 255 / 0.9); }
+
+.play {
+  display: grid;
+  place-items: center;
+  width: clamp(4rem, 9vw, 6.5rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.play::before { content: ''; width: 34%; aspect-ratio: 1; margin-left: 7%; background: var(--dye); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.play[aria-pressed='true']::before { margin-left: 0; clip-path: none; }
+
+.switch { display: inline-flex; align-items: center; gap: 0.7rem; min-height: 2.75rem; font-weight: 600; cursor: pointer; }
+.switch input {
+  appearance: none;
+  position: relative;
+  width: 3.25rem;
+  height: 1.9rem;
+  margin: 0;
+  border: 2px solid #ffffff;
+  border-radius: 1rem;
+  background: transparent;
+  cursor: pointer;
+}
+.switch input::before { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #ffffff; transition: translate 0.18s ease; }
+.switch input:checked { background: #ffffff; }
+.switch input:checked::before { translate: 1.3rem 0; background: var(--dye); }
+
+/* The sections */
+
+main { max-width: 84rem; margin: 0 auto; padding: 0 var(--side) 5rem; }
+section { padding-top: 4rem; }
+section > h2 { font-size: clamp(2.2rem, 5vw, 3.25rem); font-weight: 700; font-stretch: 78%; letter-spacing: -0.03em; line-height: 1; }
+.lead { max-width: 40rem; margin-top: 0.6rem; color: var(--quiet); }
+
+/* Swatches have the zigzag edge that pinking shears leave on a cloth sample. */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+.swatch {
+  --tooth: 10px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 14rem;
+  padding: 0 1rem calc(var(--tooth) + 0.8rem);
+  border: 0;
+  background: var(--dye);
+  color: #ffffff;
+  text-align: left;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) + 0.5px) no-repeat;
+}
+.swatch .cloth { inset: 0.9rem 0 6rem; }
+.swatch-words { display: grid; }
+.swatch strong { font-size: 1.6rem; font-weight: 700; font-stretch: 80%; letter-spacing: -0.02em; line-height: 1.15; }
+.swatch-words span::first-letter { text-transform: uppercase; }
+.swatch[aria-current] strong { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.16em; }
+.swatch:focus-visible { outline: 0; box-shadow: inset 0 0 0 4px #ffffff; }
+
+.group { margin-top: 2rem; }
+.group h3 { font-size: 1.15rem; font-weight: 600; }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.6rem; margin-top: 0.75rem; }
+.tile { padding: 0; border: 0; background: none; text-align: left; font-size: 0.95rem; line-height: 1.25; }
+.tile svg { display: block; width: 100%; padding: 0.35rem 0; background: var(--tint); }
+.tile span { display: block; padding: 0.35rem 0 0.5rem; }
+.tile span::first-letter { text-transform: uppercase; }
+.tile .tone { fill: var(--thread); }
+.tile .band { fill: var(--thread-2); }
+.tile .noise { stroke: var(--thread-2); stroke-dasharray: 1.6 2.2; }
+.tile:hover svg { background: var(--edge); }
+.tile:active svg { background: var(--edge); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-top: 1.25rem; }
+.controls label { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
+.controls select, .controls input {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--quiet);
+  border-radius: 0.4rem;
+  background: var(--ground);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.controls ::placeholder { color: var(--quiet); }
+
+#instrument-list .group { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.5rem 1.5rem; }
+#instrument-list h3 { padding-top: 0.6rem; }
+.rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); column-gap: 1.5rem; }
+.instrument {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.6rem 0.55rem;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  background: none;
+  text-align: left;
+}
+.instrument .id { color: var(--quiet); font-size: 0.875rem; text-align: right; }
+.instrument:hover { background: var(--tint); }
+.instrument[aria-pressed='true'] { background: var(--thread); color: var(--ground); }
+.instrument[aria-pressed='true'] .id { color: inherit; }
+#no-match { margin-top: 1.5rem; }
+
+@media (max-width: 44rem) {
+  .masthead nav { gap: 1.1rem; }
+  .now { grid-template-columns: auto minmax(0, 1fr); }
+  .now-words { grid-column: 1 / -1; grid-row: 1; }
+  .swatches { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .swatch { height: 11rem; padding-inline: 0.75rem; }
+  .swatch strong { font-size: 1.25rem; }
+  .swatch .cloth { bottom: 5.6rem; }
+  #instrument-list .group { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pattern { animation: none; }
+  .stage, .switch input::before { transition: none; }
+}

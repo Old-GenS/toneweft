@@ -1,12 +1,13 @@
 # Music library (trial)
 
-Ready-made pieces a game can pick from, mix and change. The npm package ships the songs as starter music, for a
+Ready-made pieces a game can pick from, mix and change. The npm package ships the songs and sounds for a
 game to copy ([docs/games.md](../docs/games.md)). The labels and sets stay here: they are a trial, and the
 library will become its own package if it grows.
 
 | Folder | What it holds |
 | --- | --- |
 | `pieces/` | One `<name>.song` per piece, with its labels in `<name>.json`. |
+| `sounds/` | `everyday.sfx`: shots, bells and daily life, to copy one block at a time. Most are measured from recordings (`npm run measure -- effects`): never edit those by hand here. |
 | `sets/` | Lists of pieces that go well together. A set holds no music. |
 | `vocabulary.json` | The words the `use` and `mood` labels may use. |
 
@@ -24,7 +25,8 @@ A label file says only what the song can't: key, tempo, loop, style and layers a
 
 `tests/library.test.ts` enforces the first five.
 
-1. The engine never imports the library, and the npm package ships only `pieces/*.song`, as files to copy.
+1. The engine never imports the library, and the npm package ships only `pieces/*.song` and
+   `sounds/*.sfx`, as files to copy.
 2. Every piece stands alone. It names no other piece, and only sets point at pieces.
 3. Every piece has labels, all from the vocabulary, with an energy for each of its layers.
 4. Every piece is a game cue: it has a `loop:` header and `toneweft check` gives no warnings.

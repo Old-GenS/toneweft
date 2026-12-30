@@ -5,7 +5,7 @@ export type SfxWave = 'sine' | 'triangle' | 'square' | 'sawtooth';
 export type SfxFilter = 'lowpass' | 'highpass' | 'bandpass';
 
 export interface SfxLayer {
-  kind: 'tone' | 'noise';
+  kind: 'tone' | 'noise' | 'band';
   wave?: SfxWave;
   filter?: SfxFilter;
   from: number;
@@ -16,6 +16,8 @@ export interface SfxLayer {
   attack: number;
   q: number;
   verb: number;
+  /** A `band` layer's level over time: seconds from its start, and dB of full scale. */
+  points?: [seconds: number, level: number][];
 }
 
 export interface SfxSound {
@@ -23,6 +25,8 @@ export interface SfxSound {
   line: number;
   layers: SfxLayer[];
   vary: { pitch: number; vol: number };
+  /** The level in dB the whole sound is squashed under, or null. */
+  squash: number | null;
   voices: number;
   gap: number;
   length: number;
@@ -200,6 +204,7 @@ export function parseSfx(text: string): SfxParseResult {
         line,
         layers: [],
         vary: { pitch: 0, vol: 0 },
+        squash: null,
         voices: 6,
         gap: 0.015,
         length: 0,
@@ -342,6 +347,38 @@ export function parseSfx(text: string): SfxParseResult {
           verb,
         });
       }
+      continue;
+    }
+
+    if (keyword === 'band') {
+      if (!current) {
+        errors.push(`line ${line}: band before any sfx`);
+        continue;
+      }
+      sawLayer = true;
+      const [, hertz, ...rest] = tokens;
+      const from = Number(hertz);
+      const points = rest.map((token) => token.split(':').map(Number) as [number, number]);
+      if (!(from >= 20 && from <= 20000)) {
+        errors.push(`line ${line}: band needs a frequency from 20 to 20000 Hz, got '${hertz ?? ''}'`);
+      } else if (points.length < 2 || !points.every(([ms, level], i) =>
+        rest[i].split(':').length === 2 && ms >= 0 && ms <= 5000 && level >= -120 && level <= 0 && (i === 0 || ms > points[i - 1][0]))) {
+        errors.push(`line ${line}: band needs two or more <ms>:<dB>, in order, up to 5000 ms and from -120 to 0 dB`);
+      } else {
+        current.layers.push({
+          kind: 'band', from, to: from, at: 0, dur: points[points.length - 1][0] / 1000, vol: 1, attack: 0, q: 1, verb: 0,
+          points: points.map(([ms, level]) => [ms / 1000, level]),
+        });
+      }
+      continue;
+    }
+
+    if (keyword === 'squash') {
+      const level = Number(tokens[1]);
+      if (!current) errors.push(`line ${line}: squash before any sfx`);
+      else if (current.squash !== null) errors.push(`line ${line}: duplicate squash`);
+      else if (tokens.length !== 2 || !(level >= -40 && level < 0)) errors.push(`line ${line}: squash needs a level from -40 to below 0 dB, got '${tokens.slice(1).join(' ')}'`);
+      else current.squash = level;
       continue;
     }
 
