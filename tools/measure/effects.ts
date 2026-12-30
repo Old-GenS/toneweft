@@ -51,7 +51,7 @@ const SOURCES: Record<string, Source> = {
   pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.1, loudness: -15.5, points: 10,
     bang: { bass: 9, thump: { level: 0.9, from: 140, to: 50, seconds: 0.35 }, fall: [90, 150, 240, 380, 600, 1000] } },
   shotgun: { clip: 159706, by: 'AnthonyChan0', what: 'a Mossberg 500A in the woods', from: 0.27, seconds: 1.6, loudness: -14.5, points: 10,
-    bang: { bass: 5, thump: { level: 1, from: 115, to: 38, seconds: 0.5 }, fall: [120, 210, 340, 560, 900, 1500] } },
+    bang: { bass: 9, thump: { level: 1.5, from: 98, to: 32, seconds: 0.65 }, fall: [130, 230, 380, 620, 980, 1550] } },
   rifle: { clip: 432366, by: 'SuperPhat', what: 'an AR-15', from: 0.2, seconds: 1.3, loudness: -15, points: 10,
     bang: { bass: 0, thump: { level: 0.5, from: 130, to: 45, seconds: 0.35 }, fall: [100, 170, 270, 440, 720, 1200] } },
   'rifle-burst': { clip: 432366, by: 'SuperPhat', what: 'an AR-15', from: 0.2, seconds: 1.3, loudness: -15, points: 10,
