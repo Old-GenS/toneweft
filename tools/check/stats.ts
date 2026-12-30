@@ -197,11 +197,22 @@ export function partTable(song: Song): string[] {
       + `${s.perBar.toFixed(1).padStart(9)}  ${`${s.active}/${song.bars.length}`.padStart(7)}  ${range.padEnd(9)} `
       + `${`${s.velMin}-${s.velMax}`.padStart(8)}  ${String(s.unique).padStart(9)}  ${load.tracks[i].mean.toFixed(1).padStart(4)}`;
   });
+  const melody = song.tracks.find((track) => track.role === 'lead');
   return [
     `Parts (load: mean ${load.mean.toFixed(1)}, peak ${load.peak} oscillators; ${load.measuredTracks} of ${song.tracks.length} on measured instruments)`,
     `${'track'.padEnd(10)} ${'role'.padEnd(8)} ${'inst'.padEnd(20)} notes/bar     bars  range     velocity  different  load`,
     ...rows,
+    ...(melody ? [melodyLine(melody)] : []),
   ];
+}
+
+/** How the lead moves: a tune is mostly steps, with leaps for its high points. */
+function melodyLine(track: Track): string {
+  const top = [...track.notes].sort((a, b) => a.tick - b.tick).map((note) => Math.max(...note.pitches));
+  const moves = top.slice(1).map((pitch, i) => Math.abs(pitch - top[i]));
+  const share = (from: number, to: number): string =>
+    `${Math.round((100 * moves.filter((move) => move >= from && move <= to).length) / Math.max(1, moves.length))}%`;
+  return `${track.id} moves: steps ${share(1, 2)}, leaps ${share(3, 7)}, wider ${share(8, 127)}, repeats ${share(0, 0)}`;
 }
 
 // Only slips that are rare in finished songs are listed. A supporting part that is busy, never rests or

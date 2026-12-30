@@ -140,6 +140,16 @@ When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets
 `boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
 blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
 
+`node_modules/toneweft/library/sounds/everyday.sfx` has 26 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+needs into its own file: a game keeps every sound of its file in memory.
+Hear them with `npx toneweft audition node_modules/toneweft/library/sounds`. A bundler can also import the
+files as they are, as `toneweft/starter.sfx` and `toneweft/library/sounds/everyday.sfx`.
+
+A sound has no steady part ([Envelope](#envelope)), so a held tone such as a car horn or a siren isn't possible yet.
+
 ## Errors
 
 The parser collects all errors instead of stopping at the first. Every error starts with its line:

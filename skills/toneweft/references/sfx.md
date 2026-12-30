@@ -20,11 +20,20 @@ sfx click
   limit voices=2 gap=0.04
 ```
 
-## Starter bank
+## Ready sounds
 
 `node_modules/toneweft/starter.sfx` has 20 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`. Copy it into the project and retune it.
+
+`node_modules/toneweft/library/sounds/everyday.sfx` has 26 more for shots, bells and daily life: `pistol`,
+`shotgun`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
+`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+needs into its own file: a game keeps every sound of its file in memory.
+
+A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
+voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
 ## Workflow
 

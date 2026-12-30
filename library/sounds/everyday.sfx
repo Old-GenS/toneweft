@@ -1,0 +1,240 @@
+# Everyday sounds to copy into a game's own .sfx file: take only the blocks you need, because a game keeps
+# every sound of its file in memory. Same level as starter.sfx, and no name is in both.
+
+# Shots and weapons
+sfx pistol
+  noise highpass 1800 dur=0.05 vol=0.15
+  noise lowpass 3200>300 dur=0.22 vol=0.2 q=0.7 verb=0.25
+  tone sine 170>45 dur=0.14 vol=0.17 attack=0
+  vary pitch=5 vol=6
+  limit voices=4 gap=0.05
+
+sfx shotgun
+  noise lowpass 5000>250 dur=0.45 vol=0.25 q=0.7 verb=0.35
+  noise highpass 2500 dur=0.06 vol=0.11
+  tone sine 120>34 dur=0.3 vol=0.2 attack=0
+  vary pitch=4
+  limit voices=2 gap=0.1
+
+sfx rifle-burst
+  noise lowpass 4200>400 dur=0.1 vol=0.2 q=0.8 verb=0.15
+  tone sine 180>55 dur=0.08 vol=0.17 attack=0
+  noise lowpass 4200>400 dur=0.1 vol=0.2 q=0.8 at=0.09 verb=0.15
+  tone sine 175>55 dur=0.08 vol=0.17 attack=0 at=0.09
+  noise lowpass 4200>400 dur=0.16 vol=0.21 q=0.8 at=0.18 verb=0.2
+  tone sine 180>50 dur=0.1 vol=0.17 attack=0 at=0.18
+  vary pitch=4
+  limit voices=2 gap=0.08
+
+sfx reload
+  noise bandpass 2600 dur=0.03 vol=0.44 q=3
+  tone square 420>300 dur=0.025 vol=0.1 attack=0
+  noise bandpass 1700 dur=0.04 vol=0.52 q=3 at=0.24
+  tone square 300>190 dur=0.04 vol=0.14 attack=0 at=0.24
+  noise bandpass 3200 dur=0.03 vol=0.44 q=4 at=0.32
+  limit voices=2 gap=0.1
+
+sfx sword
+  noise highpass 3500 dur=0.05 vol=0.14
+  tone sine 2130 dur=0.55 vol=0.06 attack=0 verb=0.25
+  tone sine 3370 dur=0.4 vol=0.05 attack=0 verb=0.25
+  tone sine 4910 dur=0.3 vol=0.04 attack=0 verb=0.25
+  tone sine 6240 dur=0.2 vol=0.03 attack=0
+  vary pitch=6 vol=8
+  limit voices=3 gap=0.04
+
+sfx swing
+  noise bandpass 500>2400 dur=0.13 vol=0.31 q=1.5 attack=0.06
+  noise bandpass 2400>600 dur=0.14 vol=0.26 q=1.5 at=0.09 attack=0.01
+  vary pitch=8 vol=8
+  limit voices=3 gap=0.04
+
+sfx arrow
+  tone triangle 240>110 dur=0.12 vol=0.16 attack=0
+  noise bandpass 1800>3600 dur=0.22 vol=0.11 q=2 at=0.02 attack=0.03
+  noise lowpass 900>200 dur=0.09 vol=0.34 at=0.3
+  tone triangle 190>90 dur=0.08 vol=0.18 attack=0 at=0.3
+  vary pitch=6
+  limit voices=3 gap=0.05
+
+# Bells and dings
+sfx ding
+  tone sine 2093 dur=1.1 vol=0.12 attack=0.002 verb=0.15
+  tone sine 5650 dur=0.35 vol=0.04 attack=0.002
+  limit voices=2 gap=0.1
+
+sfx doorbell
+  tone sine E5 dur=0.9 vol=0.13 attack=0.003 verb=0.2
+  tone sine 1978 dur=0.35 vol=0.04 attack=0.003
+  tone sine C5 dur=1.4 vol=0.13 attack=0.003 at=0.5 verb=0.2
+  tone sine 1570 dur=0.45 vol=0.04 attack=0.003 at=0.5
+  limit voices=2 gap=0.1
+
+sfx church-bell
+  tone sine 110 dur=4 vol=0.08 attack=0.004 verb=0.3
+  tone sine 220 dur=3.6 vol=0.1 attack=0.004 verb=0.3
+  tone sine 264 dur=3 vol=0.08 attack=0.004 verb=0.3
+  tone sine 330 dur=2.2 vol=0.04 attack=0.004
+  tone sine 441 dur=2 vol=0.08 attack=0.004 verb=0.3
+  tone sine 662 dur=1.1 vol=0.04 attack=0.002
+  tone sine 885 dur=0.8 vol=0.04 attack=0.002
+  tone sine 1190 dur=0.4 vol=0.032 attack=0.002
+  limit voices=2 gap=0.1
+
+sfx school-bell
+  tone sine 2350 dur=0.16 vol=0.07 attack=0
+  tone sine 3710 dur=0.16 vol=0.05 attack=0
+  tone sine 5480 dur=0.16 vol=0.03 attack=0
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.055
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.055
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.055
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.11
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.11
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.11
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.165
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.165
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.165
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.22
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.22
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.22
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.275
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.275
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.275
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.33
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.33
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.33
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.385
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.385
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.385
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.44
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.44
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.44
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.495
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.495
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.495
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.55
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.55
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.55
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.605
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.605
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.605
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.66
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.66
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.66
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.715
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.715
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.715
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.77
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.77
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.77
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.825
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.825
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.825
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.88
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.88
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.88
+  tone sine 2350 dur=0.16 vol=0.07 attack=0 at=0.935
+  tone sine 3710 dur=0.16 vol=0.05 attack=0 at=0.935
+  tone sine 5480 dur=0.16 vol=0.03 attack=0 at=0.935
+  limit voices=2 gap=0.1
+
+sfx cash-register
+  noise bandpass 1500 dur=0.05 vol=0.24 q=2
+  noise bandpass 900 dur=0.06 vol=0.24 q=2 at=0.09
+  tone sine 2637 dur=0.9 vol=0.1 attack=0.002 at=0.17 verb=0.15
+  tone sine 3951 dur=0.6 vol=0.06 attack=0.002 at=0.17
+  limit voices=2 gap=0.1
+
+sfx message
+  notes sine G5 C6 step=0.1 dur=0.28 vol=0.096 attack=0.004 verb=0.12
+  limit voices=2 gap=0.1
+
+sfx alarm
+  tone square 880 dur=0.16 vol=0.09
+  tone square 660 dur=0.16 vol=0.09 at=0.18
+  tone square 880 dur=0.16 vol=0.09 at=0.36
+  tone square 660 dur=0.16 vol=0.09 at=0.54
+  limit voices=2 gap=0.1
+
+# Around the house, on foot, outside
+sfx knock
+  noise lowpass 700>250 dur=0.05 vol=0.24
+  tone sine 210>140 dur=0.07 vol=0.21 attack=0 verb=0.1
+  noise lowpass 700>250 dur=0.05 vol=0.21 at=0.17
+  tone sine 205>140 dur=0.07 vol=0.18 attack=0 at=0.17 verb=0.1
+  noise lowpass 700>250 dur=0.05 vol=0.27 at=0.34
+  tone sine 215>140 dur=0.08 vol=0.22 attack=0 at=0.34 verb=0.1
+  limit voices=2 gap=0.1
+
+sfx door-close
+  noise lowpass 900>120 dur=0.22 vol=0.23 q=0.8 verb=0.15
+  tone sine 95>50 dur=0.2 vol=0.17 attack=0
+  noise bandpass 2300 dur=0.025 vol=0.08 q=3 at=0.07
+  limit voices=2 gap=0.1
+
+sfx footstep
+  noise lowpass 1300>300 dur=0.07 vol=0.14
+  tone sine 105>60 dur=0.06 vol=0.1 attack=0
+  noise bandpass 1900 dur=0.04 vol=0.033 at=0.05
+  vary pitch=10 vol=15
+  limit voices=3 gap=0.08
+
+sfx footstep-gravel
+  noise bandpass 3000 dur=0.05 vol=0.25 q=0.8
+  noise bandpass 4300 dur=0.05 vol=0.21 at=0.035
+  noise bandpass 2300 dur=0.07 vol=0.25 at=0.07
+  vary pitch=10 vol=15
+  limit voices=3 gap=0.08
+
+sfx switch
+  noise bandpass 3300 dur=0.012 vol=0.45 q=2
+  tone square 900>500 dur=0.012 vol=0.12 attack=0
+  limit voices=2 gap=0.1
+
+sfx camera
+  noise bandpass 4200 dur=0.03 vol=0.48 q=2
+  noise bandpass 2400 dur=0.05 vol=0.44 q=1.5 at=0.08
+  limit voices=2 gap=0.1
+
+sfx tick-tock
+  noise bandpass 3800 dur=0.015 vol=0.66 q=5
+  tone sine 2500 dur=0.03 vol=0.13 attack=0
+  noise bandpass 2700 dur=0.015 vol=0.66 q=5 at=0.5
+  tone sine 1800 dur=0.03 vol=0.13 attack=0 at=0.5
+  limit voices=2 gap=0.1
+
+sfx glass
+  noise highpass 4500 dur=0.18 vol=0.22
+  tone sine 3300 dur=0.22 vol=0.045 attack=0 verb=0.2
+  tone sine 4700 dur=0.22 vol=0.045 attack=0 verb=0.2 at=0.035
+  tone sine 3900 dur=0.22 vol=0.045 attack=0 verb=0.2 at=0.07
+  tone sine 6100 dur=0.22 vol=0.045 attack=0 verb=0.2 at=0.105
+  tone sine 5200 dur=0.22 vol=0.045 attack=0 verb=0.2 at=0.14
+  tone sine 7300 dur=0.22 vol=0.045 attack=0 verb=0.2 at=0.175
+  tone sine 5600 dur=0.16 vol=0.03 attack=0 verb=0.2 at=0.24
+  tone sine 4300 dur=0.16 vol=0.03 attack=0 verb=0.2 at=0.33
+  tone sine 6800 dur=0.16 vol=0.03 attack=0 verb=0.2 at=0.42
+  limit voices=2 gap=0.1
+
+sfx drop
+  tone sine 520>1500 dur=0.07 vol=0.2 attack=0.004 verb=0.3
+  tone sine 900>2100 dur=0.04 vol=0.07 at=0.09 verb=0.3
+  limit voices=2 gap=0.1
+
+sfx splash
+  noise lowpass 1400>400 dur=0.3 vol=0.45
+  noise bandpass 1200>3600 dur=0.6 vol=0.3 q=0.8 at=0.05 attack=0.05 verb=0.15
+  tone sine 380>900 dur=0.08 vol=0.12 at=0.32
+  tone sine 520>1200 dur=0.07 vol=0.11 at=0.45
+  limit voices=2 gap=0.1
+
+sfx thunder
+  noise highpass 1500 dur=0.12 vol=0.2
+  noise lowpass 1200>90 dur=1.1 vol=0.5 q=0.7 verb=0.4
+  noise lowpass 260>70 dur=3.4 vol=0.6 q=0.8 at=0.25 attack=0.3 verb=0.4
+  limit voices=2 gap=0.1
+
+sfx wind
+  noise bandpass 350>700 dur=2.4 vol=0.47 q=3 attack=1
+  noise bandpass 750>300 dur=2.1 vol=0.47 q=3 at=1.1 attack=0.9
+  limit voices=2 gap=0.1

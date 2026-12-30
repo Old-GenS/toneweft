@@ -3,6 +3,7 @@ import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cueLayers, cueWarnings } from '../src/music/cue';
 import { parseSong } from '../src/music/song';
+import { parseSfx } from '../src/sfx/parse';
 
 // The library's rules (library/README.md), so it stays modular as it grows.
 const root = resolve(import.meta.dirname, '..');
@@ -15,9 +16,9 @@ const vocabulary = JSON.parse(read('library/vocabulary.json')) as Pick<Labels, '
 const pieces = names('library/pieces', '.song');
 
 describe('the library', () => {
-  it('stays out of the engine, and ships only its songs', () => {
+  it('stays out of the engine, and ships only its songs and sounds', () => {
     const files = JSON.parse(read('package.json')).files as string[];
-    expect(files.filter((file) => file.startsWith('library'))).toEqual(['library/pieces/*.song']);
+    expect(files.filter((file) => file.startsWith('library'))).toEqual(['library/pieces/*.song', 'library/sounds/*.sfx']);
     const importers = readdirSync(resolve(root, 'src'), { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && /from '[^']*library\//.test(read(`src/${file}`)));
     expect(importers).toEqual([]);
@@ -25,6 +26,18 @@ describe('the library', () => {
 
   it('lists every song in the games page, which tells people to copy them', () => {
     expect(pieces.filter((name) => !read('docs/games.md').includes(`| \`${name}\` |`))).toEqual([]);
+  });
+
+  it('has everyday sounds that sit beside the starter ones: no name twice, each with a limit, none long', () => {
+    const [starter, everyday] = [read('starter.sfx'), read('library/sounds/everyday.sfx')];
+    const both = parseSfx(`${starter}\n${everyday}`);
+    expect(both.ok ? [] : both.errors).toEqual([]);
+    if (both.ok) expect(both.bank.sounds.filter((sound) => sound.length > 4).map((sound) => sound.name)).toEqual([]);
+    const names = [...everyday.matchAll(/^sfx (\S+)/gm)].map((match) => match[1]);
+    expect(everyday.match(/^  limit /gm)).toHaveLength(names.length);
+    for (const page of ['docs/sfx-format.md', 'skills/toneweft/references/sfx.md']) {
+      expect(names.filter((name) => !read(page).includes(`\`${name}\``))).toEqual([]);
+    }
   });
 
   it('has a label file for every piece and no strays', () => {

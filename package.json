@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "A small Web Audio engine that plays plain-text music scores in the browser, for music apps, games and sound effects.",
   "license": "MIT",
   "author": "SZ",
@@ -27,6 +27,7 @@
     "tools/check/analyze.ts",
     "starter.sfx",
     "library/pieces/*.song",
+    "library/sounds/*.sfx",
     "README.md",
     "LICENSE",
     "docs/song-format.md",
@@ -52,6 +53,8 @@
       "types": "./dist/game/index.d.ts",
       "import": "./dist/game.js"
     },
+    "./starter.sfx": "./starter.sfx",
+    "./library/*": "./library/*",
     "./tools/browser": "./tools/browser/cdp.mjs",
     "./tools/loudness": "./tools/browser/loudness.mjs"
   },

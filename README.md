@@ -65,7 +65,7 @@ npx toneweft copies src tools
   plays and how loud in each section with and without each layer, how loud every part plays, and then one
   list of what to fix, each with the edit to try. It renders the song in headless Chromium (about 15 seconds
   for a game song), so it needs `vite`. `--style <id|all>` checks it in another style, and `--detail` adds
-  each part's density, range, velocities, different bars and load, and every clash and off-chord note.
+  each part's density, range, velocities, different bars and load, how the lead moves, and every clash and off-chord note.
 - `check <dir|sfx>` is the quick look at a folder: a line for every `.song` and `.sfx` directly in it, or one
   sfx file, with each song's length, clashes and off-chord count and each sfx file's sound count. `--detail`
   lists the notes, and `--siblings <style>` lists each song in that style with its key, tempo, length and
@@ -379,7 +379,7 @@ src/game/     toneweft/game: GameAudio, baked and live songs, sound effects, the
 src/sfx/      sound-effect parser
 src/index.ts  public exports (src/game/index.ts for games)
 starter.sfx   20 common game sounds to copy
-library/      six songs to copy into a game, with their labels and sets
+library/      six songs and 26 everyday sounds to copy into a game, with labels and sets
 src/demo.ts   browser demo
 bin/          `toneweft` command
 examples/     demo song and demonstration sounds
