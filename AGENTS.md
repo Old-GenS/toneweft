@@ -351,6 +351,8 @@ command and that its example song parses.
 - Web Audio behavior needs a browser check; Vitest cannot test it.
 - For a change to the listening page (`site/`), run `npm run check:site` and look at it on a phone-sized and a wide
   screen, light and dark. It lists what the package ships by reading the files, so never add a song or sound to it by hand.
+  To let someone listen before a merge, give them the branch's link, `https://<branch>-toneweft.stansz.workers.dev` with
+  `/` as `-`, after opening it yourself. Cloudflare's comment on a pull request links one fixed version instead.
 - If you add a browser harness, start its server yourself on a free port, note the PID, and stop it
   when the check is done. Do not reuse or stop a server you did not start.
 - Do not change a test just to make a broken song pass unless the test itself is wrong; fix the
