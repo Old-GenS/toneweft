@@ -30,7 +30,7 @@ cp node_modules/toneweft/starter.sfx public/sounds.sfx
 | `penny-market` | a shop or a town | |
 | `neon-pursuit` | a battle or a chase | phase two |
 
-The first three are one gothic set; the others are folk, a cosy bounce and synthwave. They are yours to
+The first three are one gothic set; the others are a walk in five, a clockwork shop and a synth chase in seven. They are yours to
 change, rename or delete, and players download only the songs your game plays. The 20 sounds are `click`,
 `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`,
 `jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:

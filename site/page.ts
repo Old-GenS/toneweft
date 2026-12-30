@@ -200,6 +200,8 @@ for (const text of banks) {
 const sounds = new GameAudio({
   sfx: URL.createObjectURL(new Blob([banks.join('\n')])), sfxGain: 1, reverbSeconds: 1.6, createContext: theContext,
 });
+// Made ready before the first tap, or that one would play a plain stand-in without its echo.
+window.setTimeout(() => void sounds.init(), 300);
 find('#sound-list').append(...banks.flatMap(soundGroups).map(({ title, names }) => group(title, 'tiles', names.map((name) => {
   const tile = make('button', 'tile');
   tile.type = 'button';

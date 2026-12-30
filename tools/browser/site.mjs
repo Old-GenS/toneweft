@@ -10,16 +10,9 @@ const root = resolve(import.meta.dirname, '../../site');
 await build({ root, logLevel: 'error' });
 const server = await preview({ root, logLevel: 'error', preview: { port: 0 } });
 const page = await openEdge();
-let failed = false;
-try {
-  await page.goto(server.resolvedUrls.local[0], 1500);
-  const result = await page.ev(`(async () => {
-    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    const errors = [];
-    addEventListener('error', (event) => errors.push(event.message));
-    console.error = console.warn = (...args) => errors.push(args.join(' '));
-    // The page makes its context at the first click, so everything it plays can go through a meter.
-    let peak = 0;
+// Everything the page plays goes through a meter on its context, which has to be there before the page's own code.
+const METER = `(() => {
+    window.peak = 0;
     const connect = AudioNode.prototype.connect;
     const Plain = AudioContext;
     window.AudioContext = class extends Plain {
@@ -28,20 +21,30 @@ try {
         this.meter = this.createAnalyser();
         connect.call(this.meter, this.destination);
         const data = new Float32Array(this.meter.fftSize);
-        setInterval(() => { this.meter.getFloatTimeDomainData(data); for (const x of data) peak = Math.max(peak, Math.abs(x)); }, 15);
+        setInterval(() => { this.meter.getFloatTimeDomainData(data); for (const x of data) window.peak = Math.max(window.peak, Math.abs(x)); }, 15);
       }
     };
     AudioNode.prototype.connect = function (to, ...rest) {
       const { meter } = this.context;
       return connect.call(this, meter && to === this.context.destination && this !== meter ? meter : to, ...rest);
     };
-    /** Clicks, and gives how long it took to be heard, or null. */
+  })()`;
+let failed = false;
+try {
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: METER });
+  await page.goto(server.resolvedUrls.local[0], 1500);
+  const result = await page.ev(`(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const errors = [];
+    addEventListener('error', (event) => errors.push(event.message));
+    console.error = console.warn = (...args) => errors.push(args.join(' '));
+    /** Clicks, and says whether it was heard within so many seconds. */
     const heard = async (button, seconds) => {
       await wait(60);
-      peak = 0;
+      window.peak = 0;
       button.click();
       for (let waited = 0; waited < seconds * 1000; waited += 25) {
-        if (peak > 0.004) return true;
+        if (window.peak > 0.004) return true;
         await wait(25);
       }
       return false;
