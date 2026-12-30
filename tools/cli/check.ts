@@ -1,11 +1,17 @@
-// `toneweft check`: parses every song in a folder (or one song) and prints each one's length,
-// clashes (a long note a semitone from the pad or bass under it) and off-chord notes, then a summary.
-// Clashes and off-chord notes are a report, not a failure; parse errors fail.
+// `toneweft check`. For a folder: a line for every song, with its length, clashes (a long note a
+// semitone from the pad or bass under it) and off-chord notes. For one song: that line, the song's shape
+// and levels, and a list of what to fix with the edit to try. What it finds is a report, not a failure;
+// parse errors fail.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseSfx } from '../../src/sfx/parse';
-import { cueLines } from '../check/cue';
+import { cueLine, cueProblems } from '../check/cue';
 import { analyzeSong } from '../check/analyze';
+import type { SongAnalysis } from '../check/analyze';
+import { energyTable, levelProblems, levelTable } from '../check/levels';
+import type { MeasuredSong } from '../check/levels';
+import { noteProblems } from '../check/notes';
+import { partProblems, partTable } from '../check/stats';
 import { resolvePatch, STYLE_DEFS, withBankInstruments } from '../../src/audio/styles';
 import type { CueLimits } from '../../src/music/cue';
 import type { StyleId } from '../../src/music/roles';
@@ -28,7 +34,71 @@ function siblingRow(file: string, song: Song, mins: string): string {
   return `${file.padEnd(30)} ${song.meta.key.padEnd(5)} ${`${song.meta.tempo} BPM`.padEnd(8)} ${String(song.bars.length).padStart(4)}  ${mins.padStart(5)}  kit: ${first('drums').padEnd(18)}  bass: ${first('bass').padEnd(18)}  lead: ${first('lead').padEnd(18)}  parts: ${parts}${song.meta.hidden ? '  hidden' : ''}`;
 }
 
-/** Checks a folder (every `*.song` and `*.sfx` directly in it, sorted) or one song or sfx file. */
+const minutes = (seconds: number): string => {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/** A song's line: its length, clashes and off-chord notes, counted by track. */
+function songLine(file: string, song: Song, result: SongAnalysis): string {
+  const byTrack = (counts: Record<string, number>): string => {
+    const parts = song.tracks.filter((track) => counts[track.id] !== undefined).map((track) => `${track.id} ${counts[track.id]}`);
+    return parts.length ? ` [${parts.join(', ')}]` : '';
+  };
+  const explained = (count: number): string => (count ? ` (+${count} explained)` : '');
+  const clashes = `${result.clashes} clashes${explained(result.explained)}${byTrack(result.clashByTrack)}`;
+  const at = result.clashAt.length ? ` (at ${result.clashAt.join(', ')})` : '';
+  const offChord = result.offChord === null ? ''
+    : ` · ${result.offChord} off-chord${explained(result.explainedOffChord)}${byTrack(result.offChordByTrack)}`;
+  const error = result.chordError ? ` CHORD MAP ERROR ${result.chordError}` : '';
+  return `${file.padEnd(30)} ${minutes(result.seconds).padStart(5)}  ${clashes}${at}${offChord}${error}`;
+}
+
+export interface SongCheckOptions {
+  /** Renders the song and measures its parts: `measureTracks()` in tools/browser/track-levels.mjs. */
+  measure: (text: string, options: { styles: (StyleId | null)[] }) => Promise<MeasuredSong[]>;
+  /** The styles to check it in; null is its own. */
+  styles?: (StyleId | null)[];
+  detail?: boolean;
+  limits?: Partial<CueLimits>;
+}
+
+/** Checks one song: how it is shaped, how its parts balance, and what to fix. */
+export async function checkSong(target: string, options: SongCheckOptions): Promise<CheckResult> {
+  const path = resolve(target);
+  if (!existsSync(path)) return { code: 1, output: `no song at ${path}` };
+  const text = readFileSync(path, 'utf8');
+  const result = analyzeSong(text);
+  if (!result.ok || !result.song) return { code: 1, output: `${basename(path)}: PARSE ERROR ${result.errors.join('; ')}` };
+  const song = result.song;
+  const cue = cueLine(song);
+  const lines = [songLine(basename(path), song, result), ...(cue ? [cue] : [])];
+  const problems = [
+    ...(result.chordError ? [{ what: result.chordError, fix: 'Correct the # chords: line.' }] : []),
+    ...noteProblems(result.findings), ...cueProblems(song, options.limits), ...partProblems(song),
+  ];
+  if (options.detail) lines.push('', ...partTable(song), ...result.details, ...result.unusedOk.map((unused) => `  ${unused}`));
+
+  const explained: string[] = [];
+  for (const measured of await options.measure(text, { styles: options.styles ?? [null] })) {
+    const report = levelProblems(measured, text);
+    const inStyle = measured.style === song.meta.style ? '' : `in ${measured.style}, `;
+    problems.push(...report.problems.map(({ what, fix }) => ({ what: inStyle + what, fix })));
+    explained.push(...report.explained.map((what) => inStyle + what));
+    lines.push('', ...energyTable(song, measured), '', ...levelTable(measured));
+  }
+  if (!song.tracks.some((track) => track.role === 'lead')) {
+    lines.push('', 'No track has role=lead, so the parts were not compared: read the levels yourself.');
+  }
+  if (explained.length > 0) lines.push('', 'Explained in the song (# balance-ok):', ...explained.map((what) => `  ${what}`));
+  lines.push('', ...(problems.length === 0
+    ? ['Nothing to fix. Ask a person to listen: this check reads the song, it does not hear it.']
+    : [`To fix (${problems.length}), then check again:`,
+      ...problems.map(({ what, fix }, i) => `${String(i + 1).padStart(3)}. ${what}\n     ${fix}`)]));
+  return { code: result.chordError ? 1 : 0, output: lines.join('\n') };
+}
+
+/** Checks a folder: every `*.song` and `*.sfx` directly in it, sorted. Or one `.sfx` file. */
 export function runCheck(
   target: string,
   options: { detail?: boolean; limits?: Partial<CueLimits>; siblings?: StyleId } = {},
@@ -48,9 +118,8 @@ export function runCheck(
     sfxFiles = entries.filter((file) => file.endsWith('.sfx')).sort();
   } else {
     folder = resolve(path, '..');
-    const file = basename(path);
-    songs = file.endsWith('.sfx') ? [] : [file];
-    sfxFiles = file.endsWith('.sfx') ? [file] : [];
+    songs = [];
+    sfxFiles = [basename(path)];
   }
   const siblings: string[] = [];
   let parseErrors = 0;
@@ -66,28 +135,11 @@ export function runCheck(
     if (result.chordError) chordErrors += 1;
     const song = result.song;
     if (!song) continue;
-    const total = Math.round(result.seconds);
-    const mins = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-    if (options.siblings === song.meta.style) siblings.push(siblingRow(file, song, mins));
-    const breakdown = song.tracks
-      .map((track) => [track.id, result.clashByTrack[track.id]] as const)
-      .filter(([, count]) => count !== undefined)
-      .map(([id, count]) => `${id} ${count}`);
-    const clashCount = `${result.clashes} clashes${result.explained ? ` (+${result.explained} explained)` : ''}`;
-    const clashText = breakdown.length ? `${clashCount} [${breakdown.join(', ')}]` : clashCount;
-    const offBreakdown = song.tracks
-      .map((track) => [track.id, result.offChordByTrack[track.id]] as const)
-      .filter(([, count]) => count !== undefined)
-      .map(([id, count]) => `${id} ${count}`);
-    const offCount = `${result.offChord} off-chord${result.explainedOffChord ? ` (+${result.explainedOffChord} explained)` : ''}`;
-    const offText = result.offChord !== null
-      ? ` · ${offCount}${offBreakdown.length ? ` [${offBreakdown.join(', ')}]` : ''}`
-      : '';
-    const errorText = result.chordError ? ` CHORD MAP ERROR ${result.chordError}` : '';
-    lines.push(
-      `${file.padEnd(30)} ${mins.padStart(5)}  ${clashText}${result.clashAt.length ? ` (at ${result.clashAt.join(', ')})` : ''}${offText}${errorText}`,
-    );
-    lines.push(...cueLines(song, options.limits));
+    if (options.siblings === song.meta.style) siblings.push(siblingRow(file, song, minutes(result.seconds)));
+    lines.push(songLine(file, song, result));
+    const cue = cueLine(song);
+    if (cue) lines.push(cue);
+    lines.push(...cueProblems(song, options.limits).map(({ what }) => `  warning: ${what}`));
     if (options.detail) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);
@@ -105,6 +157,7 @@ export function runCheck(
   }
   if (options.siblings) lines.push('', `Songs in ${options.siblings}:`, ...siblings, '');
   if (songs.length === 0 && sfxFiles.length === 0) lines.push(`no songs in ${folder}`);
+  if (songs.length > 0 && parseErrors === 0) lines.push('For levels, energy and what to fix, check one song: npx toneweft check <file.song>');
   if (sfxFiles.length === 0) {
     lines.push(`${songs.length} songs, ${parseErrors} parse errors`);
   } else {

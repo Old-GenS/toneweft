@@ -114,9 +114,8 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
   Past it, the quietest older notes fade out, so a dense or pedalled piece stays within what a phone
   renders.
 - **Measured load:** `patchLoad(patch, midi, velocity)` returns the oscillators/partials one note
-  books, and `npx toneweft report <song>` prints a song's mean and peak concurrent load, its
-  measured-track count and per-track load; `--budget N` flags the song and exits 1 when peak load
-  exceeds N.
+  books, and `npx toneweft check <song> --detail` prints a song's mean and peak concurrent load, its
+  measured-track count and per-track load.
 - **Booking ahead:** notes are booked 0.5 s ahead and playback starts 0.3 s after `play()`, so a busy
   page does not make notes late. The booking tick runs on an AudioWorklet clock when available, so
   a minimized Chromium window (whose timers are clamped to about 1 s) keeps booking on time.
@@ -137,7 +136,7 @@ Every patch now carries `source: 'measured' | 'synth' | 'drums'`; `isMeasured(pa
 | `npm run check:game-audio` / `check:bake` / `check:sfx` | the same game on live and baked songs, loops without gaps, sound effects |
 | `npm run check:game-cpu` | a shipped game's audio costs no more CPU than basic hand-written Web Audio |
 | `npm run check:game-api` | the engine's routing, loops, layers and dispose |
-| `npm run balance -- <song>` | no part buried under or louder than the lead |
+| `npx toneweft check <song>` | clashes, buried or covering parts, weak layers, loop problems, each with the edit to try |
 | `npm run song-levels -- <dir>` | every song plays at the same loudness, through a measured `setTrim()` table |
 
 ## Where the detail lives

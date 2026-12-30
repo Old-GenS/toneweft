@@ -26,7 +26,7 @@ synthesized from numbers measured off free recordings and play through an AudioW
 npm install toneweft
 ```
 
-The library has no runtime dependencies. The `balance`, `render`, `sfx`, `song-levels` and
+The library has no runtime dependencies. The `check <song>`, `render`, `sfx`, `song-levels` and
 `audition` commands need Vite, which is an optional peer dependency; add it to the project that uses them:
 
 ```bash
@@ -43,15 +43,12 @@ The `toneweft` command runs the song tools against a game project's own files. P
 from the current directory, so these examples work from a game repository:
 
 ```bash
+npx toneweft check music/theme.song
+npx toneweft check music/theme.song --style lofi
 npx toneweft check music
 npx toneweft check music --detail
 npx toneweft check music --siblings techno
 npx toneweft check music --max-loop-seconds=45
-npx toneweft report music/theme.song
-npx toneweft report music/theme.song --verbose
-npx toneweft report music/theme.song --budget 120
-npx toneweft balance music/theme.song
-npx toneweft balance music/theme.song lofi 16
 npx toneweft render music/theme.song --out theme.mp3
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
@@ -64,23 +61,20 @@ npx toneweft timbre synthwave saw-lead
 npx toneweft copies src tools
 ```
 
-- `check <dir|song|sfx>` parses every `.song` and `.sfx` directly in a folder (songs first, each
-  sorted) or one song or sfx file, reports each song's length, clashes, explained clashes and
-  off-chord count, and each sfx file's sound count. It exits nonzero on a parse error or when the
-  folder has no songs and no sfx files. `--detail` adds every clash and off-chord line, and
-  `--siblings <style>` lists each song in that style with its key, tempo, length and instruments, so
-  a new song can avoid the same lineup. Under a
-  song with a `loop:` header it prints a `cue:` line (intro, loop and ending seconds, layers, and
-  the memory it takes in a game once baked) and a `warning:` line for each length limit the
-  cue breaks; warnings never fail the command. The limits default to a 60 s loop, a 15 s intro and
-  ending and a 90 s song, and `--max-loop-seconds=N`, `--max-intro-seconds=N`,
+- `check <song>` tells you everything about one song. It prints the length and note clashes, how much
+  plays and how loud in each section with and without each layer, how loud every part plays, and then one
+  list of what to fix, each with the edit to try. It renders the song in headless Chromium (about 15 seconds
+  for a game song), so it needs `vite`. `--style <id|all>` checks it in another style, and `--detail` adds
+  each part's density, range, velocities, different bars and load, and every clash and off-chord note.
+- `check <dir|sfx>` is the quick look at a folder: a line for every `.song` and `.sfx` directly in it, or one
+  sfx file, with each song's length, clashes and off-chord count and each sfx file's sound count. `--detail`
+  lists the notes, and `--siblings <style>` lists each song in that style with its key, tempo, length and
+  instruments, so a new song can avoid the same lineup.
+- Both forms fail only on a parse error, a chord line they can't read, or a folder with nothing in it: the rest is advice. A song with a
+  `loop:` header also gets a `cue:` line (intro, loop and ending seconds, layers, and the memory it takes in a
+  game once baked) and a warning for each length limit it breaks. The limits default to a 60 s loop, a 15 s
+  intro and ending and a 90 s song, and `--max-loop-seconds=N`, `--max-intro-seconds=N`,
   `--max-ending-seconds=N` and `--max-song-seconds=N` change them.
-- `report <song>` prints the per-track density, register, velocity spread, repetition and energy
-  report, plus the song's mean and peak concurrent oscillator/partial load and its measured-track
-  count (`load:`), with a load column per track. `--verbose` adds the track order. `--budget N`
-  flags the song and exits 1 when peak load exceeds N oscillators.
-- `balance <song> [style|all] [bars]` renders the song offline in headless Chromium and prints each
-  track's playing loudness per section, the same check as `npm run balance`. It needs `vite`.
 - `render <song> [--out <file>] [--style <id>] [--target <lufs>]` saves a song as an audio file, for
   sharing or using outside a Toneweft app. It renders in headless Chromium at 44.1 kHz stereo through
   the default master, sets the level to -14 LUFS (or `--target`), and writes a tagged 192 kbit/s
@@ -322,7 +316,7 @@ from cue sheet to game wiring, is in [docs/workflow.md](docs/workflow.md).
 
 The package ships an [Agent Skills](https://agentskills.io) skill in `skills/toneweft/` that teaches
 a coding agent (Claude Code or any harness that reads `SKILL.md`) the Toneweft loop: cue sheet,
-`.song` writing, `npx toneweft check` / `report` / `balance`, listening with the audition page, and
+`.song` writing, `npx toneweft check`, listening with the audition page, and
 wiring songs into a game. It points at the installed docs, so it always matches the installed
 version. Copy it into the project after installing Toneweft:
 
@@ -349,9 +343,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run build:cli` | Node CLI bundle (`dist/cli.js`). |
 | `npm run prepare` | Build the library and CLI, as a git install does. |
 | `npm run prepublishOnly` | Unit tests and typecheck; `npm publish` runs it first, then `prepare` builds. |
-| `npm run check:songs` | Parse songs and report clashes and off-chord notes. |
-| `npm run report:song -- <song>` | Per-track density, register, dynamics and energy report. |
-| `npm run balance -- <song>` | Per-track offline playing-loudness balance check. |
+| `npm run check:songs` | Parse the example songs and count clashes and off-chord notes. |
 | `npm run render -- <song>` | Save a song as an MP3 or WAV file, the same as `npx toneweft render`. |
 | `npm run check:sfx` | Browser check of sound effects: limits, volumes, variation and times. |
 | `npm run sfx -- <file.sfx>` | Offline SFX length, peak, loudness and repeat-stacking check. |

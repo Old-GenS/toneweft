@@ -1,5 +1,5 @@
 // Dev-only audition page: one cue card per song with playback, loop, layer and style controls,
-// check results, an on-demand balance run and notes saved to the songs folder.
+// check results, a full check on demand and notes saved to the songs folder.
 import {
   Engine,
   STYLES,
@@ -274,11 +274,11 @@ function renderCard(file: string, text: string, noteText: string): CardView {
   const error = el('div', 'error');
   const output = el('pre');
   output.hidden = true;
-  const balance = el('button');
-  balance.textContent = 'Run balance';
-  balance.dataset.action = 'balance';
-  const balanceRow = el('div', 'row');
-  balanceRow.append(balance);
+  const fix = el('button');
+  fix.textContent = 'What to fix';
+  fix.dataset.action = 'check';
+  const fixRow = el('div', 'row');
+  fixRow.append(fix);
   const notes = el('textarea');
   notes.dataset.role = 'notes';
   notes.placeholder = 'Listening notes for this song';
@@ -289,7 +289,7 @@ function renderCard(file: string, text: string, noteText: string): CardView {
   const saved = el('span', 'status');
   const notesRow = el('div', 'row');
   notesRow.append(save, saved);
-  card.append(error, balanceRow, output, notes, notesRow);
+  card.append(error, fixRow, output, notes, notesRow);
   root.append(card);
 
   const view: CardView = {
@@ -367,13 +367,13 @@ function renderCard(file: string, text: string, noteText: string): CardView {
     });
   }
 
-  balance.addEventListener('click', () => {
+  fix.addEventListener('click', () => {
     void (async () => {
-      balance.disabled = true;
+      fix.disabled = true;
       output.hidden = false;
-      output.textContent = 'Running balance…';
+      output.textContent = 'Checking, about 15 seconds…';
       try {
-        const response = await fetch('/__audition/balance', {
+        const response = await fetch('/__audition/check', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ file, style: style.value }),
@@ -383,7 +383,7 @@ function renderCard(file: string, text: string, noteText: string): CardView {
       } catch (error_) {
         output.textContent = error_ instanceof Error ? error_.message : String(error_);
       } finally {
-        balance.disabled = false;
+        fix.disabled = false;
       }
     })();
   });

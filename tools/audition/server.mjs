@@ -1,5 +1,5 @@
 // Dev-only audition server: lists the .song files in a folder, saves audition notes there, and
-// runs the balance tool on demand. It is not part of the library build.
+// runs `toneweft check` on a song on demand. It is not part of the library build.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { mergeNote, parseNotes } from './notes.mjs';
 
 const REPO = resolve(import.meta.dirname, '../..');
 const INDEX = join(REPO, 'tools/audition/index.html');
-const BALANCE = join(REPO, 'tools/browser/balance.mjs');
+const TONEWEFT = join(REPO, 'bin/toneweft.mjs');
 
 function json(res, status, value) {
   const body = JSON.stringify(value);
@@ -82,7 +82,7 @@ async function httpsPlugin() {
 export async function startAudition(dir, { port = 0, host, https = false } = {}) {
   const folder = resolve(dir);
   if (!existsSync(folder)) throw new Error(`no song folder at ${folder}`);
-  let balanceRunning = false;
+  let checkRunning = false;
 
   const server = await createServer({
     root: REPO,
@@ -131,20 +131,20 @@ export async function startAudition(dir, { port = 0, host, https = false } = {})
                 json(res, 200, { ok: true });
                 return;
               }
-              if (pathname === '/__audition/balance' && req.method === 'POST') {
+              if (pathname === '/__audition/check' && req.method === 'POST') {
                 const { file, style } = await readBody(req);
                 const songs = new Set(readSongs(folder).map((song) => song.file));
                 if (typeof file !== 'string' || !songs.has(file)) {
                   json(res, 400, { error: `not a song in ${folder}: ${file}` });
                   return;
                 }
-                if (balanceRunning) {
-                  json(res, 409, { error: 'a balance run is already in progress' });
+                if (checkRunning) {
+                  json(res, 409, { error: 'a check is already running' });
                   return;
                 }
-                balanceRunning = true;
-                const args = [BALANCE, join(folder, file)];
-                if (typeof style === 'string' && STYLES.includes(style)) args.push(style);
+                checkRunning = true;
+                const args = [TONEWEFT, 'check', join(folder, file)];
+                if (typeof style === 'string' && STYLES.includes(style)) args.push('--style', style);
                 const output = await new Promise((resolveRun) => {
                   const child = spawn(process.execPath, args, { cwd: REPO });
                   let text = '';
@@ -153,7 +153,7 @@ export async function startAudition(dir, { port = 0, host, https = false } = {})
                   child.on('close', (code) => resolveRun({ code: code ?? 1, output: text }));
                   child.on('error', (error) => resolveRun({ code: 1, output: `${text}${error}` }));
                 });
-                balanceRunning = false;
+                checkRunning = false;
                 json(res, 200, output);
                 return;
               }

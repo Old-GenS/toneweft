@@ -27,13 +27,12 @@ npm run typecheck  # strict TypeScript check
 npm run build      # typecheck + library bundle + .d.ts files + CLI bundle
 npm run build:lib  # library bundle + .d.ts files
 npm run build:cli  # Node CLI bundle at dist/cli.js
-npx toneweft --help                 # installed CLI: check, report, balance, render, bake, sfx, audition, song-levels
+npx toneweft --help                 # installed CLI: check, render, bake, sfx, audition, song-levels
 npx toneweft check examples         # check songs and sfx from outside the repo too
 npm run audition -- examples         # dev-only audition page for a song folder
 npm run check:audition               # browser check of the audition page
-npm run check:songs                  # parse every song, report clashes and off-chord notes
-npm run report:song -- <song>        # per-track song report
-npm run balance -- examples/demo.song  # per-track offline balance check
+npx toneweft check examples/demo.song  # one song: clashes, energy, levels and what to fix (build:cli first)
+npm run check:songs                  # parse every example song, count clashes and off-chord notes
 npm run render -- examples/demo.song --out tmp/demo.mp3  # save a song as MP3 or WAV
 npm run bake -- examples --out tmp/baked  # save a game's songs as audio files (docs/games.md)
 npm run check:sfx                    # browser check of the SFX player
@@ -71,7 +70,7 @@ for about a minute before it is live. Hosts then move with
 `npm install --save-exact toneweft@<version>`.
 
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
-song, run `npm run check:songs` and `npm run balance -- <song>`; for scheduler changes, run
+song, run `npx toneweft check <song>`; for scheduler changes, run
 `npm run check:late` and `npm run check:stall`; for engine changes, run `npm run check:game-api`; for `src/game/` and `bookOfflinePart`, run
 `npm run check:game-audio`, `check:game-cpu`, `check:bake` and `check:sfx`.
 For changes to audio scheduling, voices, style effects or `dispose()`, also run the browser demo and
@@ -96,8 +95,8 @@ tests/        unit tests and fixture song
 docs/         overview, plan, song and sfx formats, workflow, games, measured instruments, patch levels,
               song levels and its example CI workflow
 skills/       agent skill (SKILL.md + references), shipped in the package
-tools/        song and sfx checks, audition page, browser balance/scheduler checks, CLI bodies
-tools/cli/    check and report command bodies used by the CLI bundle
+tools/        song and sfx checks, audition page, browser level/scheduler checks, CLI bodies
+tools/cli/    the check command's body, used by the CLI bundle
 tools/measure/  measured-instrument recording analysis, take splitter and comparison page (dev-only, not shipped)
 ```
 
@@ -134,6 +133,9 @@ already does part of the job, and change that. If the new way is better, delete 
 pull request, with its docs and tests. No second player, mixer, crossfade, option or command for a job that
 has one, and no public export "in case": what an app can't use stays private.
 
+For checking a song that one way is `toneweft check <song>`: a new check adds an entry to its list, with the
+edit to try, and never a command. Measure it on finished songs first; if good songs get it too, leave it out.
+
 For games that one way is `GameAudio`:
 
 - `toneweft/game` exports `GameAudio` and nothing else, and stays under 10 KB gzipped.
@@ -169,10 +171,10 @@ The initial extraction is complete:
 - game API: output routing, `dispose()`, bar loops and layer fades
 - games: `GameAudio` in its own small entry, `toneweft/game`, playing songs live or from the files `toneweft bake` makes
 - sound effects: plain-text `.sfx` format, CLI check and levels tool, `starter.sfx`
-- dev-only audition page for listening, notes and balance runs
+- dev-only audition page for listening, notes and song checks
 - docs coverage test for npm scripts, `Engine` members, track options, CLI commands and the skill
 - published to npm as `toneweft` (0.1.0, 0.1.1, 0.2.0 with the modelled piano, 0.3.0 with the measured instruments, 0.4.0 with measured plucked strings and the piano-to-measured rename, 0.5.0 with live measured playback, a celesta and comparison patches, 0.6.0 with measured guitars, electric bass, electric piano and music box as the defaults, then 0.6.1 with brighter guitars and pick bass and a softer music box, and 0.6.2 with every measured model re-measured after the stray-partial fix, plain guitars and the click fix, then 0.6.3 with the oscillator budget and 0.6.4 with measured notes through an AudioWorklet, then 0.6.5 with background booking and the overview docs, and 0.6.6 with background booking removed and check:clicks --all, then 0.6.7 with Studio's counter on the concert flute, and 0.6.8 with click-free note cuts, then 0.6.9 with a gentle master and Engine.setTrim, then 0.6.10 with the STARTER_SFX starter bank and the parked measured noise layer, then 0.6.11 with the game-mode getting-started section, the review fixes (instant baked trim, opt-in noise measurement, noise-playback fixes), CI and the starter-bank doc/packaging fixes, then 0.6.12 restoring the 0.6.10 noise-layer exports and fixing the game-mode master-chain example plus a baked-trim browser check, then 0.7.0 removing the parked measured noise layer (code, tests, docs and 0.6.10/0.6.12 exports), then 0.7.1 with the 808 kit, a cowbell (`cb`), the 909 snare's separate tone and noise decays, TR-808 metallic hats and cymbals on every kit and fuller pulse waves, then 0.7.2 with the `song-levels` command for per-song loudness-trim tables and an example CI workflow, then 0.8.0 with the playback benchmark harness, measured-cost visibility (`patch.source`, `isMeasured`, `patchLoad`, report load and `--budget`), the measured voice-bank and ticker optimizations, then 0.8.1 fixing recycled-voice partials, 0.8.2 adding worklet dispose, 0.8.3 with attack-aware partial gating, a shared booking helper and dispose-message tests, 0.9.0 with the `render` command, `audition --https` and the worklet fallback warning, 0.9.1 with the K-weighting fix in `song-levels` and `balance`, 0.9.2 with the patch levels measured again and the radio's song report rules, then 0.10.0, and 0.11.0 with `toneweft/game`, `toneweft bake` and three starter songs); a GitHub commit install still works, `prepare` builds `dist/`
-- `toneweft` command: `check`, `report`, `balance`, `render` (a song to MP3 or WAV), `bake` (game cues to audio files), `sfx`, `audition`, `song-levels` (the per-song
+- `toneweft` command: `check` (one song in full, or a folder at a glance), `render` (a song to MP3 or WAV), `bake` (game cues to audio files), `sfx`, `audition`, `song-levels` (the per-song
   loudness-trim table apps feed to `Engine.setTrim()`, with an example CI workflow in `docs/song-levels.yml`)
 - agent skill in `skills/toneweft/`, shipped in the package
 - used from npm by Drumline Radio, Tabweft, Emberfall (all 7 songs and its sound effects) and Emberswarm
@@ -263,7 +265,7 @@ command and that its example song parses.
   loudness moved. A new measured instrument ships only after `check:clicks -- --all <patch>` passes. Recordings and `analysis.json` never go in the repo. Workflow and recording checklist: [docs/measured-instruments.md](docs/measured-instruments.md).
 - Patches carry a stored `source` field (`'measured'` when the patch has a `measured` part,
   `'synth'` for ordinary oscillator patches; drum kits use `'drums'`). `isMeasured(patch)` and
-  `patchLoad(patch, midi, velocity)` read it, and `toneweft report` shows it. Keep `source` stored
+  `patchLoad(patch, midi, velocity)` read it, and `toneweft check <song> --detail` shows it. Keep `source` stored
   on the patch — do not remove it or compute it from `measuredPart()`: the explicit value is what
   lets reports and future models identify a patch's kind directly.
 
@@ -332,12 +334,11 @@ command and that its example song parses.
 
 ## Packaging rule
 
-- Anything under `tools/audition/`, `tools/browser/`, `tools/check/analyze.ts` and
-  `tools/analysis/report.ts` ships in the package. It must work from `node_modules/toneweft`:
+- Anything under `tools/audition/`, `tools/browser/` and `tools/check/analyze.ts` ships in the package. It must work from `node_modules/toneweft`:
   resolve the package root from the file, keep Vite `configFile: false`, and do not assume the
   consumer's cwd is the repo.
 - `src/` and `dist/toneweft.js` stay runtime-dependency-free. `vite` is an optional peer dependency
-  used only by `balance`, `render`, `bake`, `sfx`, `song-levels` and `audition`.
+  used only by `check <song>`, `render`, `bake`, `sfx`, `song-levels` and `audition`.
 - The CLI entry is `bin/toneweft.mjs`; `dist/cli.js` is built from `tools/cli/index.ts` and must
   stay runnable with plain Node (no TypeScript at runtime).
 

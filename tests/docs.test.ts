@@ -44,7 +44,7 @@ describe('docs coverage', () => {
 
   it('documents every CLI command in the README', () => {
     const readme = read('README.md');
-    const missing = ['check', 'report', 'balance', 'render', 'bake', 'sfx', 'audition', 'song-levels', 'patch-levels', 'levels', 'timbre', 'copies']
+    const missing = ['check', 'render', 'bake', 'sfx', 'audition', 'song-levels', 'patch-levels', 'levels', 'timbre', 'copies']
       .filter((command) => !readme.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
   });
@@ -52,10 +52,10 @@ describe('docs coverage', () => {
   it('ships an agent skill that matches the CLI and song format', () => {
     const skill = read('skills/toneweft/SKILL.md');
     expect(skill).toMatch(/^---\nname: toneweft\ndescription: .+\n---\n/);
-    const missing = ['check', 'report', 'balance', 'render', 'bake', 'sfx', 'audition', 'song-levels']
+    const missing = ['check', 'render', 'bake', 'sfx', 'audition', 'song-levels']
       .filter((command) => !skill.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
-    const example = skill.match(/```text\n([\s\S]*?)```/)?.[1] ?? '';
+    const example = skill.match(/```text\n(title:[\s\S]*?)```/)?.[1] ?? '';
     const parsed = parseSong(example);
     expect(parsed.ok ? [] : parsed.errors).toEqual([]);
     for (const ref of ['references/composing.md', 'references/integration.md', 'references/sfx.md']) {
@@ -84,6 +84,14 @@ describe('docs coverage', () => {
     const removed = /\b(BakedPlayer|loadBakedCue|STARTER_SFX|parseSfx|new Sfx|baked-files\.md|bakeCue)\b/;
     const docs = ['README.md', 'docs/games.md', 'docs/overview.md', 'docs/workflow.md', 'docs/sfx-format.md', 'docs/song-format.md',
       'skills/toneweft/SKILL.md', 'skills/toneweft/references/integration.md', 'skills/toneweft/references/sfx.md', 'bin/toneweft.mjs'];
+    expect(docs.filter((path) => removed.test(read(path)))).toEqual([]);
+  });
+
+  it('has no doc that names the commands `check <song>` replaced', () => {
+    const docs = ['README.md', 'AGENTS.md', 'tools/README.md', 'library/README.md', 'bin/toneweft.mjs', 'docs/overview.md', 'docs/workflow.md',
+      'docs/song-format.md', 'docs/patch-levels.md', 'docs/measured-instruments.md', 'docs/benchmarking.md', 'skills/toneweft/SKILL.md',
+      'skills/toneweft/references/composing.md', 'skills/toneweft/references/integration.md'];
+    const removed = /toneweft (report|balance)\b|npm run (balance|report:song)|BALANCE_[A-Z]+|balance\.mjs/;
     expect(docs.filter((path) => removed.test(read(path)))).toEqual([]);
   });
 

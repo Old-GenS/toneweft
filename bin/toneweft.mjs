@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Toneweft command line: check and report songs, run the browser balance check, render a song to an
+// Toneweft command line: check songs, render a song to an
 // audio file, bake game cues to files, measure per-song loudness trims, or start the dev-only audition page for a folder of songs.
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -15,7 +15,6 @@ const IN_PROCESS = {
 };
 /** Commands that run a browser script as it is: what each needs first, and whether that is a file here. */
 const SCRIPTS = {
-  balance: { script: 'balance.mjs', needs: '<song>', path: true },
   sfx: { script: 'sfx-levels.mjs', needs: '<file.sfx>', path: true },
   'song-levels': { script: 'song-levels.mjs', needs: '<dir>', path: false },
   'patch-levels': { script: 'patch-levels.mjs', needs: null, path: false },
@@ -27,15 +26,15 @@ const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 const USAGE = `Usage: toneweft <command> [arguments]
 
 Commands:
-  check <dir|song|sfx> [--detail]        Parse songs and sfx, report clashes and off-chord notes,
-        [--siblings <style>]             compare the songs in one style, instrument by instrument,
-        [--max-loop-seconds=N]           and warn about cues (songs with loop:) over the length
+  check <song> [--style <id|all>]        Everything about one song: clashes, energy, levels, and a
+        [--detail]                       list of what to fix with the edit to try; --detail adds each
+                                         part's density, range and load, and every note it counted
+  check <dir|sfx> [--detail]             A quick line for every song and sfx file in a folder;
+        [--siblings <style>]             --siblings compares the instruments of the songs in a style
+        [--max-loop-seconds=N]           Both warn about cues (songs with loop:) over the length
         [--max-intro-seconds=N]          limits: loop 60, intro 15, ending 15, song 90 seconds
         [--max-ending-seconds=N]
         [--max-song-seconds=N]
-  report <song> [--verbose] [--budget N] Report one song's density, register and load;
-                                         --budget exits 1 if peak load exceeds N oscillators
-  balance <song> [style|all] [bars]      Render a song offline and report track balance
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
@@ -96,10 +95,17 @@ async function main(argv) {
     return;
   }
   if (command === 'check') {
-    const target = args.find((arg, i) => !arg.startsWith('-') && args[i - 1] !== '--siblings');
-    if (!target) fail('toneweft check: missing <dir|song>');
-    const siblings = args.includes('--siblings') ? args[args.indexOf('--siblings') + 1] : undefined;
+    const valued = ['--siblings', '--style'];
+    const target = args.find((arg, i) => !arg.startsWith('-') && !valued.includes(args[i - 1]));
+    if (!target) fail('toneweft check: missing <song|dir|sfx>');
+    const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+    const siblings = option('--siblings');
+    const style = option('--style');
     if (args.includes('--siblings') && !STYLES.includes(siblings)) fail(`toneweft check: --siblings needs a style: ${STYLES.join(', ')}`);
+    if (args.includes('--style') && ![...STYLES, 'all'].includes(style)) fail(`toneweft check: --style needs all or a style: ${STYLES.join(', ')}`);
+    const oneSong = target.endsWith('.song');
+    if (oneSong && siblings) fail('toneweft check: --siblings needs a folder');
+    if (!oneSong && style) fail('toneweft check: --style needs one song');
     const detail = args.includes('--detail');
     const limits = {};
     for (const arg of args) {
@@ -109,27 +115,20 @@ async function main(argv) {
       if (!(value > 0)) fail(`toneweft check: ${arg} needs a number of seconds above 0`);
       limits[`${match[1]}Seconds`] = value;
     }
-    const { runCheck } = await loadCli();
-    const result = runCheck(resolve(process.cwd(), target), { detail, limits, siblings });
-    console.log(result.output);
-    process.exitCode = result.code;
-    return;
-  }
-  if (command === 'report') {
-    const file = args.find((arg, i) => !arg.startsWith('-') && (i === 0 || args[i - 1] !== '--budget'));
-    if (!file) fail('toneweft report: missing <song>');
-    const verbose = args.includes('--verbose');
-    let budget;
-    for (let i = 0; i < args.length; i += 1) {
-      const arg = args[i];
-      const match = arg === '--budget' ? args[++i] : arg.startsWith('--budget=') ? arg.slice('--budget='.length) : null;
-      if (match === null || match === undefined) continue;
-      const value = Number(match);
-      if (!(value > 0)) fail(`toneweft report: --budget needs a number above 0`);
-      budget = value;
+    const { checkSong, runCheck } = await loadCli();
+    const path = resolve(process.cwd(), target);
+    let result;
+    if (oneSong) {
+      // Loaded when the song has parsed, so a mistake in it shows at once and needs no vite.
+      const measure = async (...song) => {
+        await requireVite('check <song>');
+        const { measureTracks } = await import('../tools/browser/track-levels.mjs');
+        return measureTracks(...song);
+      };
+      result = await checkSong(path, { measure, detail, limits, styles: style === 'all' ? STYLES : [style ?? null] });
+    } else {
+      result = runCheck(path, { detail, limits, siblings });
     }
-    const { runReport } = await loadCli();
-    const result = runReport(resolve(process.cwd(), file), { verbose, budget });
     console.log(result.output);
     process.exitCode = result.code;
     return;

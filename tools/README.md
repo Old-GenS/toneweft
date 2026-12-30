@@ -1,26 +1,23 @@
 # Tools
 
 Dev scripts for writing and checking Toneweft songs. They are not part of the library bundle.
-`tools/audition/`, `tools/browser/`, `tools/copies.mjs`, `tools/check/analyze.ts` and
-`tools/analysis/report.ts` ship in the package so its CLI can use them.
+`tools/audition/`, `tools/browser/`, `tools/copies.mjs` and `tools/check/analyze.ts` ship in the package so its CLI can use them.
 
 | Folder | What it does |
 |---|---|
-| `check/` | Parses every song and reports note clashes and off-chord notes |
-| `analysis/` | Reports one song's density, register, dynamics and energy |
+| `check/` | Judges a song: note clashes, off-chord notes, levels, energy, loop and parts, as things to fix |
 | `audition/` | Dev-only page that lists, plays and reviews a folder of songs |
 | `measure/` | Measures recordings of struck and plucked instruments (piano, mallets, guitar, harp, bells, plucked strings) into model tables, with a listening page (see docs/measured-instruments.md) |
-| `browser/` | Renders and checks songs and sounds in headless Chromium: balance, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
+| `browser/` | Renders and checks songs and sounds in headless Chromium: track levels, sfx API and levels, late notes, stalls, game API, audition page, patch levels and loudness, patch timbre |
 
-A game project runs the installed package with `npx toneweft check <dir>`,
-`npx toneweft report <song>`, `npx toneweft balance <song> [style|all] [bars]`,
+A game project runs the installed package with `npx toneweft check <song|dir>`,
 `npx toneweft render <song> [--out <file.mp3|file.wav>] [--style <id>]`,
 `npx toneweft bake <song|dir> [--out <dir>] [--check]`,
 `npx toneweft sfx <file.sfx>`, `npx toneweft song-levels <dir> [--table <file>] [--write]` and
 `npx toneweft audition <dir> [--host] [--https]`. The `npm run` commands
 below are for working inside the Toneweft repo.
 
-The song check and report run in Node. The browser checks start their own Vite server on a free port
+Checking a folder of songs runs in Node. Checking one song and the browser checks start their own Vite server on a free port
 and need no server running; each closes its server and browser when it finishes, fails, or is
 stopped.
 
@@ -30,8 +27,7 @@ stopped.
 npm run check:songs
 ```
 
-It runs `toneweft check` on `examples/` and fails on any parse error; `npx toneweft check <song>`
-checks one song. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
+It runs `toneweft check` on `examples/` and fails on any parse error. A bar-length parse error lists each token in that bar with the ticks it got. It also lists
 each song's length and any long note in a pitched part (every track except the pad, bass, and
 drums) a semitone away from the pad or bass under them. That count is a report, not a failure:
 passing notes and a maj7 against its root are fine, but a new spike is worth a listen. Each clash
@@ -52,18 +48,30 @@ start on a beat with a pitch outside the bar's chord. The supported qualities ar
 kit, bass, its lead instrument and every part it uses (`lead:` and the deduplicated `parts:` patch
 names), so a new song can be kept from taking the same lineup.
 
-## Song report
+## One song
 
 ```bash
-npm run report:song -- examples/demo.song
-npm run report:song -- out/draft.song --verbose
+npx toneweft check examples/demo.song
+npx toneweft check examples/demo.song --style lofi --detail
 ```
 
-It prints, per track, the note count, events per bar, the share of bars it plays in, its register,
-mean velocity and spread, and how many bars are unique (a low number means a loop). For the lead it
-adds the interval mix — repeats, steps, leaps — and how often the line rests. An 8-bar energy map
-shows where the song opens up and where it thins out. The flags at the end are heuristics (busy,
-flat velocity, never rests, high register), not failures; they point at something to listen for.
+This is the check to run while composing. Under the same line as above it prints:
+
+- **Energy:** notes a bar and the loudness of all parts together in each 8-bar section, for the base layer
+  and with each other layer added.
+- **Levels:** how loud each part plays in each section, with the level below 150 Hz in brackets for the bass
+  and drums.
+- **To fix:** every problem with the edit to try. The same slip in several bars is one entry.
+
+`tools/check/` makes the list: `notes.ts` (clashes and off-chord notes, with the nearest notes that fit),
+`cue.ts` (loop and length), `stats.ts` (a lead that never rests, never changes velocity or repeats one
+phrase, and tracks without notes) and `levels.ts` (parts lost under or covering the lead, a buried lead, a bass over the kick, a
+layer too weak to notice). A rule belongs there only if finished songs rarely break it: a warning that good
+songs get too teaches people to skip the list.
+
+`--detail` adds a table of the parts (notes a bar, bars played, range, velocities, how many bars differ, and
+load) and every counted note. A deliberate level is explained in the song with
+`# balance-ok @<from>-<to> <track>: <reason>` (or `@<bar>` for one bar, or no `@` for the whole song).
 
 ## Sound effects
 
@@ -97,7 +105,7 @@ on each device. The page reads the `.song` and `.sfx` files and
 `notes.md` directly from the folder on every request. Each song gets a cue card with its file name,
 title, style, key, tempo, bars, duration and layers; the same clash and off-chord numbers as
 `check:songs`; Play/Stop, a style selector, a bar loop with a **Seam** button, per-layer checkboxes,
-a position display, **Run balance**, and a notes box that saves a `## <file name>` section to
+a position display, **What to fix** (the output of `toneweft check <song>`), and a notes box that saves a `## <file name>` section to
 `notes.md`. Each `.sfx` file gets a card with a button per sound and a `×8` repeat button that shows
 `played k/8`. It watches the folder and reloads a changed card, keeping a playing song's position,
 loop and layer volumes. It is a review tool, not an editor.
@@ -115,7 +123,7 @@ npm run patch-levels -- --write
 npm run patch-levels -- ambient
 ```
 
-It plays every bank instrument's audition phrase through the balance check and prints its playing
+It plays every bank instrument's audition phrase through the engine and prints its playing
 loudness at `vol=1`, loudest first within each family, with the styles that list it. The number is
 measured before the style's effects, so it holds in every style. Use it to set a track's starting
 `vol`: two patches that differ by d LU need volumes in the ratio 10^(d/20), so a patch 6 LU quieter
@@ -204,44 +212,15 @@ The headless browser always runs muted. Each check runs the browser on a fresh p
 folder and deletes it when the check ends, crashes, or is stopped. Each check also first deletes any
 profiles (`toneweft-browser-*`) that earlier runs left behind.
 
-- **balance:** the standard balance check. `npm run balance -- demo` (a song name or path, then
-  optionally a style, or `all` for every style in one run, and the bars per section, default 8)
-  starts its own Vite server on a free port, renders the whole song offline in headless Chromium
-  through the real engine with each track tapped separately, and prints every track's **playing
-  loudness** per section: BS.1770-4 gated loudness over the K-weighted signal (the BS.1770 filters
-  behind LUFS, a gentle high-pass that discounts deep bass and a +4 dB shelf above about 1.7 kHz,
-  then 400 ms blocks starting every 100 ms with the −70 LUFS absolute gate and the 10 LU relative
-  gate), so the silence between notes cannot bury a sparse part. Each cell is
-  `<playing loudness>/<K-weighted peak>` (and the plain RMS level below 150 Hz in brackets for bass
-  and drums); `—` means the track's playing loudness there is at or below −70. The lead of a section
-  is the loudest present lead-role track by playing loudness, and every pad, chords, arp, counter
-  and lead2 part with notes in the section is compared with it both ways: buried more than
-  `UNDER[role]` LU under it while playing (counter 7, lead2 12, pad 18, chords 19, arp 25: one LU
-  above the largest gap each role shows in an accepted mix, since a bright arp cuts through far
-  under the lead while a counter-line in the lead's range is masked much sooner), or too loud more
-  than `OVER` LU over it (4). Both were tuned with `BALANCE_GAPS=1` over the nine Drumline Radio
-  reference songs whose mixes were accepted after balancing (starlight-drive, sunliner,
-  velvet-freeway, signal-fire, dusk-over-dunmere, the-black-coach, the-gilded-hour, night-shift,
-  save-point). It still flags a bass more than 3 LU louder than the lead while both play (a
-  sparse lead's rests do not count against a held bass) and a bass low end more than 1 dB louder
-  than the kick's, then stops the server and browser.
-  A supporting part is checked in every section where it has notes, even when it is too quiet to
-  count as playing. A deliberate exception belongs in the song:
-  `# balance-ok @<from>-<to> <track>: <reason>` (or `@<bar>` for one bar, or no `@` for the whole
-  song) prints that flag under `Explained (balance-ok):` with its reason instead of under `Flags:`,
-  does not count against `BALANCE_STRICT`, and gets no volume suggestion. With `BALANCE_GAPS=1` it
-  prints one `gap <role> <track> bars <a>-<b> under <LU>` line per supporting track per section
-  where the supporting rule ran, which is how the numbers above were tuned. It skips the
-  bass-over-lead check when the lead is effectively silent in a section, so a resting intro or
-  bridge does not produce a false "bass over lead" flag. Under the flags it suggests a `vol=` for
-  each flagged track that clears its worst flag with 2 dB to spare (in a remix it suggests
-  `vol.<style>=`, which changes the track in that style only). When a track's flags are confined to
-  fewer than half the sections it plays in, it names those bars and says to change its velocities
-  there instead of its volume. About 45 seconds for a 4-minute song; no seeking, so held notes are
-  measured too. Set `BALANCE_STRICT=1` to make any flag exit nonzero. Each render has a deadline
-  (`BALANCE_TIMEOUT`, in seconds, default 180): if the browser hangs or fails, it is stopped and the
-  render starts again in a fresh one, up to `BALANCE_TRIES` times in all (default 3), so a hung
-  browser costs minutes instead of stalling the check.
+- **track-levels:** `measureTracks()`, which renders a song offline through the real engine with each track
+  tapped separately, for `toneweft check <song>` and `patch-levels`. **Playing loudness** is BS.1770-4 gated
+  loudness over the K-weighted signal (the filters behind LUFS, a gentle high-pass that discounts deep bass
+  and a +4 dB shelf above about 1.7 kHz, then 400 ms blocks starting every 100 ms with the −70 LUFS absolute
+  gate and the 10 LU relative gate), so the silence between notes cannot bury a sparse part. About 45 seconds
+  for a 4-minute song. Each render has a deadline (`RENDER_TIMEOUT`, in seconds, default 180): if the browser
+  hangs or fails, the render starts again in a fresh one, three times in all. The limits are in
+  `tools/check/levels.ts`, each with the songs it was tuned on: a counter line may play 7 LU under the lead,
+  lead2 12, a pad 18, chords 19 and an arp 25, and nothing more than 4 over it (3 for the bass).
 - **late:** seeks and changes styles while playing and checks that every note is booked ahead of
   time (`late` 0, `min` above 0). A note booked for the past starts without its attack and clicks:
   `npm run check:late`.
@@ -285,7 +264,7 @@ profiles (`toneweft-browser-*`) that earlier runs left behind.
 - **timbre:** renders one note per patch offline and counts its strong harmonics, to catch a lead
   that will sound like a flute (one to three harmonics is a near-sine):
   `npm run timbre -- synthwave saw-lead` (style, patches, optional MIDI note).
-- **patch-levels:** plays every bank instrument's audition phrase through the balance check and
+- **patch-levels:** plays every bank instrument's audition phrase through the engine and
   prints its playing loudness at `vol=1`, or writes the docs table and the library's
   `PATCH_LOUDNESS` data with `--write`: `npm run patch-levels -- --write` (default style Studio;
   name another style to measure there). See [Patch loudness](#patch-loudness).

@@ -75,7 +75,7 @@ try {
       const { parseSong } = await import(${JSON.stringify(base + 'src/music/song.ts')});
       const { buildTimeline } = await import(${JSON.stringify(base + 'src/music/timing.ts')});
       const { Engine } = await import(${JSON.stringify(base + 'src/audio/engine.ts')});
-      const { songLoad } = await import(${JSON.stringify(base + 'tools/analysis/report.ts')});
+      const { songLoad } = await import(${JSON.stringify(base + 'tools/check/stats.ts')});
       const fixtures = ${JSON.stringify(fixtures)};
       const runs = ${options.runs};
       const TAIL_SECONDS = 2;

@@ -13,8 +13,8 @@ when the first 6 partials split across 3 unison strings (`LIVE_UNISON_PARTIALS` 
 each with its own sine and two fading stages, versus 1–5 native oscillators for a synth patch. The
 per-track voice bank removes the per-note node overhead, not that per-partial arithmetic. Ask with
 `patch.source` / `isMeasured(patch)`, budget with `patchLoad(patch, midi, velocity)`, and report a
-song with `npx toneweft report <song>` (mean and peak concurrent oscillators/partials, measured
-tracks, per-track load; `--budget N` exits 1 when peak exceeds N). The `source` column in
+song with `npx toneweft check <song> --detail` (mean and peak concurrent oscillators/partials, measured
+tracks, per-track load). The `source` column in
 [patch-levels.md](patch-levels.md) lists every bank patch's measured/synth/drums source.
 
 | Bank id | Instrument | Measured from | Licence | Match |
@@ -156,7 +156,7 @@ native envelope/filter chain).
 sources (`OSCILLATOR_BUDGET` in `src/audio/voices.ts`). Past it the quietest older notes fade out
 first; notes that start together are never cut, and drums are not counted. A measured note counts
 its live partials (up to 24–36), so five measured tracks can mean ~96 oscillators on average and a
-peak around 150 without reaching 200; `patchLoad` and `toneweft report` show that load before it
+peak around 150 without reaching 200; `patchLoad` and `toneweft check <song> --detail` show that load before it
 becomes crackle on a slow or DPC-heavy machine.
 
 **Checks.** `npm run check:measured-cpu` renders a dense piano score both ways and fails unless the

@@ -1,4 +1,2 @@
-export { runCheck } from './check';
-export type { CheckResult } from './check';
-export { runReport } from './report';
-export type { ReportResult } from './report';
+export { runCheck, checkSong } from './check';
+export type { CheckResult, SongCheckOptions } from './check';
