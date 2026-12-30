@@ -40,6 +40,7 @@ sound real (a shot, a door, glass, a step, a bell, thunder) copy the nearest mea
 write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
 
 - Smaller or further away: take dB off the lowest bands, or off the highest.
+- One bang, then one smooth fall: a band that rises again later is heard as an echo.
 - More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
 - A drier room: bring the last points of each band in. A bigger one: move them out.
 - A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.

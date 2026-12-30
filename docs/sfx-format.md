@@ -176,7 +176,8 @@ takes a second or more to die away, in every band at its own pace, and without t
 `band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
 
 Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone
-under the bang (`tone sine 130>48`), and a hard `squash`.
+under the bang (`tone sine 140>50`), and a light `squash`. Squash hard and the tail and any echo come up with the bang:
+if a gun sounds echoey, bring the later points of its bands down.
 
 To use one, copy its block. For a sound that isn't there, start from the nearest one. To measure a recording of
 your own, see `npm run measure -- effects` in the Toneweft repo

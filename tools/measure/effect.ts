@@ -44,7 +44,8 @@ function levels(signal: Float32Array, hertz: number): Float64Array {
   });
 }
 
-function levelAt(points: Points, ms: number): number {
+/** The level a line of points has at a moment. */
+export function levelAt(points: Points, ms: number): number {
   const next = points.findIndex(([at]) => at >= ms);
   if (next === 0) return points[0][1];
   if (next < 0) return points[points.length - 1][1];
