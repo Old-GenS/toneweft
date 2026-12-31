@@ -31,10 +31,11 @@ cp node_modules/toneweft/starter.sfx public/sounds.sfx
 | `neon-pursuit` | a battle or a chase | phase two |
 
 The first three are one gothic set; the others are a walk in five, a clockwork shop and a synth chase in seven. They are yours to
-change, rename or delete, and players download only the songs your game plays. The 20 sounds are `click`,
+change, rename or delete, and players download only the songs your game plays. The 23 sounds are `click`,
 `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`,
-`jump`, `land`, `explode`, `laser`, `boss`, `victory` and `defeat`. How to write your own:
-[sfx-format.md](sfx-format.md), which also lists 46 everyday and sci-fi sounds to copy, and [song-format.md](song-format.md) for songs.
+`jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`,
+`message`, `alarm` and `drop`. How to write your own:
+[sfx-format.md](sfx-format.md), which also lists 12 sci-fi sounds and 32 measured from real ones, and [song-format.md](song-format.md) for songs.
 
 ## 2. Play them
 

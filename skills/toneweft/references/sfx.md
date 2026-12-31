@@ -37,27 +37,34 @@ sfx click
 
 ## Ready sounds
 
-`node_modules/toneweft/starter.sfx` has 20 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
+Toneweft keeps measured sounds apart from written ones, as it does with instruments:
+
+- **Written** (`starter.sfx`, `library/sounds/scifi.sfx`): a few `tone` and `noise` lines each, short, light and easy to
+  change. Start here.
+- **Measured** (`library/sounds/measured.sfx`): rebuilt from recordings, 10 to 90 lines each. They ring several times as
+  long, drown a busy fight and can't be cut down to fit one. Only for a game that sounds real, chosen on purpose.
+
+`node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
-`boss`, `victory`, `defeat`. Copy it into the project and retune it.
+`boss`, `victory`, `defeat`, `message`, `alarm`, `drop`. Copy it into the project and
+retune it.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 32 more for shots, bells, daily life and the elements: `pistol`,
-`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
-`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`,
-`heavy-swing`, `shield-hit`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy only the blocks the game
-needs into its own file: a game keeps every sound of its file in memory.
+`node_modules/toneweft/library/sounds/scifi.sfx` has 12 for science fiction: `blaster`, `heavy-laser`, `charge-up`,
+`force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
+`sparks`.
 
-`node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
-`charge-up`, `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
-`red-alert`, `sparks`.
+`node_modules/toneweft/library/sounds/measured.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
+`rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
+`church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
+only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
 
 A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
 voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
-Most of these, and `explode`, are measured from real recordings: long blocks of `band` lines. For anything meant to
-sound real, in a game that sounds real (a shot, a door, glass, a step, a bell, thunder) copy the nearest measured block and change it; don't
-write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
+Only in a game that sounds real, take a shot, a door, glass, a step, a bell or thunder from the
+measured file, whole. In any other game write the sound in two or three lines, like the ones it has. For a game
+that sounds real:
 
 - Smaller or further away: take dB off the lowest bands, or off the highest.
 - One bang, then one smooth fall: a band that rises again later is heard as an echo.

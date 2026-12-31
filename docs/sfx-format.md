@@ -170,37 +170,42 @@ When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets
 ## Does it fit the game?
 
 `npx toneweft sfx <file.sfx>` holds every new or changed sound against the file's last git commit, and fails with
-`DOES NOT FIT` when one rings much longer, is much heavier, or never stops in a busy fight. A new sound is held against
-the usual length of the game's sounds. `--against <commit | file.sfx>` compares with something else, such as `main`.
+`DOES NOT FIT` when one rings much longer, is much heavier, or never stops in a busy fight. A measured sound in place
+of a written one is refused too. A new sound only gets a `NOTE`, if it is long or measured in a game whose sounds are not. `--against <commit | file.sfx>` compares with something else, such as `main`.
 
 It can't tell whether a sound is good. It catches the ones that are out of place before anyone has to listen: realistic
 sounds can be no louder than the short ones they replace and still drown a fight, because they ring several times as long.
 So change one sound at a time, and hear it in the game.
 
-## Starter bank
+## Ready sounds: written and measured
 
-`node_modules/toneweft/starter.sfx` has 20 common game sounds (`click`, `hover`, `confirm`, `back`, `error`,
+Toneweft keeps measured sounds apart from written ones, as it does with instruments:
+
+- **Written** (`starter.sfx`, `library/sounds/scifi.sfx`): a few `tone` and `noise` lines each, short, light and easy to
+  change. Start here.
+- **Measured** (`library/sounds/measured.sfx`): rebuilt from recordings, 10 to 90 lines each. They ring several times as
+  long, drown a busy fight and can't be cut down to fit one. Only for a game that sounds real, chosen on purpose.
+
+`node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
-`boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
-blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
+`boss`, `victory`, `defeat`, `message`, `alarm`, `drop`. Copy it into your game and change it: replace names, retune
+layers or add new blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 32 more for shots, bells, daily life and the elements: `pistol`,
-`shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
-`school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`,
-`heavy-swing`, `shield-hit`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy only the blocks the game
-needs into its own file: a game keeps every sound of its file in memory.
+`node_modules/toneweft/library/sounds/scifi.sfx` has 12 for science fiction: `blaster`, `heavy-laser`, `charge-up`,
+`force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
+`sparks`.
 
-`node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
-`charge-up`, `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
-`red-alert`, `sparks`. `rail-gun` and `airlock` are a real railgun and a train door, with layers written by hand
-on top.
+`node_modules/toneweft/library/sounds/measured.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
+`rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
+`church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
+`switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
+only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
 
 ## Real sounds
 
 A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
 takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
-30 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
+the sounds in `measured.sfx` are rebuilt from recordings in the public domain:
 `band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
 
 Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone

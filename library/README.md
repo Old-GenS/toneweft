@@ -7,8 +7,8 @@ library will become its own package if it grows.
 | Folder | What it holds |
 | --- | --- |
 | `pieces/` | One `<name>.song` per piece, with its labels in `<name>.json`. |
-| `sounds/` | `everyday.sfx`: shots, bells and daily life, to copy one block at a time. Most are measured from recordings (`npm run measure -- effects`): never edit those by hand here. |
-| | `scifi.sfx`: weapons, shields and ship sounds. Mostly written by hand; the lines under `# Measured from` are not. |
+| `sounds/` | `scifi.sfx`: weapons, force fields and ship sounds, written by hand. |
+| | `measured.sfx`: every sound measured from a recording (`npm run measure -- effects`), and no other. Never edit those by hand here. |
 | `sets/` | Lists of pieces that go well together. A set holds no music. |
 | `vocabulary.json` | The words the `use` and `mood` labels may use. |
 

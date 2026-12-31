@@ -43,7 +43,7 @@ try {
   const base = new URL(server.url).pathname;
   const result = await browser.ev(`(async () => {
     try {
-      const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
+      const { isMeasuredSound, parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
       const { Sfx } = await import(${JSON.stringify(base + 'src/game/sfx.ts')});
       const parsed = parseSfx(${JSON.stringify(text)});
       if (!parsed.ok) return { errors: parsed.errors };
@@ -73,6 +73,7 @@ try {
         return {
           name: sound.name,
           text: layersOf(sound),
+          measured: isMeasuredSound(sound),
           ring: (once.findLastIndex((power) => power > most / 100) + 1) / 100,
           weight: 10 * Math.log10(once.reduce((sum, power) => sum + power, 0) / 100 + 1e-12),
           fill: fight.filter((power) => power > most / 16).length / fight.length,
@@ -167,6 +168,7 @@ try {
         const burst = stats(await spam.startRendering());
         rows.push({
           name: sound.name,
+          source: isMeasuredSound(sound) ? 'measured' : 'written',
           length: single.length,
           hit: hitOf(once),
           late,
@@ -199,10 +201,10 @@ try {
       ].filter(Boolean).join(','),
     }));
     const db = (value) => (value <= -120 ? '-120.0' : value.toFixed(1));
-    console.log('name                 length   hit    peak  loudness  spam-peak  played  flags');
+    console.log('name                 source   length   hit    peak  loudness  spam-peak  played  flags');
     for (const row of rows) {
       console.log(
-        `${row.name.padEnd(20)} ${row.length.toFixed(2).padStart(6)} ${row.hit.toFixed(0).padStart(5)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
+        `${row.name.padEnd(20)} ${row.source.padEnd(8)} ${row.length.toFixed(2).padStart(6)} ${row.hit.toFixed(0).padStart(5)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
       );
     }
     if (rows.length > 0) {
@@ -219,6 +221,7 @@ try {
     if (changed.length > 0) {
       console.log(`\nchanged since ${against ?? 'the last commit'}: ${changed.map(({ name, isNew }) => (isNew ? `${name} (new)` : name)).join(', ')}`);
       for (const { name, why } of wrong) console.log(`DOES NOT FIT  ${name}: ${why.join(', ')}`);
+      for (const { name, note } of changed) if (note.length > 0) console.log(`NOTE  ${name}: ${note.join(', ')}. Hear it in the game.`);
       if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight. Cutting a long recording short does not make it fit.');
       if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
     }

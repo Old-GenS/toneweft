@@ -140,6 +140,7 @@ describe('starter bank', () => {
       'coin', 'pickup',
       'jump', 'land', 'explode', 'laser', 'boss',
       'victory', 'defeat',
+      'message', 'alarm', 'drop',
     ]);
   });
 

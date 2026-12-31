@@ -34,6 +34,11 @@ export interface SfxSound {
   length: number;
 }
 
+/** Whether a sound is rebuilt from a recording, as `isMeasured()` says of an instrument; the rest are written by hand. */
+export function isMeasuredSound(sound: Pick<SfxSound, 'layers'>): boolean {
+  return sound.layers.some((layer) => layer.kind === 'band');
+}
+
 export interface SfxBank {
   sounds: SfxSound[];
 }
