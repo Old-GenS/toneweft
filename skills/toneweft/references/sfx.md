@@ -107,4 +107,6 @@ that sounds real:
   matched without guessing.
 - Build stingers and pickups with `notes` and `step`; build impacts and whooshes with `noise` and a
   frequency glide.
+- Shape a sound with what instruments have: `lowpass` with `sweep` for a snap, `decay` and `sustain` for a hit over a body,
+  `drive` for grit, `fm` for metal. Most sounds need none of them.
 - A long sound (over 3 s) is flagged. Boss or ambience beds belong in music, not in one-shot SFX.

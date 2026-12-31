@@ -235,3 +235,30 @@ describe('hold and lowpass', () => {
     expect(errors('sfx a\n  tone sine 440 dur=1 vol=0.1 q=3')).toEqual(["line 2: unknown option 'q'"]);
   });
 });
+
+describe('drive, fm, sweep, decay and sustain', () => {
+  const layers = (line: string) => bank(`sfx a\n  ${line}`).sounds[0].layers;
+
+  it('reads each, and leaves them off by default', () => {
+    expect(layers('tone sine 440 dur=1 vol=0.1 drive=0.5 fm=1.4:5>0')[0]).toMatchObject({ drive: 0.5, fm: { ratio: 1.4, from: 5, to: 0 } });
+    expect(layers('notes sine C5 E5 dur=1 vol=0.1 fm=2:3')[1].fm).toEqual({ ratio: 2, from: 3, to: 3 });
+    expect(layers('tone sawtooth 110 dur=1 vol=0.1 lowpass=2000>200 sweep=0.1')[0].sweep).toBe(0.1);
+    expect(layers('noise bandpass 900>200 dur=1 vol=0.1 sweep=0.1 drive=0.3')[0]).toMatchObject({ sweep: 0.1, drive: 0.3 });
+    expect(layers('tone sine 440 dur=1 vol=0.1 decay=0.1 sustain=0.3 hold=0.5')[0]).toMatchObject({ decay: 0.1, sustain: 0.3, hold: 0.5 });
+    const plain = layers('tone sine 440 dur=1 vol=0.1')[0];
+    expect(plain).toMatchObject({ drive: 0, decay: 0, sustain: 1 });
+    expect([plain.fm, plain.sweep]).toEqual([undefined, undefined]);
+  });
+
+  it.each([
+    ['tone sine 440 dur=1 vol=0.1 fm=2', "'fm' needs <ratio>:<index>"],
+    ['tone sine 440 dur=1 vol=0.1 fm=2:30', "'fm' needs <ratio>:<index>"],
+    ['noise lowpass 440 dur=1 vol=0.1 fm=2:3', "unknown option 'fm'"],
+    ['tone sine 440 dur=1 vol=0.1 sweep=0.1', "unknown option 'sweep'"],
+    ['tone sine 440 dur=1 vol=0.1 drive=2', "'drive' must be"],
+    ['tone sine 440 dur=1 vol=0.1 sustain=0.5', "'decay' and 'sustain' go together"],
+    ['tone sine 440 dur=1 vol=0.1 sustain=0.5 decay=1', "'decay' must end before 'dur'"],
+  ])('refuses %s', (line, says) => {
+    expect(errors(`sfx a\n  ${line}`)).toEqual([expect.stringContaining(says)]);
+  });
+});

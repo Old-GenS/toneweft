@@ -103,6 +103,39 @@ try {
         return { check: 'types', pass, results };
       }
 
+      // Each control does what it says, measured on a rendered sound.
+      async function controls() {
+        const wave = async (layer) => {
+          const ctx = new OfflineAudioContext(1, 44100, 44100);
+          const rendered = new Map();
+          await new Sfx(ctx, { destination: ctx.destination }).load(bank('sfx a\\n  ' + layer + '\\n'), rendered);
+          return rendered.get('a').getChannelData(0);
+        };
+        const level = (data, from, to) => Math.sqrt(data.slice(from * 44100, to * 44100).reduce((sum, x) => sum + x * x, 0) / ((to - from) * 44100));
+        // How much of a stretch is at one frequency.
+        const at = (data, hz, from) => {
+          let re = 0, im = 0;
+          for (let i = 0; i < 8820; i += 1) { const x = data[Math.round(from * 44100) + i], a = 2 * Math.PI * hz * i / 44100; re += x * Math.cos(a); im += x * Math.sin(a); }
+          return Math.hypot(re, im) / 4410;
+        };
+        const base = 'dur=0.9 vol=0.4 hold=0.8';
+        const sine = await wave('tone sine 200 ' + base), driven = await wave('tone sine 200 drive=0.5 ' + base);
+        const metal = await wave('tone sine 200 fm=3.5:2>0 ' + base);
+        const slow = await wave('tone sawtooth 200 lowpass=8000>200 ' + base), fast = await wave('tone sawtooth 200 lowpass=8000>200 sweep=0.05 ' + base);
+        const fall = await wave('tone sine 200 dur=0.9 vol=0.4 decay=0.1 sustain=0.25 hold=0.5');
+        const noise = await wave('noise bandpass 800 ' + base), gritty = await wave('noise bandpass 800 drive=0.5 ' + base);
+        const result = {
+          driveAddsOvertone: at(driven, 600, 0.2) / at(sine, 200, 0.2),
+          fmAddsSideTone: at(metal, 900, 0.02), fmLeaves: at(metal, 900, 0.65),
+          sweepCloses: at(fast, 2000, 0.1) / at(slow, 2000, 0.1),
+          sustain: level(fall, 0.3, 0.5) / level(sine, 0.3, 0.5),
+          noiseLevel: level(gritty, 0.1, 0.7) / level(noise, 0.1, 0.7),
+        };
+        const pass = result.driveAddsOvertone > 0.1 && result.fmAddsSideTone > 0.05 && result.fmLeaves < result.fmAddsSideTone / 5 &&
+          result.sweepCloses < 0.2 && Math.abs(result.sustain - 0.25) < 0.01 && result.noiseLevel > 0.3 && result.noiseLevel <= 1;
+        return { check: 'controls', pass, ...result };
+      }
+
       // A tone shorter than its attack must peak and fade inside its length, not hold at full level.
       async function shortAttack() {
         const results = [];
@@ -200,7 +233,7 @@ try {
         };
       }
 
-      window.__checks = { names, output, limits, types, shortAttack, silent, badTimes, vary, dispose, load };
+      window.__checks = { names, output, limits, types, controls, shortAttack, silent, badTimes, vary, dispose, load };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -209,7 +242,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['names', 'output', 'limits', 'types', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
+  for (const name of ['names', 'output', 'limits', 'types', 'controls', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

@@ -2,8 +2,9 @@
 // costs one buffer source and no reverb runs in the game: a live one cost more than everything else
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb. A shipped game
 // plays baked files and never downloads this: only live-sounds.ts, on demand, and the bake import it.
+import { driveMakeup, driveNode } from '../drive';
 import { BAND_Q, bandGain, bandNoise, squashed } from '../sfx/band';
-import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
+import type { Range, SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 import { SfxPlayer, TAIL } from './sfx-player';
 
 export interface SfxOptions {
@@ -85,6 +86,7 @@ export class Sfx extends SfxPlayer<SfxSound> {
     const s = t + layer.at;
     const end = s + layer.dur;
     const stop = end + TAIL;
+    const swept = Math.min(end, s + (layer.sweep ?? layer.dur));
     const gain = ctx.createGain();
     const nodes: AudioNode[] = [gain];
     let source: AudioScheduledSourceNode;
@@ -93,12 +95,14 @@ export class Sfx extends SfxPlayer<SfxSound> {
       const osc = ctx.createOscillator();
       osc.type = layer.wave ?? 'sine';
       glide(osc.frequency, layer, pitchMul, s, end, 20);
-      if (layer.lowpass) {
-        const filter = this.filter('lowpass', layer.q, layer.lowpass, pitchMul, s, end);
-        osc.connect(filter).connect(gain);
-        nodes.push(filter);
-      } else osc.connect(gain);
+      // As in a music instrument: the wave, then its distortion, then the filter that takes the edge off.
+      let node: AudioNode = osc;
+      if (layer.drive > 0) nodes.push(node = node.connect(driveNode(ctx, layer.drive)));
+      if (layer.lowpass) nodes.push(node = node.connect(this.filter('lowpass', layer.q, layer.lowpass, pitchMul, s, swept)));
+      node.connect(gain);
       nodes.push(osc, ...this.wobble(layer, osc.detune, s, pitchMul));
+      const { fm, from, to } = layer;
+      if (fm) nodes.push(...this.shake(osc.frequency, { from: from * fm.ratio, to: to * fm.ratio }, { from: from * fm.from, to: to * fm.to }, pitchMul, s, layer.dur));
       source = osc;
     } else {
       const noise = ctx.createBufferSource();
@@ -117,11 +121,18 @@ export class Sfx extends SfxPlayer<SfxSound> {
       let node: AudioNode = noise;
       // A band goes through its filter twice.
       for (let i = layer.points ? 0 : 1; i < 2; i += 1) {
-        const filter = this.filter(layer.filter ?? 'bandpass', layer.points ? BAND_Q : layer.q, layer, pitchMul, s, end);
+        const filter = this.filter(layer.filter ?? 'bandpass', layer.points ? BAND_Q : layer.q, layer, pitchMul, s, swept);
         nodes.push(node, ...this.wobble(layer, filter.detune, s, pitchMul));
         node = node.connect(filter);
       }
       nodes.push(node);
+      if (layer.drive > 0) {
+        // Filtered noise is quiet, and drive would make it much louder.
+        const level = ctx.createGain();
+        level.gain.value = driveMakeup(layer.drive);
+        nodes.push(node = node.connect(driveNode(ctx, layer.drive)));
+        nodes.push(node = node.connect(level));
+      }
       node.connect(gain);
       source = noise;
     }
@@ -142,7 +153,8 @@ export class Sfx extends SfxPlayer<SfxSound> {
       gain.gain.setValueAtTime(0.0001, s);
       if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
       else gain.gain.setValueAtTime(peak, s);
-      if (layer.hold > 0) gain.gain.setValueAtTime(peak, s + attack + layer.hold);
+      if (layer.decay > 0) gain.gain.exponentialRampToValueAtTime(peak * layer.sustain, s + attack + layer.decay);
+      if (layer.hold > 0) gain.gain.setValueAtTime(peak * layer.sustain, s + attack + layer.decay + layer.hold);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
     }
 
@@ -160,7 +172,7 @@ export class Sfx extends SfxPlayer<SfxSound> {
     source.stop(stop);
   }
 
-  private filter(type: BiquadFilterType, q: number, cutoff: { from: number; to: number }, pitchMul: number, start: number, end: number): BiquadFilterNode {
+  private filter(type: BiquadFilterType, q: number, cutoff: Range, pitchMul: number, start: number, end: number): BiquadFilterNode {
     const filter = this.ctx.createBiquadFilter();
     filter.type = type;
     filter.Q.value = q;
@@ -171,19 +183,25 @@ export class Sfx extends SfxPlayer<SfxSound> {
   /** The oscillator that shakes a layer's pitch or filter, if it has a wobble. */
   private wobble({ wobble, dur }: SfxLayer, detune: AudioParam, start: number, pitchMul: number): AudioNode[] {
     if (!wobble) return [];
+    const cents = wobble.semitones * 100;
+    return this.shake(detune, wobble, { from: cents, to: cents }, pitchMul, start, dur, 1);
+  }
+
+  /** A sine that moves a value up and down, `rate` times a second and by `depth`, for `wobble` and `fm`. */
+  private shake(param: AudioParam, rate: Range, depth: Range, pitchMul: number, start: number, dur: number, depthMul = pitchMul): AudioNode[] {
     const osc = this.ctx.createOscillator();
-    glide(osc.frequency, wobble, pitchMul, start, start + dur, 0);
-    const depth = this.ctx.createGain();
-    depth.gain.value = wobble.semitones * 100;
-    osc.connect(depth).connect(detune);
+    glide(osc.frequency, rate, pitchMul, start, start + dur, 0);
+    const amount = this.ctx.createGain();
+    glide(amount.gain, depth, depthMul, start, start + dur, 0.01);
+    osc.connect(amount).connect(param);
     osc.start(start);
     osc.stop(start + dur + TAIL);
-    return [osc, depth];
+    return [osc, amount];
   }
 }
 
 /** Sets a frequency at `start`, and glides it to its last by `end`, no lower than `lowest`. */
-function glide(param: AudioParam, { from, to }: { from: number; to: number }, pitchMul: number, start: number, end: number, lowest: number): void {
+function glide(param: AudioParam, { from, to }: Range, pitchMul: number, start: number, end: number, lowest: number): void {
   param.setValueAtTime(from * pitchMul, start);
   if (to !== from) param.exponentialRampToValueAtTime(Math.max(lowest, to * pitchMul), end);
 }

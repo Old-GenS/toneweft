@@ -73,17 +73,17 @@ an error.
 
 ## Layers
 
-### `tone <wave> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [attack=<s>] [hold=<s>] [lowpass=<l>] [q=<n>] [verb=<v>] [wobble=<w>]`
+### `tone <wave> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [lowpass=<l>] [<option>...]`
 
 An oscillator layer. `wave` is `sine`, `triangle`, `square` or `sawtooth`. The optional `a>b` form
 is an exponential glide from `a` to `b` over the layer's `dur`.
 
-### `noise <filter> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [attack=<s>] [hold=<s>] [q=<n>] [verb=<v>] [wobble=<w>]`
+### `noise <filter> <freq>[><freq>] dur=<s> vol=<v> [at=<s>] [<option>...]`
 
 A filtered white-noise layer. `filter` is `lowpass`, `highpass` or `bandpass`; the frequency is its
 cutoff. `q` is the filter Q. The optional `a>b` form glides the cutoff over `dur`.
 
-### `notes <wave> <note> <note>... dur=<s> vol=<v> [step=<s>] [glide=<ratio>] [at=<s>] [attack=<s>] [hold=<s>] [lowpass=<l>] [q=<n>] [verb=<v>] [wobble=<w>]`
+### `notes <wave> <note> <note>... dur=<s> vol=<v> [step=<s>] [glide=<ratio>] [at=<s>] [lowpass=<l>] [<option>...]`
 
 Expands to one tone layer per note. The i-th note starts at `at + i*step` and, when `glide` is
 present and not 1, glides from its frequency to `frequency*glide` over `dur`. With no `glide` the
@@ -119,14 +119,18 @@ parser as songs. A glide's end frequency is also range-checked.
 | `at` | all layers | `0` | 0 to 5 seconds |
 | `attack` | all layers | `0.01` for `tone`/`notes`, `0` for `noise` | 0 to 1 second |
 | `verb` | all layers | `0` | 0 to 1 |
-| `hold` | all layers | `0` | 0 to 5 seconds; `attack` + `hold` must be shorter than `dur` |
+| `decay`, `sustain` | all layers | no fall | up to 5 seconds, and more than 0 up to 1; used together |
+| `hold` | all layers | `0` | 0 to 5 seconds; `attack` + `decay` + `hold` must be shorter than `dur` |
 | `lowpass` | `tone`, `notes` | no filter | `<freq>[><freq>]`, 20 to 20000 Hz |
 | `q` | `noise`; `tone` and `notes` with `lowpass` | `1` | 0.0001 to 30 |
+| `sweep` | `noise`; `tone` and `notes` with `lowpass` | the whole `dur` | up to 5 seconds |
+| `drive` | all layers | `0` | 0 to 1 |
+| `fm` | `tone`, `notes` | none | `<ratio>:<index>[><index>]`, 0.05 to 20 and up to 20 |
 | `step` | `notes` | `0` | 0 to 2 seconds |
 | `glide` | `notes` | no glide | 0.05 to 20 |
 | `wobble` | all layers | none | `<hz>:<semitones>`, 0.1 to 2000 Hz and up to 24 semitones |
 
-Frequencies, including a glide's end frequency, must be 20 to 20000 Hz. An option that does not
+"All layers" leaves out `band`, which takes no options. Frequencies, including a glide's end frequency, must be 20 to 20000 Hz. An option that does not
 apply to a layer is an unknown option, and the same option twice on one line is a duplicate.
 
 ### `hold=<s>`
@@ -134,11 +138,32 @@ apply to a layer is an unknown option, and the same option twice on one line is 
 Keeps a layer at full level for that long after its attack, before it dies away in what is left of `dur`. Without it a
 layer starts dying at once. `dur` is still the whole length.
 
+### `decay=<s> sustain=<share>`
+
+A hard start over a quieter body: after its attack a layer falls to that share of `vol` in `decay` seconds, stays there
+for `hold`, and dies away in the rest of `dur`. `dur=0.8 decay=0.05 sustain=0.3 hold=0.4` hits, hums and fades over 0.35 s.
+
 ### `lowpass=<freq>[><freq>]`
 
 Takes the brightness off a tone, as the filter of a music instrument does. `lowpass=400` keeps a sawtooth dark.
 With two numbers it moves over the layer's `dur`, as a noise's filter does: `lowpass=2600>300` closes like a plucked
 string, `lowpass=200>1300` opens like a horn. `q` makes the edge ring.
+
+### `sweep=<s>`
+
+How long a filter takes to get from its first frequency to its second, when that is quicker than the layer:
+`lowpass=4000>300 sweep=0.06` snaps shut and leaves the dark tone ringing.
+
+### `drive=<amount>`
+
+Distortion, the same as a music instrument's: a little (`0.1`) adds grit, a lot (`0.6`) growls. It comes before a tone's
+`lowpass`, which can take its harsh edge off again.
+
+### `fm=<ratio>:<index>[><index>]`
+
+Makes a tone metallic, as FM instruments do. `ratio` is where the added tones lie: whole numbers sound like one richer note,
+others (`1.4`, `3.5`) like metal or a bell. `index` is how much; with two numbers it moves over the layer, so
+`fm=1.4:4>0` strikes bright and rings out pure.
 
 ### `wobble=<hz>[><hz>]:<semitones>`
 
@@ -190,7 +215,7 @@ returns `true`. A `when` that is negative or not a finite number drops the play 
 
 For each `tone`, `notes` and `noise` layer at start `s = t + at`, the gain starts at `0.0001`. If `attack > 0` it ramps linearly
 to `vol` over `attack` (over half of `dur` when `attack` is not shorter than `dur`); otherwise it is
-set to `vol` at `s`. It stays there for `hold`, then ramps exponentially back to
+set to `vol` at `s`. With `decay` it falls exponentially to `vol * sustain`. It stays there for `hold`, then ramps exponentially back to
 `0.0001` at `s + dur`, and the source stops at `s + dur + 0.05`.
 
 A tone sets its oscillator frequency to `from` at `s`, and if `to` differs, ramps exponentially to

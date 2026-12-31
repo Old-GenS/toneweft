@@ -697,6 +697,16 @@ recordings into the `band` layer, as text, like the measured instruments. The gu
 bangs also get a low tone and `squash`. Since 2026-12-31 a layer can hold its level (`hold`) and a tone can be filtered
 (`lowpass`), so steady tones such as a car horn no longer need a recording.
 
+### Sound types and the rest of the controls (2026-12-31)
+
+EmberSwarm's trouble was how its sounds were used, not the sounds: each had only a limit of its own, so eleven attacks could
+pile up and nothing made room for danger. Sounds now have a `type` with a shared cap and an optional duck, as in other game
+audio tools. The music duck and this one are the same `Ducker`.
+
+Tones and noises also got the controls instruments have: `drive` (the same code, now in `src/drive.ts`), `fm`, `sweep`, and
+`decay` with `sustain`. FM and `wobble` share one oscillator inside `Sfx`; the synth's version also handles bends and
+velocity, which sounds don't have. Left out: chorus, formants, delay sends and delayed vibrato, until a sound needs one.
+
 ### Player
 
 `Sfx` is constructed with the host's `BaseAudioContext`, a destination and optionally a reverb node
