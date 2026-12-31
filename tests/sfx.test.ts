@@ -193,3 +193,33 @@ describe('band layers', () => {
     expect(errors(`sfx thud\n  ${line}`).join()).toContain(says);
   });
 });
+
+describe('hold and lowpass', () => {
+  const layers = (line: string) => bank(`sfx a\n  ${line}`).sounds[0].layers;
+
+  it('holds a tone, every note of a run, or a noise', () => {
+    expect(layers('tone sine 440 dur=1 vol=0.1 hold=0.5')[0].hold).toBe(0.5);
+    expect(layers('noise bandpass 900 dur=1 vol=0.1 hold=0.5')[0].hold).toBe(0.5);
+    expect(layers('notes sine C5 E5 dur=1 vol=0.1 hold=0.5').map((layer) => layer.hold)).toEqual([0.5, 0.5]);
+    expect(layers('tone sine 440 dur=1 vol=0.1')[0].hold).toBe(0);
+  });
+
+  it('refuses a hold that leaves no time to die away', () => {
+    expect(errors('sfx a\n  tone sine 440 dur=1 vol=0.1 attack=0.5 hold=0.5')).toEqual([expect.stringMatching(/^line 2: 'hold' must end/)]);
+  });
+
+  it('filters a tone, still or moving', () => {
+    expect(layers('tone sawtooth 110 dur=1 vol=0.1 lowpass=400 q=3')[0]).toMatchObject({ lowpass: { from: 400, to: 400 }, q: 3 });
+    expect(layers('notes sawtooth D4 A4 dur=1 vol=0.1 lowpass=2000>300')[1].lowpass).toEqual({ from: 2000, to: 300 });
+    expect(layers('tone sawtooth 110 dur=1 vol=0.1')[0].lowpass).toBeUndefined();
+  });
+
+  it.each(['10', 'x', '400>', '400>300>200', '400:0.1'])('refuses lowpass=%s', (value) => {
+    expect(errors(`sfx a\n  tone sine 440 dur=1 vol=0.1 lowpass=${value}`)).toEqual([expect.stringMatching(/^line 2: /)]);
+  });
+
+  it('refuses a filter on noise, which has its own, and q on a tone without one', () => {
+    expect(errors('sfx a\n  noise bandpass 900 dur=1 vol=0.1 lowpass=400')).toEqual(["line 2: unknown option 'lowpass'"]);
+    expect(errors('sfx a\n  tone sine 440 dur=1 vol=0.1 q=3')).toEqual(["line 2: unknown option 'q'"]);
+  });
+});

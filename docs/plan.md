@@ -386,7 +386,7 @@ is the better long-term design.
 - section markers and `jumpTo`
 - crossfade between songs
 - stems/mute/solo
-- a small SFX API (probably separate from the music engine)
+- a small SFX API (done, section 17)
 - render/authoring tool built on the same core
 
 ## 10. Emberfall integration plan
@@ -653,8 +653,20 @@ pass it) plus `references/composing.md` and `references/integration.md`. It poin
 ## 17. Sound effects
 
 Toneweft now owns one-shot synthesized sound effects as well as music. They use a separate plain-text
-`.sfx` format and a separate `Sfx` player; nothing in the music `Engine`, the song format or the
-song scheduler changes.
+`.sfx` format and their own `Sfx` player, but the same building blocks as music
+([one engine](#one-engine-2026-12-31)).
+
+### One engine (2026-12-31)
+
+What went wrong: sound effects got their own small system, without the controls music instruments have (a held level, a
+filter on a tone, drive and so on). Sounds rebuilt from recordings had no controls on top either, so fitting them to
+EmberSwarm meant pitching, muffling and cutting them. They rang 2 to 5 times as long as the sounds they replaced, and
+several changed at once before anyone had heard them in a fight. Then checks and settings were piled on top to manage
+that, instead of taking them out.
+
+Decided: music and sound effects are one engine with shared controls, simple by default. A sound effect stays a few lines
+of text, and gets a music control only when it needs one. The rules are in [AGENTS.md](../AGENTS.md), under "One way to do
+each thing" and "One copy of everything".
 
 ### Format
 
@@ -676,8 +688,8 @@ options, duplicates, layering before a sound and empty files. The full format is
 The first everyday sounds were written by hand and heard as poor, the gunshots most of all. Recordings showed why: the
 pistol lasted 0.13 s against 0.6 to 1.5 s for a real one, with no tail. Real sounds are now measured from public-domain
 recordings into the `band` layer, as text, like the measured instruments. The guns were then heard as short of bass and body, so
-bangs also get a low tone and `squash`. Steady tones (a car horn, a siren) are
-still missing: a `tone` can't hold its level.
+bangs also get a low tone and `squash`. Since 2026-12-31 a layer can hold its level (`hold`) and a tone can be filtered
+(`lowpass`), so steady tones such as a car horn no longer need a recording.
 
 ### Player
 
@@ -704,7 +716,7 @@ sounding one. `dispose()` stops every voice and leaves the context open.
 
 - **Separate `.sfx` format:** an SFX bank is not a song. It has no tempo, bars, tracks or style, so
   reusing the song parser would add unrelated concepts and break the song grammar.
-- **Separate `Sfx` class:** effects need their own voices, limits and lifecycle. A game routes `Sfx`
+- **Separate `Sfx` class:** effects need their own voices, limits and lifecycle, not their own kind of sound. A game routes `Sfx`
   to its SFX bus and can dispose or reload it without touching music playback.
 - **Drop, do not steal:** a sound that hits `limit` is dropped. Stealing a voice would cut off an
   impact mid-envelope and add a click; dropping keeps the already-scheduled sound clean.

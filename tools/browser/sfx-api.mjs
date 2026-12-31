@@ -39,7 +39,7 @@ try {
         const ctx = new OfflineAudioContext(1, 4410, 44100);
         const sfx = new Sfx(ctx, { destination: ctx.destination });
         sfx.load(bank(demoText));
-        const names = sfx.names;
+        const names = ['hit', 'crit', 'heal', 'click', 'boss', 'levelup'].filter((name) => sfx.play(name));
         let missingThrew = false;
         let missing;
         try {
@@ -49,9 +49,6 @@ try {
         }
         const pass =
           names.length === 6 &&
-          names.join(',') === 'hit,crit,heal,click,boss,levelup' &&
-          sfx.has('hit') === true &&
-          sfx.has('nope') === false &&
           missing === false &&
           missingThrew === false;
         return { check: 'names', pass, names, missing, missingThrew };
@@ -157,8 +154,7 @@ try {
         const after = sfx.play('hit');
         const result = {
           check: 'dispose',
-          pass: sfx.disposed === true && after === false && ctx.state !== 'closed',
-          disposed: sfx.disposed,
+          pass: after === false && ctx.state !== 'closed',
           after,
           state: ctx.state,
         };
@@ -170,14 +166,16 @@ try {
         const ctx = new OfflineAudioContext(1, 4410, 44100);
         const sfx = new Sfx(ctx, { destination: ctx.destination });
         sfx.load(bank(demoText));
-        const before = sfx.names.join(',');
+        const before = sfx.play('hit');
         sfx.load(bank('sfx other\\n  tone sine 330 dur=0.1 vol=0.1\\n'));
-        const after = sfx.names;
+        const after = sfx.play('hit');
+        const other = sfx.play('other');
         return {
           check: 'load',
-          pass: before === 'hit,crit,heal,click,boss,levelup' && after.length === 1 && after[0] === 'other',
+          pass: before === true && after === false && other === true,
           before,
           after,
+          other,
         };
       }
 

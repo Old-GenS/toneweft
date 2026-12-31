@@ -20,11 +20,6 @@ export interface SfxPlayOptions {
   when?: number;
 }
 
-interface AcceptedPlay {
-  start: number;
-  end: number;
-}
-
 interface Voice {
   source: AudioScheduledSourceNode;
   nodes: AudioNode[];
@@ -53,9 +48,9 @@ export class Sfx {
   private readonly random: () => number;
   private readonly noise: AudioBuffer;
   private bandNoise: AudioBuffer | null = null;
-  private bank: SfxBank = { sounds: [] };
+  private bank: SfxBank | null = null;
   private sounds = new Map<string, SfxSound>();
-  private limits = new Map<string, { last: number; plays: AcceptedPlay[] }>();
+  private limits = new Map<string, { last: number; ends: number[] }>();
   private voices = new Set<Voice>();
   private rendered = new Map<string, AudioBuffer>();
   private isDisposed = false;
@@ -105,14 +100,6 @@ export class Sfx {
     return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
 
-  has(name: string): boolean {
-    return this.sounds.has(name);
-  }
-
-  get names(): string[] {
-    return this.bank.sounds.map((sound) => sound.name);
-  }
-
   play(name: string, options: SfxPlayOptions = {}): boolean {
     if (this.isDisposed) return false;
     const sound = this.sounds.get(name);
@@ -145,13 +132,6 @@ export class Sfx {
       voice.source.stop();
       for (const node of voice.nodes) node.disconnect();
     }
-    this.voices.clear();
-    this.limits.clear();
-    this.rendered.clear();
-  }
-
-  get disposed(): boolean {
-    return this.isDisposed;
   }
 
   private variation(percent: number): number {
@@ -159,12 +139,12 @@ export class Sfx {
   }
 
   private accept(name: string, sound: SfxSound, t: number): boolean {
-    const limit = this.limits.get(name) ?? { last: -Infinity, plays: [] };
-    limit.plays = limit.plays.filter((play) => play.end > t);
+    const limit = this.limits.get(name) ?? { last: -Infinity, ends: [] };
+    limit.ends = limit.ends.filter((end) => end > t);
     if (t - limit.last < sound.gap) return false;
-    if (limit.plays.length >= sound.voices) return false;
+    if (limit.ends.length >= sound.voices) return false;
     limit.last = t;
-    limit.plays.push({ start: t, end: t + sound.length + TAIL });
+    limit.ends.push(t + sound.length + TAIL);
     this.limits.set(name, limit);
     return true;
   }
@@ -204,7 +184,11 @@ export class Sfx {
       const osc = ctx.createOscillator();
       osc.type = layer.wave ?? 'sine';
       glide(osc.frequency, layer, pitchMul, s, end, 20);
-      osc.connect(gain);
+      if (layer.lowpass) {
+        const filter = this.filter('lowpass', layer.q, layer.lowpass, pitchMul, s, end);
+        osc.connect(filter).connect(gain);
+        nodes.push(filter);
+      } else osc.connect(gain);
       nodes.push(osc, ...this.wobble(layer, osc.detune, s, pitchMul));
       source = osc;
     } else {
@@ -224,10 +208,7 @@ export class Sfx {
       let node: AudioNode = noise;
       // A band goes through its filter twice.
       for (let i = layer.points ? 0 : 1; i < 2; i += 1) {
-        const filter = ctx.createBiquadFilter();
-        filter.type = layer.filter ?? 'bandpass';
-        filter.Q.value = layer.points ? BAND_Q : layer.q;
-        glide(filter.frequency, layer, pitchMul, s, end, 40);
+        const filter = this.filter(layer.filter ?? 'bandpass', layer.points ? BAND_Q : layer.q, layer, pitchMul, s, end);
         nodes.push(node, ...this.wobble(layer, filter.detune, s, pitchMul));
         node = node.connect(filter);
       }
@@ -252,6 +233,7 @@ export class Sfx {
       gain.gain.setValueAtTime(0.0001, s);
       if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
       else gain.gain.setValueAtTime(peak, s);
+      if (layer.hold > 0) gain.gain.setValueAtTime(peak, s + attack + layer.hold);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
     }
 
@@ -267,6 +249,14 @@ export class Sfx {
     this.track({ source, nodes });
     source.start(s);
     source.stop(stop);
+  }
+
+  private filter(type: BiquadFilterType, q: number, cutoff: { from: number; to: number }, pitchMul: number, start: number, end: number): BiquadFilterNode {
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = q;
+    glide(filter.frequency, cutoff, pitchMul, start, end, 40);
+    return filter;
   }
 
   /** The oscillator that shakes a layer's pitch or filter, if it has a wobble. */
