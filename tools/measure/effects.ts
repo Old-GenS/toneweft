@@ -42,6 +42,8 @@ interface Bang {
   thump: { level: number; from: number; to: number; seconds: number };
   /** Milliseconds until it has fallen by 6, 12, 20, 30, 42 and 55 dB: one smooth fall, with the place's echoes taken out. */
   fall: [number, number, number, number, number, number];
+  /** dB over the sound's loudness that `squash` holds it under: 7 is dense, more is cleaner. */
+  headroom?: number;
   /** When each shot of a burst starts, in milliseconds. */
   shots?: number[];
 }
@@ -80,10 +82,9 @@ const SOURCES: Record<string, Source> = {
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
     bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
-  'rail-gun': { clip: 162260, by: 'qubodup', what: 'a US government railgun test', from: 2.85, seconds: 1.8, loudness: -15, points: 12,
-    bang: { bass: 3, thump: { level: 0.9, from: 110, to: 30, seconds: 0.8 }, fall: [110, 220, 400, 700, 1150, 1700] } },
-  airlock: { clip: 341200, by: 'Yoyodaman234', what: 'a train door closing with a hiss', from: 0.86, seconds: 1.5, loudness: -27, points: 12 },
-  sparks: { clip: 396240, by: 'weaveofkev', what: 'an arc welder', from: 1.55, seconds: 0.7, loudness: -25, points: 26 },
+  'rail-gun': { clip: 162260, by: 'qubodup', what: 'a US government railgun test', from: 2.85, seconds: 1.8, loudness: -17, points: 12,
+    bang: { bass: 0, thump: { level: 0.9, from: 110, to: 30, seconds: 0.8 }, headroom: 11, fall: [90, 180, 330, 600, 1050, 1600] } },
+  airlock: { clip: 341200, by: 'Yoyodaman234', what: 'a train door closing with a hiss', from: 1, seconds: 1.22, loudness: -28, points: 10, fadeIn: 0.22 },
 };
 
 const loudest = (sound: Float32Array): number => {
@@ -145,7 +146,7 @@ function fallOf(sound: Float32Array): number[] {
  * Makes a measured gun or explosion sound the way they are made for games: weight underneath, a dense bang and one
  * smooth fall. A recording keeps its place's echoes, and squashing brings those up with the bang.
  */
-function finishBang(measured: Effect, { bass, thump, fall, shots = [0] }: Bang, loudness: number): [Effect, number] {
+function finishBang(measured: Effect, { bass, thump, fall, headroom = 7, shots = [0] }: Bang, loudness: number): [Effect, number] {
   const end = fall[5];
   const wanted = (ms: number): number => {
     const next = fall.findIndex((at) => at >= ms);
@@ -167,7 +168,7 @@ function finishBang(measured: Effect, { bass, thump, fall, shots = [0] }: Bang, 
   const correction = moments.map(() => 0);
   const build = (): Effect => ({
     seconds,
-    squash: loudness + 7,
+    squash: loudness + headroom,
     bands: single.map(({ hertz, levels }) => {
       const shot = moments.map((ms, i): [number, number] => [ms, levels[i] + correction[i]]);
       if (shots.length === 1) return { hertz, points: shot };

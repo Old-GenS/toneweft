@@ -182,8 +182,8 @@ needs into its own file: a game keeps every sound of its file in memory.
 
 `node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
 `charge-up`, `shield-hit`, `shield-up`, `shield-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
-`red-alert`, `sparks`. `rail-gun`, `airlock` and `sparks` are a real railgun, a train door and an arc welder, with
-layers written by hand on top.
+`red-alert`, `sparks`. `rail-gun` and `airlock` are a real railgun and a train door, with layers written by hand
+on top.
 
 ## Real sounds
 
