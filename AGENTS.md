@@ -134,6 +134,9 @@ already does part of the job, and change that. If the new way is better, delete 
 pull request, with its docs and tests. No second player, mixer, crossfade, option or command for a job that
 has one, and no public export "in case": what an app can't use stays private.
 
+If something turns out wrong, take it out and put the old one back. Never add a setting, limit or check to manage a
+mistake. A new control is optional: simple files stay simple, and every existing one sounds exactly as before.
+
 For checking a song that one way is `toneweft check <song>`: a new check adds an entry to its list, with the
 edit to try, and never a command. Measure it on finished songs first; if good songs get it too, leave it out.
 
@@ -150,8 +153,15 @@ For games that one way is `GameAudio`:
   game songs to a minute or less.
 - A mistake in a game's code or files gives a message that says what to do, once, and never an exception.
 - [docs/games.md](docs/games.md) is the only guide to it, and stays one page.
+- New sounds match the game's own, and change one at a time. The owner hears each in the game before it goes live: no
+  tool can say a sound is good.
 
 ## One copy of everything
+
+Music and sound effects are one engine with one set of building blocks: oscillators, noise, envelope, filter, drive,
+pitch movement and sends. Before adding anything to one side, look for it on the other, and share it; never write it a
+second time. Code both need goes in a small file outside `src/audio/`, which `toneweft/game` can't import. The pull
+request says what was found and reused, or why nothing could be.
 
 Toneweft holds the only copy of anything an app needs for parsing, writing, playing, measuring or
 checking music and sound. When an app needs something Toneweft lacks and a second app could use it,
