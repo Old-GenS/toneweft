@@ -62,7 +62,7 @@ song's mean/peak load and measured-track count.
 | concert-harp | keys | measured | -36 | orchestral, studio |
 | poly-stab | keys | synth | -38 | synthwave, studio |
 | square-stab | keys | synth | -38 | techno, studio |
-| muted-pluck | keys | synth | -40 | lofi, studio |
+| muted-pluck | keys | measured | -40 | lofi, studio |
 | pizzicato | keys | measured | -40 | orchestral, studio |
 | pluck | keys | synth | -41 | synthwave, studio |
 | stab | keys | synth | -42 | techno, studio |

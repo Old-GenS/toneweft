@@ -15,6 +15,7 @@ import { DOUBLE_BASS_MODEL } from './measured-models/double-bass';
 import { SALAMANDER_MODEL } from './measured-models/salamander';
 import { STEEL_GUITAR_MODEL } from './measured-models/steel-guitar';
 import { CLEAN_ELECTRIC_GUITAR_MODEL } from './measured-models/clean-electric-guitar';
+import { MUTED_GUITAR_MODEL } from './measured-models/muted-guitar';
 import { BRIGHT_ELECTRIC_BASS_MODEL } from './measured-models/bright-electric-bass';
 import { ELECTRIC_BASS_MODEL } from './measured-models/electric-bass';
 import { ELECTRIC_PIANO_MODEL } from './measured-models/electric-piano';
@@ -213,10 +214,13 @@ export const KEYS: Record<string, Patch> = {
     filter: { type: 'lowpass', hz: 900, q: 10, envAmount: 5, envDecay: 0.08 },
     gain: 0.18,
   }),
-  // Lo-fi arp: a soft, muted pluck with a long delay send.
-  'muted-pluck': synth({ name: 'Muted pluck', oscs: [osc('triangle', 0, 0, 1)],
-    env: env(0.003, 0.25, 0, 0.2), filter: { type: 'lowpass', hz: 1600, q: 1, envAmount: 2, envDecay: 0.12 },
-    vibrato: { rate: 0.6, cents: 8, delay: 0 }, gain: 0.18, sends: { reverb: 1, delay: 1.2 } }),
+  // Lo-fi arp: a muted electric guitar, measured from short stopped notes on a Gretsch (Karoryfer
+  // Black And Green Guitars, CC0), at the written pitch, with a long delay send. The filter keeps the
+  // upper partials from lining up into a buzz (`npm run check:clicks`) and opens on harder notes.
+  'muted-pluck': synth({ name: 'Muted guitar', oscs: [],
+    measured: { level: 1, model: MUTED_GUITAR_MODEL },
+    env: env(0.001, 0.1, 1, 0.2), filter: { type: 'lowpass', hz: 1600, q: 0.7, envAmount: 1, envDecay: 0.1 },
+    gain: 0.24, sends: { reverb: 1, delay: 1.2 } }),
   // Cinematic, ambient and studio chords and second lead: a modelled grand piano. Every note is
   // rendered from partials that sit slightly sharp (string stiffness), fade in two stages, beat
   // across two or three strings and start with a hammer knock. Velocity changes the tone. The
