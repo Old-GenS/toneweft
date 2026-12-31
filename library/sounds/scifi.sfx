@@ -1,0 +1,177 @@
+# Science-fiction sounds to copy into a game's own .sfx file: take only the blocks you need, because a game keeps
+# every sound of its file in memory. Same level as starter.sfx, and no name is in another file.
+
+# Sci-fi weapons
+sfx blaster
+  tone sawtooth 2600>150 dur=0.42 vol=0.17 attack=0 verb=0.45 wobble=95>35:2.5
+  tone sine 3400>110 dur=0.36 vol=0.24 attack=0 verb=0.45
+  tone sine 190>48 dur=0.26 vol=0.3 attack=0.002
+  noise bandpass 5200>900 dur=0.08 vol=0.3 q=0.7
+  squash -9
+  vary pitch=5 vol=8
+  limit voices=4 gap=0.05
+
+sfx heavy-laser
+  tone sawtooth 1300>55 dur=0.9 vol=0.2 attack=0.004 verb=0.3 wobble=62>24:3.5
+  tone square 660>40 dur=0.75 vol=0.1 attack=0 verb=0.3 wobble=31:0.8
+  tone sine 2600>120 dur=0.3 vol=0.2 attack=0
+  tone sine 130>30 dur=0.8 vol=0.5 attack=0.003
+  noise lowpass 6000>180 dur=0.55 vol=0.3 q=0.8 verb=0.2
+  squash -8
+  vary pitch=4 vol=6
+  limit voices=2 gap=0.12
+
+sfx rail-gun
+  tone sawtooth 6400>110 dur=0.7 vol=0.1 attack=0.004 verb=0.4 wobble=140>40:4
+  tone sine 9000>400 dur=0.4 vol=0.07 attack=0.004 verb=0.4
+  # Measured from a US government railgun test: freesound.org/s/162260 by qubodup, CC0
+  tone sine 110>30 dur=0.80 vol=0.15 attack=0.001 at=0.002
+  band 40 0:-66 4:-67 10:-68 20:-69 40:-66 70:-75 110:-81 170:-87 260:-92 400:-98 620:-102 950:-109 1450:-120 1600:-120
+  band 57 0:-56 4:-56 10:-56 20:-56 40:-50 70:-56 110:-57 170:-60 260:-65 400:-76 620:-81 950:-88 1450:-100 1600:-104
+  band 80 0:-33 4:-36 10:-41 20:-48 40:-47 70:-52 110:-53 170:-54 260:-57 400:-63 620:-66 950:-74 1450:-86 1600:-89
+  band 113 0:-33 4:-33 10:-34 20:-36 40:-32 70:-41 110:-47 170:-49 260:-52 400:-57 620:-61 950:-68 1450:-80 1600:-83
+  band 160 0:-20 4:-20 10:-20 20:-20 40:-31 70:-45 110:-45 170:-47 260:-50 400:-55 620:-59 950:-66 1450:-78 1600:-81
+  band 226 0:-38 4:-38 10:-37 20:-37 40:-31 70:-35 110:-36 170:-37 260:-40 400:-45 620:-50 950:-58 1450:-70 1600:-74
+  band 320 0:-13 4:-15 10:-16 20:-19 40:-19 70:-33 110:-33 170:-35 260:-38 400:-43 620:-49 950:-63 1450:-75 1600:-78
+  band 453 0:-12 4:-12 10:-12 20:-16 40:-22 70:-35 110:-36 170:-37 260:-40 400:-46 620:-55 950:-65 1450:-77 1600:-80
+  band 640 0:-21 4:-21 10:-21 20:-22 40:-17 70:-23 110:-26 170:-30 260:-37 400:-48 620:-62 950:-73 1450:-85 1600:-88
+  band 905 0:-26 4:-26 10:-26 20:-26 40:-20 70:-26 110:-27 170:-29 260:-34 400:-41 620:-54 950:-70 1450:-82 1600:-85
+  band 1280 0:-28 4:-28 10:-28 20:-28 40:-22 70:-27 110:-28 170:-30 260:-34 400:-40 620:-47 950:-61 1450:-73 1600:-76
+  band 1810 0:-47 4:-41 10:-32 20:-25 40:-19 70:-25 110:-27 170:-30 260:-36 400:-52 620:-56 950:-72 1450:-84 1600:-87
+  band 2560 0:-76 4:-56 10:-30 20:-30 40:-25 70:-32 110:-34 170:-38 260:-45 400:-51 620:-55 950:-62 1450:-74 1600:-77
+  band 3620 0:-72 4:-64 10:-53 20:-35 40:-29 70:-34 110:-35 170:-36 260:-39 400:-45 620:-50 950:-64 1450:-78 1600:-82
+  band 5120 0:-71 4:-65 10:-57 20:-44 40:-38 70:-46 110:-51 170:-57 260:-68 400:-74 620:-78 950:-85 1450:-97 1600:-100
+  band 7241 0:-52 4:-47 10:-38 20:-32 40:-36 70:-54 110:-54 170:-56 260:-59 400:-64 620:-68 950:-92 1450:-104 1600:-107
+  band 10240 0:-63 4:-57 10:-48 20:-55 40:-49 70:-54 110:-55 170:-56 260:-82 400:-88 620:-98 950:-105 1450:-117 1600:-120
+  band 14482 0:-103 4:-107 10:-114 20:-94 40:-99 70:-106 110:-106 170:-108 260:-120 400:-120 620:-120 950:-120 1450:-120 1600:-120
+  squash -6
+  vary pitch=4 vol=6
+  limit voices=2 gap=0.15
+
+sfx charge-up
+  tone sawtooth 70>880 dur=1.5 vol=0.09 attack=1 verb=0.2 wobble=7>46:0.7
+  tone sine 140>1760 dur=1.5 vol=0.12 attack=1 verb=0.2 wobble=7>46:0.4
+  tone triangle 71>890 dur=1.5 vol=0.12 attack=0.9
+  noise bandpass 300>7000 dur=1.45 vol=0.1 attack=1 q=2.5
+  vary pitch=2
+  limit voices=2 gap=0.2
+
+# Force fields and teleports
+sfx force-field-hit
+  tone sine 540>470 dur=0.75 vol=0.13 attack=0 verb=0.4 wobble=790:6
+  tone sine 1130>1060 dur=0.5 vol=0.06 attack=0 verb=0.4 wobble=26:0.6
+  tone sine 170>62 dur=0.24 vol=0.24 attack=0
+  noise bandpass 3400>1200 dur=0.1 vol=0.2
+  vary pitch=7 vol=8
+  limit voices=4 gap=0.05
+
+sfx force-field-up
+  tone sawtooth 82>330 dur=1 vol=0.06 attack=0.4 verb=0.3 wobble=34:0.5
+  tone triangle 165>660 dur=1.1 vol=0.13 attack=0.45 verb=0.35 wobble=5.5:0.25
+  tone sine 990 dur=0.8 vol=0.07 attack=0.02 at=0.5 verb=0.5 wobble=11:0.2
+  noise bandpass 350>5000 dur=0.8 vol=0.07 attack=0.45 q=1.5 verb=0.3
+  limit voices=2 gap=0.2
+
+sfx force-field-down
+  tone sawtooth 420>48 dur=1.2 vol=0.1 attack=0.01 verb=0.3 wobble=38>4:1.4
+  tone triangle 840>70 dur=1.1 vol=0.14 attack=0.01 verb=0.3 wobble=19>3:0.8
+  tone sine 120>34 dur=0.9 vol=0.2 attack=0.02
+  noise bandpass 3800>200 dur=0.8 vol=0.08 q=1.5
+  limit voices=2 gap=0.2
+
+sfx teleport
+  tone sine 260>2300 dur=0.95 vol=0.11 attack=0.5 verb=0.6 wobble=13>70:5
+  tone sine 390>3400 dur=0.95 vol=0.07 attack=0.5 verb=0.6 wobble=17>90:5
+  tone triangle 130>1150 dur=0.9 vol=0.1 attack=0.45 verb=0.4 wobble=9>48:2
+  noise bandpass 700>9000 dur=0.9 vol=0.09 attack=0.5 q=2 verb=0.4 wobble=13>60:7
+  tone sine 1900>60 dur=0.35 vol=0.2 attack=0.002 at=0.72 verb=0.6
+  noise highpass 3000 dur=0.3 vol=0.05 at=0.72 verb=0.6
+  vary pitch=4
+  limit voices=2 gap=0.1
+
+# Ship and computer
+sfx scanner
+  tone sine 620>1650 dur=0.5 vol=0.138 attack=0.24 verb=0.5 wobble=24:0.6
+  tone sine 620>1650 dur=0.5 vol=0.056 attack=0.24 at=0.42 verb=0.6 wobble=24:0.6
+  tone sine 2093 dur=0.45 vol=0.088 attack=0.002 at=0.42 verb=0.6
+  noise bandpass 900>4500 dur=0.45 vol=0.037 attack=0.2 q=4
+  limit voices=2 gap=0.1
+
+sfx computer
+  notes square C7 G6 C7 E7 D7 G7 step=0.075 dur=0.07 vol=0.045 attack=0.002 verb=0.1
+  notes sine C6 G5 C6 E6 D6 G6 step=0.075 dur=0.09 vol=0.112 attack=0.002 verb=0.15
+  vary pitch=3
+  limit voices=2 gap=0.1
+
+sfx airlock
+  tone sine 410 dur=0.09 vol=0.07 attack=0.001 verb=0.3 wobble=663:7
+  noise bandpass 2600 dur=0.03 vol=0.1 q=1.5
+  tone sawtooth 150>235 dur=1.05 vol=0.03 attack=0.4 at=0.05 verb=0.2 wobble=47:0.35
+  tone triangle 300>470 dur=1.05 vol=0.05 attack=0.4 at=0.05 verb=0.2 wobble=23:0.2
+  tone sine 330 dur=0.12 vol=0.08 attack=0.001 at=1.1 verb=0.35 wobble=533:8
+  noise bandpass 1900 dur=0.035 vol=0.12 at=1.1 q=1.5 verb=0.3
+  tone sine 460 dur=0.08 vol=0.05 attack=0.001 at=1.18 verb=0.35 wobble=743:7
+  noise bandpass 2900 dur=0.02 vol=0.08 at=1.18 q=1.5 verb=0.3
+  # Measured from a train door closing with a hiss: freesound.org/s/341200 by Yoyodaman234, CC0
+  band 40 0:-75 100:-62 185:-47 252:-67 472:-46 606:-51 830:-47 930:-48 1043:-46 1221:-43
+  band 57 0:-78 91:-46 194:-40 250:-57 315:-44 444:-45 480:-45 700:-40 858:-48 1221:-40
+  band 80 0:-71 165:-54 237:-68 364:-56 439:-86 515:-61 840:-68 924:-86 1181:-54 1221:-93
+  band 113 0:-73 137:-52 356:-57 495:-66 633:-50 694:-72 839:-44 928:-72 1176:-49 1221:-102
+  band 160 0:-61 227:-44 337:-47 396:-43 501:-56 517:-43 932:-54 1016:-48 1176:-40 1221:-71
+  band 226 0:-69 160:-41 339:-49 403:-39 414:-67 463:-44 493:-59 524:-43 1169:-47 1221:-59
+  band 320 0:-65 189:-44 498:-46 688:-43 709:-58 750:-36 774:-66 787:-47 1172:-41 1221:-62
+  band 453 0:-65 132:-50 309:-39 363:-45 733:-44 773:-48 841:-39 984:-47 1113:-41 1221:-56
+  band 640 0:-71 141:-47 188:-82 202:-50 526:-49 537:-42 595:-55 605:-47 1132:-51 1221:-60
+  band 905 0:-87 82:-65 301:-89 315:-52 377:-71 394:-48 921:-67 928:-89 1158:-66 1221:-91
+  band 1280 0:-86 219:-48 712:-50 821:-66 843:-55 983:-78 1101:-57 1164:-78 1170:-45 1221:-73
+  band 1810 0:-84 72:-57 229:-46 283:-73 335:-53 362:-63 517:-42 538:-65 1148:-52 1221:-84
+  band 2560 0:-83 51:-66 193:-49 505:-47 538:-56 666:-46 737:-62 1166:-55 1199:-63 1221:-98
+  band 3620 0:-74 22:-67 69:-55 241:-38 690:-44 696:-44 719:-59 1148:-48 1199:-55 1221:-85
+  band 5120 0:-67 22:-49 65:-40 228:-29 254:-31 989:-33 1055:-33 1149:-32 1205:-40 1221:-62
+  band 7241 0:-64 18:-47 45:-38 246:-27 798:-29 852:-28 1041:-29 1117:-29 1196:-32 1221:-56
+  band 10240 0:-70 18:-53 69:-40 216:-32 315:-38 1000:-36 1041:-40 1163:-39 1200:-49 1221:-71
+  band 14482 0:-71 24:-53 91:-43 272:-37 392:-39 567:-40 587:-36 599:-42 1175:-44 1221:-70
+  vary pitch=3
+  limit voices=2 gap=0.2
+
+sfx robot
+  tone sawtooth 420>760 dur=0.13 vol=0.112 attack=0.01 verb=0.1 wobble=52:3
+  tone sine 1500>900 dur=0.12 vol=0.192 attack=0.01 at=0.13 verb=0.1 wobble=30:2
+  tone square 300>340 dur=0.14 vol=0.08 attack=0.01 at=0.25 verb=0.1 wobble=95:6
+  tone sine 800>2100 dur=0.15 vol=0.192 attack=0.02 at=0.39 verb=0.1 wobble=16:1.5
+  tone sawtooth 640>390 dur=0.2 vol=0.112 attack=0.01 at=0.55 verb=0.1 wobble=70>25:4
+  vary pitch=12
+  limit voices=2 gap=0.1
+
+sfx red-alert
+  tone sawtooth 330>740 dur=0.6 vol=0.1 attack=0.45 verb=0.25 wobble=70:0.8
+  tone square 165>370 dur=0.6 vol=0.06 attack=0.45 verb=0.25
+  tone sawtooth 330>740 dur=0.6 vol=0.1 attack=0.45 at=0.62 verb=0.25 wobble=70:0.8
+  tone square 165>370 dur=0.6 vol=0.06 attack=0.45 at=0.62 verb=0.25
+  tone sawtooth 330>740 dur=0.6 vol=0.1 attack=0.45 at=1.24 verb=0.25 wobble=70:0.8
+  tone square 165>370 dur=0.6 vol=0.06 attack=0.45 at=1.24 verb=0.25
+  limit voices=1 gap=0.5
+
+# Timed after a real arc welder: tiny snaps with almost nothing in between, and a buzz under the thick of it.
+sfx sparks
+  noise bandpass 7520 dur=0.008 vol=0.1 q=0.8
+  noise highpass 3600 dur=0.009 vol=0.34 at=0.05 verb=0.25
+  noise bandpass 4080 dur=0.016 vol=0.07 at=0.06 q=0.8
+  noise highpass 2880 dur=0.01 vol=0.42 at=0.092 verb=0.25
+  noise bandpass 5440 dur=0.02 vol=0.09 at=0.111 q=0.8
+  noise bandpass 4880 dur=0.014 vol=0.05 at=0.133 q=0.8
+  noise bandpass 5040 dur=0.012 vol=0.04 at=0.19 q=0.8
+  noise bandpass 5360 dur=0.018 vol=0.08 at=0.202 q=0.8
+  noise bandpass 7440 dur=0.014 vol=0.12 at=0.246 q=0.8
+  noise bandpass 5760 dur=0.018 vol=0.08 at=0.285 q=0.8
+  noise bandpass 4000 dur=0.018 vol=0.07 at=0.32 q=0.8
+  noise bandpass 4800 dur=0.016 vol=0.09 at=0.444 q=0.8
+  noise highpass 2925 dur=0.01 vol=0.16 at=0.462 verb=0.25
+  noise bandpass 5920 dur=0.014 vol=0.1 at=0.486 q=0.8
+  noise bandpass 4880 dur=0.014 vol=0.05 at=0.52 q=0.8
+  noise bandpass 4000 dur=0.012 vol=0.04 at=0.64 q=0.8
+  noise bandpass 6240 dur=0.008 vol=0.06 at=0.7 q=0.8
+  tone sawtooth 100 dur=0.13 vol=0.03 attack=0.004 at=0.09 wobble=57:7
+  tone sawtooth 100 dur=0.1 vol=0.025 attack=0.004 at=0.45 wobble=57:7
+  vary pitch=8 vol=15
+  limit voices=3 gap=0.06

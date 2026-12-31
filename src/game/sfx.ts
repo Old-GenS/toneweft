@@ -142,18 +142,8 @@ export class Sfx {
     if (this.isDisposed) return;
     this.isDisposed = true;
     for (const voice of this.voices) {
-      try {
-        voice.source.stop();
-      } catch {
-        // Already stopped or never started; nothing else to do.
-      }
-      for (const node of voice.nodes) {
-        try {
-          node.disconnect();
-        } catch {
-          // A node may already be disconnected by its onended handler.
-        }
-      }
+      voice.source.stop();
+      for (const node of voice.nodes) node.disconnect();
     }
     this.voices.clear();
     this.limits.clear();
@@ -187,72 +177,62 @@ export class Sfx {
     gain.gain.value = volume;
     source.connect(gain);
     gain.connect(this.destination);
-    const nodes: AudioNode[] = [gain];
-    const voice: Voice = { source, nodes };
-    this.voices.add(voice);
-    source.onended = () => {
-      this.voices.delete(voice);
-      gain.disconnect();
-    };
+    this.track({ source, nodes: [gain] });
     source.start(t);
   }
 
+  /** Keeps a voice until it has ended, so `dispose()` can stop it. */
+  private track(voice: Voice): void {
+    this.voices.add(voice);
+    voice.source.onended = () => {
+      this.voices.delete(voice);
+      for (const node of voice.nodes) node.disconnect();
+    };
+  }
+
   private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number, reverb?: AudioNode, out = this.destination): void {
+    const { ctx } = this;
     const peak = layer.vol * volMul;
     const s = t + layer.at;
     const end = s + layer.dur;
     const stop = end + TAIL;
-    const gain = this.ctx.createGain();
+    const gain = ctx.createGain();
     const nodes: AudioNode[] = [gain];
     let source: AudioScheduledSourceNode;
 
     if (layer.kind === 'tone') {
-      const osc = this.ctx.createOscillator();
+      const osc = ctx.createOscillator();
       osc.type = layer.wave ?? 'sine';
-      osc.frequency.setValueAtTime(layer.from * pitchMul, s);
-      if (layer.to !== layer.from) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, layer.to * pitchMul), end);
-      }
+      glide(osc.frequency, layer, pitchMul, s, end, 20);
       osc.connect(gain);
-      nodes.push(osc);
+      nodes.push(osc, ...this.wobble(layer, osc.detune, s, pitchMul));
       source = osc;
-    } else if (layer.points) {
-      const { ctx } = this;
-      const rate = RENDER_RATE;
-      if (!this.bandNoise) {
-        const samples = bandNoise(rate);
-        this.bandNoise = ctx.createBuffer(1, samples.length, rate);
-        this.bandNoise.copyToChannel(samples, 0);
-      }
+    } else {
       const noise = ctx.createBufferSource();
-      noise.buffer = this.bandNoise;
-      noise.playbackRate.value = pitchMul;
+      if (layer.points) {
+        if (!this.bandNoise) {
+          const samples = bandNoise(RENDER_RATE);
+          this.bandNoise = ctx.createBuffer(1, samples.length, RENDER_RATE);
+          this.bandNoise.copyToChannel(samples, 0);
+        }
+        noise.buffer = this.bandNoise;
+        noise.playbackRate.value = pitchMul;
+      } else {
+        noise.buffer = this.noise;
+        noise.loop = true;
+      }
       let node: AudioNode = noise;
-      for (let i = 0; i < 2; i += 1) {
+      // A band goes through its filter twice.
+      for (let i = layer.points ? 0 : 1; i < 2; i += 1) {
         const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.Q.value = BAND_Q;
-        filter.frequency.value = layer.from * pitchMul;
-        nodes.push(node);
+        filter.type = layer.filter ?? 'bandpass';
+        filter.Q.value = layer.points ? BAND_Q : layer.q;
+        glide(filter.frequency, layer, pitchMul, s, end, 40);
+        nodes.push(node, ...this.wobble(layer, filter.detune, s, pitchMul));
         node = node.connect(filter);
       }
       nodes.push(node);
       node.connect(gain);
-      source = noise;
-    } else {
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = this.noise;
-      noise.loop = true;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = layer.filter ?? 'lowpass';
-      filter.Q.value = layer.q;
-      filter.frequency.setValueAtTime(layer.from * pitchMul, s);
-      if (layer.to !== layer.from) {
-        filter.frequency.exponentialRampToValueAtTime(Math.max(40, layer.to * pitchMul), end);
-      }
-      noise.connect(filter);
-      filter.connect(gain);
-      nodes.push(noise, filter);
       source = noise;
     }
 
@@ -277,28 +257,36 @@ export class Sfx {
 
     gain.connect(out);
     if (layer.verb > 0 && reverb) {
-      const send = this.ctx.createGain();
+      const send = ctx.createGain();
       send.gain.value = layer.verb;
       gain.connect(send);
       send.connect(reverb);
       nodes.push(send);
     }
 
-    const voice: Voice = { source, nodes };
-    this.voices.add(voice);
-    source.onended = () => {
-      this.voices.delete(voice);
-      for (const node of nodes) {
-        try {
-          node.disconnect();
-        } catch {
-          // Already disconnected by dispose().
-        }
-      }
-    };
+    this.track({ source, nodes });
     source.start(s);
     source.stop(stop);
   }
+
+  /** The oscillator that shakes a layer's pitch or filter, if it has a wobble. */
+  private wobble({ wobble, dur }: SfxLayer, detune: AudioParam, start: number, pitchMul: number): AudioNode[] {
+    if (!wobble) return [];
+    const osc = this.ctx.createOscillator();
+    glide(osc.frequency, wobble, pitchMul, start, start + dur, 0);
+    const depth = this.ctx.createGain();
+    depth.gain.value = wobble.semitones * 100;
+    osc.connect(depth).connect(detune);
+    osc.start(start);
+    osc.stop(start + dur + TAIL);
+    return [osc, depth];
+  }
+}
+
+/** Sets a frequency at `start`, and glides it to its last by `end`, no lower than `lowest`. */
+function glide(param: AudioParam, { from, to }: { from: number; to: number }, pitchMul: number, start: number, end: number, lowest: number): void {
+  param.setValueAtTime(from * pitchMul, start);
+  if (to !== from) param.exponentialRampToValueAtTime(Math.max(lowest, to * pitchMul), end);
 }
 
 /** Where a sound's layers go to be squashed, if it is, on the way to `destination` at `volume`. */

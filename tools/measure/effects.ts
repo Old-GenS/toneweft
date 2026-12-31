@@ -25,8 +25,12 @@ interface Source {
   points: number;
   /** Pure tones to look for, in a sound that rings. */
   rings?: number;
+  /** Short tones to look for, each at its own moment, in a sound of many small pieces. */
+  shards?: number;
   /** Seconds to fade in, for a sound cut out of a longer one. */
   fadeIn?: number;
+  /** Builds one event from several cuts of the recording: where each is from, when it plays, how high and how loud. */
+  pieces?: { from: number; at: number; pitch: number; level: number; seconds?: number }[];
   /** Plays only the tones, once for each hit, `pitch` times as high. */
   hits?: { at: number; pitch: number }[];
   /** Rings the tones of another source over it, `level` times as loud, at these seconds and pitches. */
@@ -42,12 +46,13 @@ interface Bang {
   thump: { level: number; from: number; to: number; seconds: number };
   /** Milliseconds until it has fallen by 6, 12, 20, 30, 42 and 55 dB: one smooth fall, with the place's echoes taken out. */
   fall: [number, number, number, number, number, number];
+  /** dB over the sound's loudness that `squash` holds it under: 7 is dense, more is cleaner. */
+  headroom?: number;
   /** When each shot of a burst starts, in milliseconds. */
   shots?: number[];
 }
 
-const EVERYDAY = 'library/sounds/everyday.sfx';
-const STARTER = 'starter.sfx';
+const BANKS = ['starter.sfx', 'library/sounds/everyday.sfx', 'library/sounds/scifi.sfx'];
 
 const SOURCES: Record<string, Source> = {
   pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.1, loudness: -15.5, points: 10,
@@ -61,6 +66,9 @@ const SOURCES: Record<string, Source> = {
   reload: { clip: 145209, by: 'lensflare8642', what: 'loading a shotgun', from: 1.2, seconds: 0.95, loudness: -27, points: 16 },
   sword: { clip: 326841, by: 'JohnBuhr', what: 'two swords', from: 0, seconds: 1.2, loudness: -25, points: 10, rings: 10 },
   swing: { clip: 395264, by: 'Pinball_Wiz', what: 'a sword through the air', from: 0, seconds: 0.6, loudness: -28, points: 10 },
+  'heavy-swing': { clip: 380488, by: 'Pinball_Wiz', what: 'a sword swung hard, slowed down', from: 0, seconds: 0.45, loudness: -26, points: 12,
+    pieces: [{ from: 3.42, at: 0, pitch: 0.7, level: 1 }] },
+  'shield-hit': { clip: 164569, by: 'Adam_N', what: 'a blow on a door', from: 0.08, seconds: 0.19, loudness: -20, points: 12 },
   arrow: { clip: 394180, by: 'saturdaysoundguy', what: 'an arrow loosed past the microphone', from: 0.03, seconds: 0.6, loudness: -26, points: 12 },
   ding: { clip: 221515, by: 'AlaskaRobotics', what: 'a metal service bell', from: 0.26, seconds: 2.6, loudness: -24, points: 8, rings: 14 },
   doorbell: { clip: 203944, by: 'FrogPrince79', what: 'a doorbell chime', from: 0.07, seconds: 2.5, loudness: -22, points: 8, rings: 7, hits: [{ at: 0, pitch: 1 }, { at: 0.55, pitch: 0.794 }] },
@@ -75,12 +83,27 @@ const SOURCES: Record<string, Source> = {
   switch: { clip: 249931, by: 'hintringer', what: 'a light switch', from: 0.68, seconds: 0.2, loudness: -28, points: 9 },
   camera: { clip: 151792, by: 'JamesMontour', what: 'a 35 mm camera', from: 0.36, seconds: 0.6, loudness: -28, points: 14 },
   'tick-tock': { clip: 199066, by: 'rustica', what: 'a clock', from: 0.68, seconds: 0.95, loudness: -28, points: 14 },
-  glass: { clip: 276938, by: 'gladkiy', what: 'a mirror breaking', from: 1.85, seconds: 1.5, loudness: -23, points: 14, rings: 10 },
-  splash: { clip: 391949, by: 'ssierra1202', what: 'a coin dropped in water', from: 0.01, seconds: 0.5, loudness: -26, points: 12 },
-  thunder: { clip: 394959, by: 'parabolix', what: 'thunder half a kilometre away', from: 0.5, seconds: 4.8, loudness: -21, points: 16 },
+  glass: { clip: 204777, by: 'ngruber', what: 'glass shattering', from: 0, seconds: 1.7, loudness: -21, points: 20, shards: 90,
+    // The crash, then the last pieces, quieter.
+    pieces: [{ from: 6.05, at: 0, pitch: 1, level: 1, seconds: 0.95 }, { from: 7.1, at: 0.42, pitch: 1.1, level: 0.3, seconds: 0.95 }, { from: 7.1, at: 0.85, pitch: 1.3, level: 0.1, seconds: 0.95 }] },
+  splash: { clip: 148317, by: 'timgormly', what: 'a medium splash', from: 0, seconds: 0.95, loudness: -22, points: 26,
+    // What goes in, and what is thrown up sooner after it than in the recording.
+    pieces: [{ from: 0, at: 0, pitch: 0.85, level: 0.8, seconds: 0.3 }, { from: 0.58, at: 0.04, pitch: 0.85, level: 1, seconds: 0.7 }] },
+  'fire-whoosh': { clip: 267887, by: 'wjl', what: 'a gas stove lighting, and other flames, slowed down', from: 0, seconds: 1.9, loudness: -21, points: 24,
+    pieces: [{ from: 0, at: 0, pitch: 0.8, level: 1, seconds: 1.15 }, { from: 0, at: 0.05, pitch: 0.55, level: 0.6, seconds: 1.15 }] },
+  'ice-crack': { clip: 342546, by: 'timbreknight', what: 'ice cracking', from: 4.05, seconds: 0.4, loudness: -23, points: 14 },
+  'rock-crumble': { clip: 369981, by: 'northern87', what: 'a stone dropped on the ground, laid over itself', from: 0, seconds: 1.3, loudness: -22, points: 40,
+    // A big piece breaks off, then smaller and smaller ones land, each a little quieter than the last.
+    pieces: Array.from({ length: 24 }, (_, i) => ({
+      from: [4.5, 0.4, 7][i % 3], at: 0.95 * (i / 23) ** 1.25, pitch: 0.6 + 0.03 * i + [0, 0.12, 0.05, 0.2][i % 4], level: 0.84 ** i * [1, 0.85, 1.1][i % 3],
+    })) },
+  thunder: { clip: 253953, by: 'Yoyodaman234', what: 'a close, loud lightning strike', from: 0.72, seconds: 4.8, loudness: -20, points: 40, fadeIn: 0.12 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
     bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
+  'rail-gun': { clip: 162260, by: 'qubodup', what: 'a US government railgun test', from: 2.85, seconds: 1.8, loudness: -17, points: 12,
+    bang: { bass: 0, thump: { level: 0.9, from: 110, to: 30, seconds: 0.8 }, headroom: 11, fall: [90, 180, 330, 600, 1050, 1600] } },
+  airlock: { clip: 341200, by: 'Yoyodaman234', what: 'a train door closing with a hiss', from: 1, seconds: 1.22, loudness: -28, points: 10, fadeIn: 0.22 },
 };
 
 const loudest = (sound: Float32Array): number => {
@@ -89,10 +112,27 @@ const loudest = (sound: Float32Array): number => {
   return 10 * Math.log10(most);
 };
 
+/** Lays cuts of a recording, each up to 0.45 s (or its own length) from its first loud sample, over each other at equal loudness. */
+function assemble(samples: Float32Array, pieces: NonNullable<Source['pieces']>, seconds: number): Float32Array {
+  const out = new Float32Array(Math.round(seconds * RATE));
+  for (const { from, at, pitch, level, seconds: long = 0.45 } of pieces) {
+    const part = samples.subarray(Math.round(from * RATE), Math.round((from + long) * RATE));
+    const peak = part.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+    const first = part.findIndex((x) => Math.abs(x) > peak * 0.12);
+    const start = Math.round(at * RATE);
+    for (let i = 0; start + i < out.length && first + i * pitch < part.length; i += 1) {
+      const fade = Math.min(1, (part.length - first - i * pitch) / 4410);
+      out[start + i] += (part[Math.floor(first + i * pitch)] / peak) * level * fade;
+    }
+  }
+  return out;
+}
+
 /** The named part of a recording from its first loud sample, or a ringing one's strike, at half of full scale, faded out. */
-function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits }: Source): Float32Array {
-  const { samples, sampleRate } = readWav(readFileSync(file));
-  if (sampleRate !== RATE) throw new Error(`${file} is at ${sampleRate} Hz, not ${RATE}`);
+function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits, pieces }: Source): Float32Array {
+  const recording = readWav(readFileSync(file));
+  if (recording.sampleRate !== RATE) throw new Error(`${file} is at ${recording.sampleRate} Hz, not ${RATE}`);
+  const samples = pieces ? assemble(recording.samples, pieces, seconds) : recording.samples;
   const start = Math.round(from * RATE);
   const length = Math.round(seconds * RATE);
   const peak = (sound: Float32Array): number => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
@@ -109,15 +149,20 @@ function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits }: Sourc
   return sound.map((x, i) => x * level * Math.min(1, (sound.length - i) / fade) * (fadeIn > 0 ? Math.min(1, i / (fadeIn * RATE)) : 1));
 }
 
-/** Replaces the layers of a sound in a `.sfx` text and keeps its `vary` and `limit`. */
+/**
+ * Replaces the measured layers of a sound in a `.sfx` text. Keeps its `vary` and `limit`, and any layers written
+ * by hand above its `# Measured from` line.
+ */
 export function replaceLayers(text: string, name: string, layers: string[]): string {
   const lines = text.split('\n');
   const start = lines.indexOf(`sfx ${name}`);
   if (start < 0) throw new Error(`no sound called ${name}`);
   let end = start + 1;
   while (end < lines.length && lines[end].startsWith('  ')) end += 1;
-  const kept = lines.slice(start + 1, end).filter((line) => /^ {2}(vary|limit) /.test(line));
-  return [...lines.slice(0, start + 1), ...layers, ...kept, ...lines.slice(end)].join('\n');
+  const block = lines.slice(start + 1, end);
+  const byHand = block.slice(0, Math.max(0, block.findIndex((line) => line.startsWith('  # Measured from'))));
+  const kept = block.filter((line) => /^ {2}(vary|limit) /.test(line));
+  return [...lines.slice(0, start + 1), ...byHand, ...layers, ...kept, ...lines.slice(end)].join('\n');
 }
 
 const FALL = [6, 12, 20, 30, 42, 55];
@@ -137,7 +182,7 @@ function fallOf(sound: Float32Array): number[] {
  * Makes a measured gun or explosion sound the way they are made for games: weight underneath, a dense bang and one
  * smooth fall. A recording keeps its place's echoes, and squashing brings those up with the bang.
  */
-function finishBang(measured: Effect, { bass, thump, fall, shots = [0] }: Bang, loudness: number): [Effect, number] {
+function finishBang(measured: Effect, { bass, thump, fall, headroom = 7, shots = [0] }: Bang, loudness: number): [Effect, number] {
   const end = fall[5];
   const wanted = (ms: number): number => {
     const next = fall.findIndex((at) => at >= ms);
@@ -159,7 +204,7 @@ function finishBang(measured: Effect, { bass, thump, fall, shots = [0] }: Bang, 
   const correction = moments.map(() => 0);
   const build = (): Effect => ({
     seconds,
-    squash: loudness + 7,
+    squash: loudness + headroom,
     bands: single.map(({ hertz, levels }) => {
       const shot = moments.map((ms, i): [number, number] => [ms, levels[i] + correction[i]]);
       if (shots.length === 1) return { hertz, points: shot };
@@ -226,7 +271,9 @@ export function writeEffects(folder: string, only: string[]): void {
     let gain = source.loudness - loudest(play(effect, recording.length));
     if (source.bang) [effect, gain] = finishBang(effect, source.bang, source.loudness);
     const lines = effectLines(effect, gain);
-    const target = resolve(import.meta.dirname, '../..', name === 'explode' ? STARTER : EVERYDAY);
+    const target = BANKS.map((bank) => resolve(import.meta.dirname, '../..', bank))
+      .find((bank) => readFileSync(bank, 'utf8').includes(`\nsfx ${name}\n`));
+    if (!target) throw new Error(`write 'sfx ${name}' in one of ${BANKS.join(', ')} first, with its limit line`);
     const credit = ({ what, clip, by }: Source): string => `  # Measured from ${what}: freesound.org/s/${clip} by ${by}, CC0`;
     const credits = [source, ...(source.bell ? [SOURCES[source.bell.of]] : [])].map(credit);
     writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [...credits, ...lines]));
