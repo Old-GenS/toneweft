@@ -1,7 +1,6 @@
 // Plays the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
 // costs one buffer source and no reverb runs in the game: a live one cost more than everything else
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb.
-import { BAND_Q, bandGain, bandNoise, squashed } from '../sfx/band';
 import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 
 export interface SfxOptions {
@@ -52,7 +51,6 @@ export class Sfx {
   private hall: AudioBuffer | null = null;
   private readonly random: () => number;
   private readonly noise: AudioBuffer;
-  private bandNoise: AudioBuffer | null = null;
   private bank: SfxBank = { sounds: [] };
   private sounds = new Map<string, SfxSound>();
   private limits = new Map<string, { last: number; plays: AcceptedPlay[] }>();
@@ -98,9 +96,7 @@ export class Sfx {
       send.connect(reverb).connect(ctx.destination);
     }
     const renderer = new Sfx(ctx, { destination: squashInto(ctx.destination, sound, 1) });
-    renderer.bandNoise = this.bandNoise;
     for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
-    this.bandNoise = renderer.bandNoise;
     const buffer = await ctx.startRendering();
     return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
@@ -209,51 +205,24 @@ export class Sfx {
       source = osc;
     } else {
       const noise = ctx.createBufferSource();
-      if (layer.points) {
-        if (!this.bandNoise) {
-          const samples = bandNoise(RENDER_RATE);
-          this.bandNoise = ctx.createBuffer(1, samples.length, RENDER_RATE);
-          this.bandNoise.copyToChannel(samples, 0);
-        }
-        noise.buffer = this.bandNoise;
-        noise.playbackRate.value = pitchMul;
-      } else {
-        noise.buffer = this.noise;
-        noise.loop = true;
-      }
-      let node: AudioNode = noise;
-      // A band goes through its filter twice.
-      for (let i = layer.points ? 0 : 1; i < 2; i += 1) {
-        const filter = ctx.createBiquadFilter();
-        filter.type = layer.filter ?? 'bandpass';
-        filter.Q.value = layer.points ? BAND_Q : layer.q;
-        glide(filter.frequency, layer, pitchMul, s, end, 40);
-        nodes.push(node, ...this.wobble(layer, filter.detune, s, pitchMul));
-        node = node.connect(filter);
-      }
-      nodes.push(node);
-      node.connect(gain);
+      noise.buffer = this.noise;
+      noise.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = layer.filter ?? 'lowpass';
+      filter.Q.value = layer.q;
+      glide(filter.frequency, layer, pitchMul, s, end, 40);
+      noise.connect(filter).connect(gain);
+      nodes.push(noise, filter, ...this.wobble(layer, filter.detune, s, pitchMul));
       source = noise;
     }
 
     // The attack must end before the decay does. Web Audio sorts events by time, so a later attack
     // would play after the decay and leave the sound at full level until the source stops.
-    if (layer.points) {
-      const full = peak * bandGain(layer.from * pitchMul, RENDER_RATE);
-      gain.gain.value = 0;
-      layer.points.forEach(([at, level], i) => {
-        const value = full * 10 ** (level / 20);
-        if (i === 0) gain.gain.setValueAtTime(value, s + at);
-        else gain.gain.exponentialRampToValueAtTime(value, s + at);
-      });
-      gain.gain.linearRampToValueAtTime(0, stop);
-    } else {
-      const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
-      gain.gain.setValueAtTime(0.0001, s);
-      if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
-      else gain.gain.setValueAtTime(peak, s);
-      gain.gain.exponentialRampToValueAtTime(0.0001, end);
-    }
+    const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
+    gain.gain.setValueAtTime(0.0001, s);
+    if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
+    else gain.gain.setValueAtTime(peak, s);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
 
     gain.connect(out);
     if (layer.verb > 0 && reverb) {
@@ -288,6 +257,9 @@ function glide(param: AudioParam, { from, to }: { from: number; to: number }, pi
   param.setValueAtTime(from * pitchMul, start);
   if (to !== from) param.exponentialRampToValueAtTime(Math.max(lowest, to * pitchMul), end);
 }
+
+/** What `squash` does to a sample: quiet ones pass, loud ones bend over and never go past `ceiling`. */
+const squashed = (x: number, ceiling: number): number => ceiling * Math.tanh(x / ceiling);
 
 /** Where a sound's layers go to be squashed, if it is, on the way to `destination` at `volume`. */
 function squashInto(destination: AudioNode, { squash }: SfxSound, volume: number): AudioNode {

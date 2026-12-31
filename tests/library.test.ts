@@ -3,7 +3,7 @@ import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cueLayers, cueWarnings } from '../src/music/cue';
 import { parseSong } from '../src/music/song';
-import { isHeavySound, kindErrors } from '../src/sfx/kind';
+import { tooHeavy } from '../src/sfx/light';
 import { parseSfx } from '../src/sfx/parse';
 
 // The library's rules (library/README.md), so it stays modular as it grows.
@@ -41,11 +41,9 @@ describe('the library', () => {
     }
   });
 
-  it('keeps the heavy sounds in one file of their own, as the measured instruments are kept apart', () => {
-    for (const path of ['starter.sfx', ...names('library/sounds', '.sfx').map((name) => `library/sounds/${name}.sfx`)]) {
-      const { bank } = parseSfx(read(path));
-      expect(bank.sounds.filter((sound) => isHeavySound(sound) !== path.endsWith('/heavy.sfx')).map((sound) => sound.name), path).toEqual([]);
-      expect(kindErrors(read(path), bank), path).toEqual([]);
+  it('has only light sounds', () => {
+    for (const path of ['starter.sfx', 'examples/demo.sfx', ...names('library/sounds', '.sfx').map((name) => `library/sounds/${name}.sfx`)]) {
+      expect(tooHeavy(parseSfx(read(path)).bank), path).toEqual([]);
     }
   });
 

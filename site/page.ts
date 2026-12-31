@@ -191,10 +191,7 @@ function group(title: string, className: string, items: HTMLElement[]): HTMLElem
 }
 
 // The files have no name twice, so they play as one bank, the way a game would play it.
-const isHeavyFile = (path: string): boolean => path.endsWith('/heavy.sfx');
-const light = [starterSounds, ...Object.keys(soundTexts).filter((path) => !isHeavyFile(path)).map((path) => soundTexts[path])];
-const heavy = Object.keys(soundTexts).filter(isHeavyFile).map((path) => soundTexts[path]);
-const banks = [...light, ...heavy];
+const banks = [starterSounds, ...Object.values(soundTexts)];
 const bank = new Map<string, SfxSound>();
 for (const text of banks) {
   const parsed = parseSfx(text);
@@ -205,7 +202,7 @@ const sounds = new GameAudio({
 });
 // Made ready before the first tap, or that one would play a plain stand-in without its echo.
 window.setTimeout(() => void sounds.init(), 300);
-const soundTiles = (texts: string[]): HTMLElement[] => texts.flatMap(soundGroups).map(({ title, names }) => group(title, 'tiles', names.map((name) => {
+find('#sound-list').append(...banks.flatMap(soundGroups).map(({ title, names }) => group(title, 'tiles', names.map((name) => {
   const tile = make('button', 'tile');
   tile.type = 'button';
   tile.dataset.sound = name;
@@ -221,9 +218,7 @@ const soundTiles = (texts: string[]): HTMLElement[] => texts.flatMap(soundGroups
     picture?.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: Math.max(180, 1000 * (sound?.length ?? 0)) });
   });
   return tile;
-})));
-find('#sound-list').append(...soundTiles(light));
-find('#heavy-list').append(...soundTiles(heavy));
+}))));
 
 // --- Instruments ---
 

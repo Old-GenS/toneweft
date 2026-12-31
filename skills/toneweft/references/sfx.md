@@ -2,22 +2,16 @@
 
 A game's sound effects live in one `.sfx` file, which `GameAudio` plays: `audio.sfx('hit')`.
 
-## Light or heavy first
+## Light by design
 
-A game's `.sfx` file says at the top which kind of sounds it has, as a song names its `style:`. It is the owner's choice,
-one word, and the only rule:
+Sound effects are light: 2 to 4 layers each, and at most 10 sounding at once. `npx toneweft check` and `npx toneweft sfx`
+refuse more, by name. Light sounds are quick to write, easy to change and sit well beside each other in a busy fight. A game
+that wants a real gunshot or a real door plays a real recording, in the game's own code: don't imitate one with dozens of
+layers. That was tried, with the `band` layers of 0.12.0 to 0.15.0, and ruined a game.
 
-| Line | Meaning |
-| --- | --- |
-| `sounds: light` | Up to 10 layers sounding at once; most have 2 to 4. Easy to change. The default without a line. |
-| `sounds: heavy` | As many as they need, such as sounds rebuilt from recordings, for a game that sounds real. |
-
-- **Only the owner changes that word.** Asked for "better" sounds, write better sounds of the kind the game has. If you
-  think it wants the other kind, ask.
-- Read the game's sounds and write yours the same way: as many layers, as long. Find everything that plays a sound
-  before you change it.
+- Asked for "better" sounds, write better light ones, the way the game's own are written: as many layers, as long.
+- Find everything that plays a sound before you change it.
 - Change one sound, have the owner hear it in the game, then do the next. If it is wrong, put the old one back.
-- `npx toneweft check <file.sfx>` names any heavy sound in a file of light ones.
 
 ## Example
 
@@ -39,9 +33,6 @@ sfx click
 
 ## Ready sounds
 
-- **Light** (`starter.sfx`, `library/sounds/scifi.sfx`): a few lines each. Start here.
-- **Heavy** (`library/sounds/heavy.sfx`): 10 to 90 lines each. They ring long and can't be cut down to fit a light game.
-
 `node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`, `message`, `alarm`, `drop`. Copy it into the project and
@@ -51,25 +42,14 @@ retune it.
 `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
 `sparks`.
 
-`node_modules/toneweft/library/sounds/heavy.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
-`rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
-`church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
-only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
+Copy only the blocks the game needs into its own file.
 
 A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
 voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
-In a game of heavy sounds, take a shot, a door, glass, a step, a bell or thunder from `heavy.sfx`,
-and change it with care:
-
-- Smaller or further away: take dB off the lowest bands, or off the highest.
-- One bang, then one smooth fall: a band that rises again later is heard as an echo.
-- More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
-- A drier room: bring the last points of each band in. A bigger one: move them out.
 - A laser, a shield, an alarm: a falling or rising `tone` with `wobble=<hz>:<semitones>`. 30 to 150 Hz is rough and
   alarming, hundreds is metallic, under 10 wavers. Two or three layers, one of them low, beat one.
-- A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
+- A burst: three plays 90 ms apart.
 
 ## Workflow
 
@@ -81,8 +61,7 @@ and change it with care:
    eight rapid repeats and how many repeats the `limit` accepted. Fix every `clip` (single peak over
    −1 dBFS) and `spam-clip` (repeat peak over −1 dBFS). `hit` is the milliseconds from the start to the
    loudest 5 ms: keep it low for anything that answers the player, but a swing, thunder, wind or knocks are
-   slow on purpose. `late-strike` warns that the `band` noise comes to its full level more than 20 ms after the
-   tones do, which sounds laggy and soft: move the points of the bands earlier so both start together.
+   slow on purpose.
 5. Ask the person to audition the bank with `npx toneweft audition public`. Each `.sfx` card has a
    button per sound and a **×8** button that reports `played k/8`, so both the sound and its repeat
    limit can be judged.

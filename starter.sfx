@@ -1,6 +1,4 @@
 # Toneweft starter bank: common game sounds to copy, replace or extend. All written by hand: short, light and easy to change.
-sounds: light
-
 # UI
 sfx click
   tone triangle 1200>900 dur=0.04 vol=0.07 verb=0.1

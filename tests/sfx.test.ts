@@ -172,24 +172,3 @@ describe('squash', () => {
   });
 });
 
-describe('band layers', () => {
-  const layer = (line: string) => bank(`sfx thud\n  ${line}`).sounds[0];
-
-  it('reads the points as seconds and dB, and lasts as long as they do', () => {
-    const sound = layer('band 57 0:-30 8:-14 400:-70');
-    expect(sound.layers).toMatchObject([{ kind: 'band', from: 57, points: [[0, -30], [0.008, -14], [0.4, -70]] }]);
-    expect(sound.length).toBe(0.4);
-  });
-
-  it.each([
-    ['band', "a frequency from 20 to 20000 Hz, got ''"],
-    ['band 5 0:-3 9:-9', 'a frequency from 20 to 20000 Hz'],
-    ['band 100 0:-3', 'two or more <ms>:<dB>'],
-    ['band 100 9:-3 4:-9', 'in order'],
-    ['band 100 0:-3 4:9', 'from -120 to 0 dB'],
-    ['band 100 0:-3 4', 'two or more <ms>:<dB>'],
-    ['band 100 0:-3 at=1', 'two or more <ms>:<dB>'],
-  ])('explains what is wrong with "%s"', (line, says) => {
-    expect(errors(`sfx thud\n  ${line}`).join()).toContain(says);
-  });
-});

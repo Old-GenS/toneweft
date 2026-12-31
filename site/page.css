@@ -171,7 +171,6 @@ section > h2 { font-size: clamp(2.2rem, 5vw, 3.25rem); font-weight: 700; font-st
 .tile span { display: block; padding: 0.35rem 0 0.5rem; }
 .tile span::first-letter { text-transform: uppercase; }
 .tile .tone { fill: var(--thread); }
-.tile .band { fill: var(--thread-2); }
 .tile .noise { stroke: var(--thread-2); stroke-dasharray: 1.6 2.2; }
 .tile:hover svg { background: var(--edge); }
 .tile:active svg { background: var(--edge); }

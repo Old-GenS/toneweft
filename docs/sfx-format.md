@@ -69,22 +69,6 @@ Expands to one tone layer per note. The i-th note starts at `at + i*step` and, w
 present and not 1, glides from its frequency to `frequency*glide` over `dur`. With no `glide` the
 pitch is steady.
 
-### `band <freq> <ms>:<dB> <ms>:<dB> ...`
-
-Noise half an octave wide around `freq`, whose level follows the points: milliseconds from the start of the
-sound, and dB of full scale (0 is as loud as it gets, −120 is silence), joined by straight lines. It takes no
-options. Eighteen of them, half an octave apart from 40 Hz to 14.5 kHz, can stand in for a recording:
-
-```text
-sfx thud
-  band 57 0:-30 8:-14 120:-34 400:-70
-  band 160 0:-34 5:-20 60:-38 200:-72
-  band 1280 0:-28 3:-24 20:-52 80:-80
-```
-
-Nobody writes these from nothing: they are measured ([Real sounds](#real-sounds)). They are easy to change by hand,
-though: take 6 dB off the low bands for a smaller gun, or bring the last points in for a drier room.
-
 ### Frequencies
 
 A `<freq>` is a number in Hz (`440`) or a note name (`C5`, `F#4`, `Bb3`) parsed with the same pitch
@@ -167,24 +151,14 @@ filter; its cutoff is set to `from` and, if different, ramps exponentially to `m
 When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets the hall's length with
 `reverbSeconds`.
 
-## Light or heavy
+## Light by design
 
-A game's `.sfx` file says at the top which kind of sounds it has, as a song names its `style:`. It is the owner's choice,
-one word, and the only rule:
-
-| Line | Meaning |
-| --- | --- |
-| `sounds: light` | Up to 10 layers sounding at once; most have 2 to 4. Easy to change. The default without a line. |
-| `sounds: heavy` | As many as they need, such as sounds rebuilt from recordings, for a game that sounds real. |
-
-`npx toneweft check` and `npx toneweft sfx` name every heavy sound in a file of light ones. To have one, change the word.
-Recordings once went into a quiet game of short, soft sounds and ruined it, though no louder: they ring far longer and
-sound like another game. Whether a sound is good, only someone hearing it in the game can say.
+Sound effects are light: 2 to 4 layers each, and at most 10 sounding at once. `npx toneweft check` and `npx toneweft sfx`
+refuse more, by name. Light sounds are quick to write, easy to change and sit well beside each other in a busy fight. A game
+that wants a real gunshot or a real door plays a real recording, in the game's own code: don't imitate one with dozens of
+layers. That was tried, with the `band` layers of 0.12.0 to 0.15.0, and ruined a game.
 
 ## Ready sounds
-
-- **Light** (`starter.sfx`, `library/sounds/scifi.sfx`): a few lines each. Start here.
-- **Heavy** (`library/sounds/heavy.sfx`): 10 to 90 lines each. They ring long and can't be cut down to fit a light game.
 
 `node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
@@ -195,26 +169,7 @@ layers or add new blocks. A repeated sound name is an error, so edit or rename a
 `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
 `sparks`.
 
-`node_modules/toneweft/library/sounds/heavy.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
-`rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
-`church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
-only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
-
-## Real sounds
-
-A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
-takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
-the sounds in `heavy.sfx` are rebuilt from recordings in the public domain:
-`band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
-
-Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone
-under the bang (`tone sine 140>50`), and a light `squash`. Squash hard and the tail and any echo come up with the bang:
-if a gun sounds echoey, bring the later points of its bands down.
-
-To use one, copy its block. For a sound that isn't there, start from the nearest one. To measure a recording of
-your own, see `npm run measure -- effects` in the Toneweft repo
-([measured-instruments.md](measured-instruments.md#sound-effects)).
+Copy only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
 
 Hear them with `npx toneweft audition node_modules/toneweft/library/sounds`. A bundler can also import the
 files as they are, such as `toneweft/starter.sfx` and `toneweft/library/sounds/scifi.sfx`.

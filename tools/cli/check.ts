@@ -4,7 +4,7 @@
 // parse errors fail.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { kindErrors } from '../../src/sfx/kind';
+import { tooHeavy } from '../../src/sfx/light';
 import { parseSfx } from '../../src/sfx/parse';
 import { cueLine, cueProblems } from '../check/cue';
 import { analyzeSong } from '../check/analyze';
@@ -149,10 +149,10 @@ export function runCheck(
   for (const file of sfxFiles) {
     const text = readFileSync(join(folder, file), 'utf8');
     const result = parseSfx(text);
-    const errors = result.ok ? kindErrors(text, result.bank) : result.errors;
+    const errors = result.ok ? tooHeavy(result.bank) : result.errors;
     if (errors.length > 0) {
       parseErrors += 1;
-      lines.push(`${file}: ${result.ok ? 'WRONG KIND' : 'PARSE ERROR'} ${errors.join('; ')}`);
+      lines.push(`${file}: ${result.ok ? 'TOO HEAVY' : 'PARSE ERROR'} ${errors.join('; ')}`);
       continue;
     }
     lines.push(`${file.padEnd(30)} ${result.bank.sounds.length} sounds`);

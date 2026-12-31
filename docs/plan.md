@@ -671,13 +671,11 @@ only. The parser collects line-numbered errors for unknown keywords and options,
 options, duplicates, layering before a sound and empty files. The full format is
 [sfx-format.md](sfx-format.md); `examples/demo.sfx` is the example bank.
 
-### Measured sounds (2026-12-30)
+### Light by design (2026-12-31)
 
-The first everyday sounds were written by hand and heard as poor, the gunshots most of all. Recordings showed why: the
-pistol lasted 0.13 s against 0.6 to 1.5 s for a real one, with no tail. Real sounds are now measured from public-domain
-recordings into the `band` layer, as text, like the measured instruments. The guns were then heard as short of bass and body, so
-bangs also get a low tone and `squash`. Steady tones (a car horn, a siren) are
-still missing: a `tone` can't hold its level.
+Sounds rebuilt from recordings (a `band` layer, 32 sounds, 0.12.0 to 0.15.0) were removed. They had 11 to 64 layers at once, no
+one could change them, and put into EmberSwarm they ruined its short, soft sounds. Effects now have at most 10 layers at
+once. A game that wants realism plays a recording.
 
 ### Player
 

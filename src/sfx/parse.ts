@@ -5,7 +5,7 @@ export type SfxWave = 'sine' | 'triangle' | 'square' | 'sawtooth';
 export type SfxFilter = 'lowpass' | 'highpass' | 'bandpass';
 
 export interface SfxLayer {
-  kind: 'tone' | 'noise' | 'band';
+  kind: 'tone' | 'noise';
   wave?: SfxWave;
   filter?: SfxFilter;
   from: number;
@@ -18,8 +18,6 @@ export interface SfxLayer {
   verb: number;
   /** Shakes the pitch of a tone, or the filter of a noise: how many times a second, from start to end, and how far. */
   wobble?: { from: number; to: number; semitones: number };
-  /** A `band` layer's level over time: seconds from its start, and dB of full scale. */
-  points?: [seconds: number, level: number][];
 }
 
 export interface SfxSound {
@@ -43,7 +41,7 @@ export type SfxParseResult = { ok: true; bank: SfxBank } | { ok: false; errors: 
 
 const WAVES = new Set<SfxWave>(['sine', 'triangle', 'square', 'sawtooth']);
 const FILTERS = new Set<SfxFilter>(['lowpass', 'highpass', 'bandpass']);
-const KEYWORDS = new Set(['tone', 'noise', 'notes', 'band', 'squash', 'vary', 'limit']);
+const KEYWORDS = new Set(['tone', 'noise', 'notes', 'squash', 'vary', 'limit']);
 const OWN_OPTIONS: Record<string, string[]> = { noise: ['q'], notes: ['step', 'glide'] };
 const NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
 const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -203,9 +201,6 @@ export function parseSfx(text: string): SfxParseResult {
     }
     const keyword = tokens[0];
 
-    // For the tools: whether the game's sounds are light or heavy (kind.ts).
-    if (keyword === 'sounds:') continue;
-
     if (keyword === 'sfx') {
       finish();
       const name = tokens[1];
@@ -316,25 +311,6 @@ export function parseSfx(text: string): SfxParseResult {
         }
       } else if (range) {
         current.layers.push({ ...shape, kind: keyword, from: range[0], to: range[1], at });
-      }
-      continue;
-    }
-
-    if (keyword === 'band') {
-      sawLayer = true;
-      const [, hertz, ...rest] = tokens;
-      const from = Number(hertz);
-      const points = rest.map((token) => token.split(':').map(Number) as [number, number]);
-      if (!isHeard(from)) {
-        fail(`band needs a frequency from 20 to 20000 Hz, got '${hertz ?? ''}'`);
-      } else if (points.length < 2 || !points.every(([ms, level], i) =>
-        rest[i].split(':').length === 2 && ms >= 0 && ms <= 5000 && level >= -120 && level <= 0 && (i === 0 || ms > points[i - 1][0]))) {
-        fail('band needs two or more <ms>:<dB>, in order, up to 5000 ms and from -120 to 0 dB');
-      } else {
-        current.layers.push({
-          kind: 'band', from, to: from, at: 0, dur: points[points.length - 1][0] / 1000, vol: 1, attack: 0, q: 1, verb: 0,
-          points: points.map(([ms, level]) => [ms / 1000, level]),
-        });
       }
       continue;
     }

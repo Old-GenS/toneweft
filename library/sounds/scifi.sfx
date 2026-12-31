@@ -1,6 +1,5 @@
 # Science-fiction sounds to copy into a game's own .sfx file: take only the blocks you need, because a game keeps
 # every sound of its file in memory. All written by hand: light and easy to change, like starter.sfx.
-sounds: light
 
 # Sci-fi weapons
 sfx blaster

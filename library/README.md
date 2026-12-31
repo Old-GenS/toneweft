@@ -8,7 +8,6 @@ library will become its own package if it grows.
 | --- | --- |
 | `pieces/` | One `<name>.song` per piece, with its labels in `<name>.json`. |
 | `sounds/` | `scifi.sfx`: weapons, force fields and ship sounds, written by hand. |
-| | `heavy.sfx`: every sound rebuilt from a recording (`npm run measure -- effects`), and no other. Never edit those by hand here. |
 | `sets/` | Lists of pieces that go well together. A set holds no music. |
 | `vocabulary.json` | The words the `use` and `mood` labels may use. |
 

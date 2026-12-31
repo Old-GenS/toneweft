@@ -89,8 +89,7 @@ It prints a row per sound with its audible length, `hit` (milliseconds to its lo
 RMS loudness in dBFS, the repeat peak
 and how many of the eight plays the limits accepted. A `clip` (single peak over −1 dBFS), a
 `spam-clip` (repeat peak over −1 dBFS) or a `long` sound (over 3 s) is flagged; clipping exits
-nonzero. `late-strike` is only a warning: the `band` noise comes to within 3 dB of its loudest more than
-20 ms after the tones do. Fix the levels in the `.sfx` file, then audition the sound with its `×8` button.
+nonzero, and so does a sound with more than 10 layers at once. Fix the levels in the `.sfx` file, then audition the sound with its `×8` button.
 
 ## Audition page
 
