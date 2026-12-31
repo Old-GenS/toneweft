@@ -15,7 +15,7 @@ const IN_PROCESS = {
 };
 /** Commands that run a browser script as it is: what each needs first, and whether that is a file here. */
 const SCRIPTS = {
-  sfx: { script: 'sfx-levels.mjs', needs: '<file.sfx>', path: true },
+  sfx: { script: 'sfx-levels.mjs', needs: '<file.sfx> [--against <commit | file.sfx>]', path: true },
   'song-levels': { script: 'song-levels.mjs', needs: '<dir>', path: false },
   'patch-levels': { script: 'patch-levels.mjs', needs: null, path: false },
   levels: { script: 'levels.mjs', needs: '<id:note,...>', path: false },
@@ -43,7 +43,8 @@ Commands:
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking; a song over
         [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
-  sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking
+  sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking,
+        [--against <commit|file>]        and fail if one changed since the last commit doesn't fit the game
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)
   song-levels <dir> [--table <file>]     Render every song in every style and print the trim

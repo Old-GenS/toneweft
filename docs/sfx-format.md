@@ -167,6 +167,16 @@ filter; its cutoff is set to `from` and, if different, ramps exponentially to `m
 When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets the hall's length with
 `reverbSeconds`.
 
+## Does it fit the game?
+
+`npx toneweft sfx <file.sfx>` holds every new or changed sound against the file's last git commit, and fails with
+`DOES NOT FIT` when one rings much longer, is much heavier, or never stops in a busy fight. A new sound is held against
+the usual length of the game's sounds. `--against <commit | file.sfx>` compares with something else, such as `main`.
+
+It can't tell whether a sound is good. It catches the ones that are out of place before anyone has to listen: realistic
+sounds can be no louder than the short ones they replace and still drown a fight, because they ring several times as long.
+So change one sound at a time, and hear it in the game.
+
 ## Starter bank
 
 `node_modules/toneweft/starter.sfx` has 20 common game sounds (`click`, `hover`, `confirm`, `back`, `error`,
