@@ -707,6 +707,16 @@ Tones and noises also got the controls instruments have: `drive` (the same code,
 `decay` with `sustain`. FM and `wobble` share one oscillator inside `Sfx`; the synth's version also handles bends and
 velocity, which sounds don't have. Left out: chorus, formants, delay sends and delayed vibrato, until a sound needs one.
 
+Next, in EmberSwarm (not done yet): keep every sound as it is, make no new ones, and give each a type.
+
+| Type | Sounds | Rule |
+| --- | --- | --- |
+| danger | hurt, heartbeat, boss, toll, telegraph, slam, charge, fuse, chill | always plays, and ducks the rest |
+| reward | levelup, chest, shrine1 to shrine6, victory, defeat | always plays |
+| attack | bolt, lance, slash, shade, cleave, nova, explode, wrath, blaze, dash, ward | a few at once, shared |
+| constant | hit, kill, ember, spit, shatter | one or two at once |
+| menu | click, back, select | no rule |
+
 ### Player
 
 `Sfx` is constructed with the host's `BaseAudioContext`, a destination and optionally a reverb node
