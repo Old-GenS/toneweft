@@ -72,6 +72,8 @@ that sounds real:
 - A drier room: bring the last points of each band in. A bigger one: move them out.
 - A laser, a shield, an alarm: a falling or rising `tone` with `wobble=<hz>:<semitones>`. 30 to 150 Hz is rough and
   alarming, hundreds is metallic, under 10 wavers. Two or three layers, one of them low, beat one.
+- A held tone, such as a horn or a warning: `hold=<s>` keeps a layer at full level before it dies away. A bare `sawtooth`
+  buzzes: `lowpass=2600>300` makes it a pluck, `lowpass=200>1300` a horn that opens.
 - A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
 
 ## Workflow

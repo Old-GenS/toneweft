@@ -1,0 +1,18 @@
+# Three of EmberSwarm's sounds as the game has them now, copied from its sounds.sfx to compare with.
+
+sfx boss
+  tone sawtooth 70>56 dur=1.2 vol=0.2 verb=0.25
+  tone triangle 140>126 dur=1.0 vol=0.1 at=0.1 verb=0.25
+  noise lowpass 300>150 dur=1.0 vol=0.15
+  limit voices=1
+
+sfx toll
+  notes sine D3 A2 step=0.28 dur=1.0 vol=0.11 verb=0.6
+  tone sine 146.83 dur=1.2 vol=0.05 verb=0.6
+  noise lowpass 120 dur=1.4 vol=0.025 verb=0.6
+  limit voices=1
+
+sfx chest
+  notes sine D4 F4 A4 step=0.04 dur=0.7 vol=0.055 verb=0.5
+  tone sine 2349.3 dur=0.35 at=0.15 vol=0.012 verb=0.5
+  limit voices=1
