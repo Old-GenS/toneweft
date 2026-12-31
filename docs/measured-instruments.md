@@ -104,6 +104,10 @@ The same idea works for noises. `npm run measure -- effects <folder> [sound ...]
 A recording without the part people listen for can borrow it: `bell` rings the tones of another source over a sound, as
 the cash register does with the service bell.
 
+A sound of many small pieces (`shards`), such as breaking glass, has its short tones picked out one by one, each with its
+own moment, before the bands are measured. With the bands alone, glass was heard as noise. `pieces` lays several cuts of
+one recording over each other first: a splash with its gap closed, or one dropped stone made into a crumbling wall.
+
 It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 25
 sounds are 2 to 5 dB off, before step 4, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
 number can't tell a ring from a hiss, so listen too: `drop` stayed hand-written because bands can't make its rising

@@ -130,6 +130,62 @@ function findRings(sound: Float32Array, most: number): Ring[] {
   }).filter(({ dur }) => dur > 0.04);
 }
 
+/**
+ * The short tones of many small things ringing at different moments, such as falling pieces of glass, loudest first,
+ * and what is left of the sound without them.
+ */
+function findShards(sound: Float32Array, most: number): { shards: Ring[]; rest: Float32Array } {
+  const [size, hop] = [2048, 256];
+  const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+  const frames = Array.from({ length: Math.ceil(sound.length / hop) + size / hop }, (_, k) => {
+    const [re, im] = [new Float64Array(size), new Float64Array(size)];
+    for (let i = 0; i < size; i += 1) re[i] = (sound[(k + 1) * hop - size + i] ?? 0) * window[i];
+    fft(re, im);
+    return { re, im, level: Float64Array.from({ length: size / 2 }, (_, bin) => (Math.hypot(re[bin], im[bin]) * 4) / size) };
+  });
+  const shards: Ring[] = [];
+  const tried = frames.map(() => new Uint8Array(size / 2));
+  const lowest = Math.round((900 * size) / RATE);
+  while (shards.length < most) {
+    let [top, k, bin] = [0, 0, 0];
+    frames.forEach(({ level }, frame) => {
+      for (let i = lowest; i < size / 2 - 12; i += 1) if (level[i] > top && !tried[frame][i]) [top, k, bin] = [level[i], frame, i];
+    });
+    if (top < 1e-4) break;
+    const { level } = frames[k];
+    const around = [...level.slice(bin - 12, bin - 3), ...level.slice(bin + 4, bin + 13)].sort((a, b) => a - b)[9];
+    const at = (frame: number): number => Math.max(...(frames[frame]?.level.slice(bin - 1, bin + 2) ?? [0]));
+    let [first, last] = [k, k];
+    while (first > 0 && at(first - 1) < at(first) * 1.05 && at(first - 1) > top * 0.06) first -= 1;
+    while (last + 1 < frames.length && at(last + 1) < at(last) * 1.15 && at(last + 1) > top * 0.03) last += 1;
+    for (let frame = first; frame <= last; frame += 1) tried[frame].fill(1, bin - 4, bin + 5);
+    // A tone stands out from its surroundings and lasts; anything else is noise, and stays for the bands.
+    const seconds = ((last - k) * hop) / RATE;
+    if (top < around * 5 || seconds < 0.02) continue;
+    const [a, b, c] = [level[bin - 1], level[bin], level[bin + 1]].map(Math.log);
+    const fall = (20 * Math.log10(top / Math.max(1e-7, at(last)))) / seconds;
+    if (fall < 20) continue;
+    const vol = Math.min(1, top * 10 ** ((fall * 0.012) / 20));
+    shards.push({
+      hertz: ((bin + (0.5 * (a - c)) / (a - 2 * b + c)) * RATE) / size, vol,
+      at: Math.max(0, ((k + 1) * hop - size / 2) / RATE - 0.012), dur: Math.min(2, (20 * Math.log10(vol) + 80) / fall),
+    });
+    for (let frame = first; frame <= last; frame += 1) {
+      for (const i of [-3, -2, -1, 0, 1, 2, 3].flatMap((off) => [bin + off, size - bin - off])) frames[frame].re[i] = frames[frame].im[i] = 0;
+    }
+  }
+  // What is left, put back together from the frames.
+  const rest = new Float32Array(sound.length);
+  frames.forEach(({ re, im }, k) => {
+    fft(im, re);
+    for (let i = 0; i < size; i += 1) {
+      const to = (k + 1) * hop - size + i;
+      if (to >= 0 && to < rest.length) rest[to] += (re[i] / size) * window[i] * (hop / size) * (8 / 3);
+    }
+  });
+  return { shards, rest };
+}
+
 /** Takes narrow slices around the rings out of a sound, so the bands don't measure them again. */
 function without(sound: Float32Array, rings: Ring[]): Float32Array {
   let rest = sound;
@@ -159,13 +215,16 @@ export function leadIn(sound: Float32Array, most: number): number {
 export interface MeasureOptions {
   /** How many pure tones to look for; 0 for a sound that doesn't ring. */
   rings?: number;
+  /** How many short tones to look for, each at its own moment: pieces of glass. */
+  shards?: number;
   /** Points each band may have. */
   points?: number;
 }
 
 export function measureEffect(sound: Float32Array, options: MeasureOptions = {}): Effect {
-  const rings = options.rings ? findRings(sound, options.rings) : [];
-  const rest = without(sound, rings);
+  const { shards, rest: unsharded } = options.shards ? findShards(sound, options.shards) : { shards: [], rest: sound };
+  const rings = options.rings ? findRings(sound, options.rings) : shards;
+  const rest = without(unsharded, options.rings ? rings : []);
   const wanted = CENTRES.map((hertz) => levels(band(rest, hertz), hertz));
   const loudest = Math.max(...wanted.map((curve) => Math.max(...curve)));
   const floor = loudest - RANGE;

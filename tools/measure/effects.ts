@@ -25,10 +25,12 @@ interface Source {
   points: number;
   /** Pure tones to look for, in a sound that rings. */
   rings?: number;
+  /** Short tones to look for, each at its own moment, in a sound of many small pieces. */
+  shards?: number;
   /** Seconds to fade in, for a sound cut out of a longer one. */
   fadeIn?: number;
   /** Builds one event from several cuts of the recording: where each is from, when it plays, how high and how loud. */
-  pieces?: { from: number; at: number; pitch: number; level: number }[];
+  pieces?: { from: number; at: number; pitch: number; level: number; seconds?: number }[];
   /** Plays only the tones, once for each hit, `pitch` times as high. */
   hits?: { at: number; pitch: number }[];
   /** Rings the tones of another source over it, `level` times as loud, at these seconds and pitches. */
@@ -81,16 +83,21 @@ const SOURCES: Record<string, Source> = {
   switch: { clip: 249931, by: 'hintringer', what: 'a light switch', from: 0.68, seconds: 0.2, loudness: -28, points: 9 },
   camera: { clip: 151792, by: 'JamesMontour', what: 'a 35 mm camera', from: 0.36, seconds: 0.6, loudness: -28, points: 14 },
   'tick-tock': { clip: 199066, by: 'rustica', what: 'a clock', from: 0.68, seconds: 0.95, loudness: -28, points: 14 },
-  glass: { clip: 276938, by: 'gladkiy', what: 'a mirror breaking', from: 1.85, seconds: 1.5, loudness: -23, points: 14, rings: 10 },
-  splash: { clip: 391949, by: 'ssierra1202', what: 'a coin dropped in water', from: 0.01, seconds: 0.5, loudness: -26, points: 12 },
-  'fire-whoosh': { clip: 267887, by: 'wjl', what: 'a gas stove lighting, and other flames', from: 0, seconds: 0.95, loudness: -22, points: 14 },
+  glass: { clip: 204777, by: 'ngruber', what: 'glass shattering', from: 0, seconds: 1.7, loudness: -21, points: 20, shards: 90,
+    // The crash, then the last pieces, quieter.
+    pieces: [{ from: 6.05, at: 0, pitch: 1, level: 1, seconds: 0.95 }, { from: 7.1, at: 0.42, pitch: 1.1, level: 0.3, seconds: 0.95 }, { from: 7.1, at: 0.85, pitch: 1.3, level: 0.1, seconds: 0.95 }] },
+  splash: { clip: 148317, by: 'timgormly', what: 'a medium splash', from: 0, seconds: 0.95, loudness: -22, points: 26,
+    // What goes in, and what is thrown up sooner after it than in the recording.
+    pieces: [{ from: 0, at: 0, pitch: 0.85, level: 0.8, seconds: 0.3 }, { from: 0.58, at: 0.04, pitch: 0.85, level: 1, seconds: 0.7 }] },
+  'fire-whoosh': { clip: 267887, by: 'wjl', what: 'a gas stove lighting, and other flames, slowed down', from: 0, seconds: 1.9, loudness: -21, points: 24,
+    pieces: [{ from: 0, at: 0, pitch: 0.8, level: 1, seconds: 1.15 }, { from: 0, at: 0.05, pitch: 0.55, level: 0.6, seconds: 1.15 }] },
   'ice-crack': { clip: 342546, by: 'timbreknight', what: 'ice cracking', from: 4.05, seconds: 0.4, loudness: -23, points: 14 },
   'rock-crumble': { clip: 369981, by: 'northern87', what: 'a stone dropped on the ground, laid over itself', from: 0, seconds: 1.3, loudness: -22, points: 40,
     // A big piece breaks off, then smaller and smaller ones land, each a little quieter than the last.
     pieces: Array.from({ length: 24 }, (_, i) => ({
       from: [4.5, 0.4, 7][i % 3], at: 0.95 * (i / 23) ** 1.25, pitch: 0.6 + 0.03 * i + [0, 0.12, 0.05, 0.2][i % 4], level: 0.84 ** i * [1, 0.85, 1.1][i % 3],
     })) },
-  thunder: { clip: 394959, by: 'parabolix', what: 'thunder half a kilometre away', from: 0.5, seconds: 4.8, loudness: -21, points: 16 },
+  thunder: { clip: 253953, by: 'Yoyodaman234', what: 'a close, loud lightning strike', from: 0.72, seconds: 4.8, loudness: -20, points: 40, fadeIn: 0.12 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
     bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
@@ -105,11 +112,11 @@ const loudest = (sound: Float32Array): number => {
   return 10 * Math.log10(most);
 };
 
-/** Lays cuts of a recording, each up to 0.45 s from its first loud sample, over each other at equal loudness. */
+/** Lays cuts of a recording, each up to 0.45 s (or its own length) from its first loud sample, over each other at equal loudness. */
 function assemble(samples: Float32Array, pieces: NonNullable<Source['pieces']>, seconds: number): Float32Array {
   const out = new Float32Array(Math.round(seconds * RATE));
-  for (const { from, at, pitch, level } of pieces) {
-    const part = samples.subarray(Math.round(from * RATE), Math.round((from + 0.45) * RATE));
+  for (const { from, at, pitch, level, seconds: long = 0.45 } of pieces) {
+    const part = samples.subarray(Math.round(from * RATE), Math.round((from + long) * RATE));
     const peak = part.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
     const first = part.findIndex((x) => Math.abs(x) > peak * 0.12);
     const start = Math.round(at * RATE);
