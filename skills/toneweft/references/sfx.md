@@ -51,9 +51,12 @@ write it from `noise` and `tone`, which gives a toy. Write from scratch what a g
    every keyword, option, default and range.
 2. Put the `.sfx` file where the page can fetch it, such as `public/sounds.sfx`.
 3. Run `npx toneweft check public/sounds.sfx`. A `.sfx` parse error fails the command with line numbers.
-4. Run `npx toneweft sfx public/sounds.sfx`. It prints length, peak, RMS loudness, the peak of eight
-   rapid repeats and how many repeats the `limit` accepted. Fix every `clip` (single peak over
-   −1 dBFS) and `spam-clip` (repeat peak over −1 dBFS).
+4. Run `npx toneweft sfx public/sounds.sfx`. It prints length, `hit`, peak, RMS loudness, the peak of
+   eight rapid repeats and how many repeats the `limit` accepted. Fix every `clip` (single peak over
+   −1 dBFS) and `spam-clip` (repeat peak over −1 dBFS). `hit` is the milliseconds from the start to the
+   loudest 5 ms: keep it low for anything that answers the player, but a swing, thunder, wind or knocks are
+   slow on purpose. `late-strike` warns that the `band` noise comes to its full level more than 20 ms after the
+   tones do, which sounds laggy and soft: move the points of the bands earlier so both start together.
 5. Ask the person to audition the bank with `npx toneweft audition public`. Each `.sfx` card has a
    button per sound and a **×8** button that reports `played k/8`, so both the sound and its repeat
    limit can be judged.

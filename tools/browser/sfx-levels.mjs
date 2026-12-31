@@ -1,5 +1,6 @@
 // SFX levels: parses one .sfx file, renders every sound once and a burst of eight offline, and
-// prints length, peak, RMS loudness, burst peak and how many of the eight the limits accepted.
+// prints length, when it hits, peak, RMS loudness, burst peak and how many of the eight the limits accepted.
+// `late-strike` is a warning: a sound with tones and `band` noise whose noise hits after the tones.
 // One command: it starts its own Vite server on a free port, renders in headless Chromium, and
 // stops both when done.
 //   npm run sfx -- examples/demo.sfx
@@ -67,13 +68,39 @@ try {
         };
       }
 
-      const rows = [];
-      for (const sound of parsed.bank.sounds) {
+      /** Milliseconds from the start to the loudest 5 ms, or to the first 5 ms at least \`share\` as strong. */
+      function hitOf(buffer, share = 1) {
+        const data = buffer.getChannelData(0);
+        const size = Math.round(RATE * 0.005);
+        const step = Math.round(RATE * 0.001);
+        const powers = [];
+        for (let at = 0; at + size <= data.length; at += step) {
+          let sum = 0;
+          for (let i = at; i < at + size; i += 1) sum += data[i] * data[i];
+          powers.push(sum);
+        }
+        const most = powers.reduce((a, b) => Math.max(a, b), 0);
+        return (powers.findIndex((power) => power >= most * share) * step * 1000) / RATE;
+      }
+
+      async function renderOnce(sound) {
         const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 0.5) * RATE), RATE);
         const sfx = new Sfx(ctx, { destination: ctx.destination, random: () => 0.5 });
         await sfx.load({ sounds: [sound] });
         sfx.play(sound.name, { when: 0 });
-        const single = stats(await ctx.startRendering());
+        return ctx.startRendering();
+      }
+
+      const rows = [];
+      for (const sound of parsed.bank.sounds) {
+        const once = await renderOnce(sound);
+        const single = stats(once);
+        // Apart, because loud tones hide noise that comes late. Within 3 dB (half the power) of the loudest,
+        // because noise that holds its level is loudest at a random moment.
+        const tones = sound.layers.filter((layer) => layer.kind === 'tone');
+        const bands = sound.layers.filter((layer) => layer.points);
+        const late = tones.length > 0 && bands.length > 0
+          ? hitOf(await renderOnce({ ...sound, layers: bands }), 0.5) - hitOf(await renderOnce({ ...sound, layers: tones }), 0.5) : 0;
 
         const spam = new OfflineAudioContext(1, Math.ceil((sound.length + 0.6) * RATE), RATE);
         const spamSfx = new Sfx(spam, { destination: spam.destination, random: mulberry32(1) });
@@ -86,6 +113,8 @@ try {
         rows.push({
           name: sound.name,
           length: single.length,
+          hit: hitOf(once),
+          late,
           peakDb: single.peakDb,
           loudnessDb: single.loudnessDb,
           spamPeakDb: burst.peakDb,
@@ -111,13 +140,14 @@ try {
         row.peakDb > -1 ? 'clip' : '',
         row.spamPeakDb > -1 ? 'spam-clip' : '',
         row.length > 3 ? 'long' : '',
+        row.late > 20 ? 'late-strike' : '',
       ].filter(Boolean).join(','),
     }));
     const db = (value) => (value <= -120 ? '-120.0' : value.toFixed(1));
-    console.log('name                 length    peak  loudness  spam-peak  played  flags');
+    console.log('name                 length   hit    peak  loudness  spam-peak  played  flags');
     for (const row of rows) {
       console.log(
-        `${row.name.padEnd(20)} ${row.length.toFixed(2).padStart(6)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
+        `${row.name.padEnd(20)} ${row.length.toFixed(2).padStart(6)} ${row.hit.toFixed(0).padStart(5)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
       );
     }
     if (rows.length > 0) {

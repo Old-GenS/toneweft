@@ -180,7 +180,7 @@ Then:
 
 ```bash
 npx toneweft check music                 # songs and .sfx files
-npx toneweft sfx music/hit.sfx           # length, peak, loudness and repeat stacking
+npx toneweft sfx music/hit.sfx           # length, timing, peak, loudness and repeat stacking
 npx toneweft audition music              # listen to sounds and try ×8
 ```
 
