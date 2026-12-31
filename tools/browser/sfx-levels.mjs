@@ -3,15 +3,22 @@
 // `late-strike` is a warning: a sound with tones and `band` noise whose noise hits after the tones.
 // One command: it starts its own Vite server on a free port, renders in headless Chromium, and
 // stops both when done.
+// It also holds every new or changed sound against the file's last commit (sfx-fit.mjs), and fails when one no
+// longer fits the game. `--against <file.sfx | commit>` compares with something else, such as `main`.
 //   npm run sfx -- examples/demo.sfx
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openEdge } from './cdp.mjs';
+import { kWeighting } from './k-weighting.mjs';
 import { startServer } from './server.mjs';
+import { misfits, soundsBefore } from './sfx-fit.mjs';
 
-const arg = process.argv[2];
-if (!arg) {
-  console.error('usage: toneweft sfx <file.sfx>');
+const args = process.argv.slice(2);
+const flag = args.indexOf('--against');
+const against = flag < 0 ? undefined : args.splice(flag, 2)[1];
+const [arg] = args;
+if (!arg || (flag >= 0 && !against)) {
+  console.error('usage: toneweft sfx <file.sfx> [--against <file.sfx | git commit>]');
   process.exit(1);
 }
 const path = resolve(arg);
@@ -20,6 +27,13 @@ if (!existsSync(path)) {
   process.exit(1);
 }
 const text = readFileSync(path, 'utf8');
+let before;
+try {
+  before = soundsBefore(path, against);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 const server = await startServer();
 let browser;
@@ -34,6 +48,48 @@ try {
       const parsed = parseSfx(${JSON.stringify(text)});
       if (!parsed.ok) return { errors: parsed.errors };
 
+      const RATE = 44100;
+      // Only the sounds that differ are held against each other; the rest give the game's usual length.
+      const kWeighting = ${kWeighting.toString()};
+      const layersOf = (sound) => JSON.stringify([sound.layers, sound.squash, sound.vary, sound.voices, sound.gap]);
+      async function heard(sound, plays, seconds) {
+        const ctx = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
+        const { input, output } = kWeighting(ctx);
+        output.connect(ctx.destination);
+        const sfx = new Sfx(ctx, { destination: input, random: () => 0.5 });
+        await sfx.load({ sounds: [sound] });
+        plays.forEach((when) => sfx.play(sound.name, { when }));
+        const data = (await ctx.startRendering()).getChannelData(0);
+        // The power of each 50 ms, every 10 ms.
+        const powers = [];
+        for (let at = 0; at + 2205 <= data.length; at += 441) powers.push(data.subarray(at, at + 2205).reduce((sum, x) => sum + x * x, 0) / 2205);
+        return powers;
+      }
+      async function fitOf(sound) {
+        const once = await heard(sound, [0], sound.length + 0.3);
+        const most = Math.max(...once, 1e-12);
+        // Ten a second for two seconds: a busy fight, as far as the sound's own limit lets it through.
+        const fight = await heard(sound, Array.from({ length: 20 }, (_, i) => i / 10), 2);
+        return {
+          name: sound.name,
+          text: layersOf(sound),
+          ring: (once.findLastIndex((power) => power > most / 100) + 1) / 100,
+          weight: 10 * Math.log10(once.reduce((sum, power) => sum + power, 0) / 100 + 1e-12),
+          fill: fight.filter((power) => power > most / 16).length / fight.length,
+        };
+      }
+      const past = ${JSON.stringify(before)};
+      const fit = { before: [], after: [] };
+      if (past !== null) {
+        const { bank } = parseSfx(past);
+        for (const sound of bank.sounds) fit.before.push(await fitOf(sound));
+        const same = new Map(fit.before.map((row) => [row.name, row]));
+        for (const sound of parsed.bank.sounds) {
+          const was = same.get(sound.name);
+          fit.after.push(was?.text === layersOf(sound) ? was : await fitOf(sound));
+        }
+      }
+
       function mulberry32(seed) {
         let a = seed >>> 0;
         return function () {
@@ -45,7 +101,6 @@ try {
         };
       }
 
-      const RATE = 44100;
       function stats(buffer) {
         const data = buffer.getChannelData(0);
         let peak = 0;
@@ -121,7 +176,7 @@ try {
           played,
         });
       }
-      return { rows };
+      return { rows, fit };
     } catch (e) {
       return { error: String(e && e.stack || e) };
     }
@@ -159,7 +214,15 @@ try {
       console.log(`quietest: ${quietest.name} (${db(quietest.loudnessDb)} dBFS)`);
       console.log(`spread: ${spread.toFixed(1)} dB`);
     }
-    process.exitCode = rows.some((row) => row.flags.includes('clip') || row.flags.includes('spam-clip')) ? 1 : 0;
+    const changed = misfits(result.fit.before, result.fit.after);
+    const wrong = changed.filter(({ why }) => why.length > 0);
+    if (changed.length > 0) {
+      console.log(`\nchanged since ${against ?? 'the last commit'}: ${changed.map(({ name, isNew }) => (isNew ? `${name} (new)` : name)).join(', ')}`);
+      for (const { name, why } of wrong) console.log(`DOES NOT FIT  ${name}: ${why.join(', ')}`);
+      if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight. Cutting a long recording short does not make it fit.');
+      if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
+    }
+    process.exitCode = wrong.length > 0 || rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
   }
 } catch (error) {
   console.error('sfx failed:', error);

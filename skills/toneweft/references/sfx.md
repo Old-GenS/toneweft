@@ -2,6 +2,21 @@
 
 A game's sound effects live in one `.sfx` file, which `GameAudio` plays: `audio.sfx('hit')`.
 
+## Match the game first
+
+A game that already has sounds has a style, and a sound that is good alone can ruin it. Realistic sounds once replaced
+the short, soft ones of a game with hundreds of hits a minute: a cannon cut down to fit was heard as gunshots, a church
+bell rang all run long, and the owner lost a night. So, in a game that has sounds:
+
+1. Read its `.sfx` file and the code that plays it. Note how many layers its sounds have, how long they are, and
+   **everything** that plays the one you want to change.
+2. Write the new sound the same way. If the game's have two or three short layers, so does yours. Use a measured library
+   sound only when the game's own sounds are that kind, and then whole: never pitched down, muffled and cut to fit.
+3. Change **one** sound. Run `npx toneweft sfx <file.sfx>`: it holds each new or changed sound against the last commit and
+   fails with `DOES NOT FIT`. Then rework the sound or drop it. Don't commit to silence the check.
+4. Have the owner hear it in the game, in a busy fight, before the next one and before it goes live.
+5. If they say it is wrong, put the old sound back first. Don't patch the new one.
+
 ## Example
 
 ```text
@@ -41,7 +56,7 @@ A sound starts to fade as soon as it has begun, so a steady car horn or siren ca
 voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
 Most of these, and `explode`, are measured from real recordings: long blocks of `band` lines. For anything meant to
-sound real (a shot, a door, glass, a step, a bell, thunder) copy the nearest measured block and change it; don't
+sound real, in a game that sounds real (a shot, a door, glass, a step, a bell, thunder) copy the nearest measured block and change it; don't
 write it from `noise` and `tone`, which gives a toy. Write from scratch what a game invents: UI, pickups, magic, lasers.
 
 - Smaller or further away: take dB off the lowest bands, or off the highest.
