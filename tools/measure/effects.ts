@@ -27,6 +27,8 @@ interface Source {
   rings?: number;
   /** Seconds to fade in, for a sound cut out of a longer one. */
   fadeIn?: number;
+  /** Builds one event from several cuts of the recording: where each is from, when it plays, how high and how loud. */
+  pieces?: { from: number; at: number; pitch: number; level: number }[];
   /** Plays only the tones, once for each hit, `pitch` times as high. */
   hits?: { at: number; pitch: number }[];
   /** Rings the tones of another source over it, `level` times as loud, at these seconds and pitches. */
@@ -62,6 +64,9 @@ const SOURCES: Record<string, Source> = {
   reload: { clip: 145209, by: 'lensflare8642', what: 'loading a shotgun', from: 1.2, seconds: 0.95, loudness: -27, points: 16 },
   sword: { clip: 326841, by: 'JohnBuhr', what: 'two swords', from: 0, seconds: 1.2, loudness: -25, points: 10, rings: 10 },
   swing: { clip: 395264, by: 'Pinball_Wiz', what: 'a sword through the air', from: 0, seconds: 0.6, loudness: -28, points: 10 },
+  'heavy-swing': { clip: 380488, by: 'Pinball_Wiz', what: 'a sword swung hard, slowed down', from: 0, seconds: 0.45, loudness: -26, points: 12,
+    pieces: [{ from: 3.42, at: 0, pitch: 0.7, level: 1 }] },
+  'shield-hit': { clip: 164569, by: 'Adam_N', what: 'a blow on a door', from: 0.08, seconds: 0.19, loudness: -20, points: 12 },
   arrow: { clip: 394180, by: 'saturdaysoundguy', what: 'an arrow loosed past the microphone', from: 0.03, seconds: 0.6, loudness: -26, points: 12 },
   ding: { clip: 221515, by: 'AlaskaRobotics', what: 'a metal service bell', from: 0.26, seconds: 2.6, loudness: -24, points: 8, rings: 14 },
   doorbell: { clip: 203944, by: 'FrogPrince79', what: 'a doorbell chime', from: 0.07, seconds: 2.5, loudness: -22, points: 8, rings: 7, hits: [{ at: 0, pitch: 1 }, { at: 0.55, pitch: 0.794 }] },
@@ -78,6 +83,13 @@ const SOURCES: Record<string, Source> = {
   'tick-tock': { clip: 199066, by: 'rustica', what: 'a clock', from: 0.68, seconds: 0.95, loudness: -28, points: 14 },
   glass: { clip: 276938, by: 'gladkiy', what: 'a mirror breaking', from: 1.85, seconds: 1.5, loudness: -23, points: 14, rings: 10 },
   splash: { clip: 391949, by: 'ssierra1202', what: 'a coin dropped in water', from: 0.01, seconds: 0.5, loudness: -26, points: 12 },
+  'fire-whoosh': { clip: 267887, by: 'wjl', what: 'a gas stove lighting, and other flames', from: 0, seconds: 0.95, loudness: -22, points: 14 },
+  'ice-crack': { clip: 342546, by: 'timbreknight', what: 'ice cracking', from: 4.05, seconds: 0.4, loudness: -23, points: 14 },
+  'rock-crumble': { clip: 369981, by: 'northern87', what: 'a stone dropped on the ground, laid over itself', from: 0, seconds: 1.3, loudness: -22, points: 40,
+    // A big piece breaks off, then smaller and smaller ones land, each a little quieter than the last.
+    pieces: Array.from({ length: 24 }, (_, i) => ({
+      from: [4.5, 0.4, 7][i % 3], at: 0.95 * (i / 23) ** 1.25, pitch: 0.6 + 0.03 * i + [0, 0.12, 0.05, 0.2][i % 4], level: 0.84 ** i * [1, 0.85, 1.1][i % 3],
+    })) },
   thunder: { clip: 394959, by: 'parabolix', what: 'thunder half a kilometre away', from: 0.5, seconds: 4.8, loudness: -21, points: 16 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
@@ -93,10 +105,27 @@ const loudest = (sound: Float32Array): number => {
   return 10 * Math.log10(most);
 };
 
+/** Lays cuts of a recording, each up to 0.45 s from its first loud sample, over each other at equal loudness. */
+function assemble(samples: Float32Array, pieces: NonNullable<Source['pieces']>, seconds: number): Float32Array {
+  const out = new Float32Array(Math.round(seconds * RATE));
+  for (const { from, at, pitch, level } of pieces) {
+    const part = samples.subarray(Math.round(from * RATE), Math.round((from + 0.45) * RATE));
+    const peak = part.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
+    const first = part.findIndex((x) => Math.abs(x) > peak * 0.12);
+    const start = Math.round(at * RATE);
+    for (let i = 0; start + i < out.length && first + i * pitch < part.length; i += 1) {
+      const fade = Math.min(1, (part.length - first - i * pitch) / 4410);
+      out[start + i] += (part[Math.floor(first + i * pitch)] / peak) * level * fade;
+    }
+  }
+  return out;
+}
+
 /** The named part of a recording from its first loud sample, or a ringing one's strike, at half of full scale, faded out. */
-function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits }: Source): Float32Array {
-  const { samples, sampleRate } = readWav(readFileSync(file));
-  if (sampleRate !== RATE) throw new Error(`${file} is at ${sampleRate} Hz, not ${RATE}`);
+function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits, pieces }: Source): Float32Array {
+  const recording = readWav(readFileSync(file));
+  if (recording.sampleRate !== RATE) throw new Error(`${file} is at ${recording.sampleRate} Hz, not ${RATE}`);
+  const samples = pieces ? assemble(recording.samples, pieces, seconds) : recording.samples;
   const start = Math.round(from * RATE);
   const length = Math.round(seconds * RATE);
   const peak = (sound: Float32Array): number => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);

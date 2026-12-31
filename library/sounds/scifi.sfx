@@ -56,8 +56,8 @@ sfx charge-up
   vary pitch=2
   limit voices=2 gap=0.2
 
-# Shields and teleports
-sfx shield-hit
+# Force fields and teleports
+sfx force-field-hit
   tone sine 540>470 dur=0.75 vol=0.13 attack=0 verb=0.4 wobble=790:6
   tone sine 1130>1060 dur=0.5 vol=0.06 attack=0 verb=0.4 wobble=26:0.6
   tone sine 170>62 dur=0.24 vol=0.24 attack=0
@@ -65,14 +65,14 @@ sfx shield-hit
   vary pitch=7 vol=8
   limit voices=4 gap=0.05
 
-sfx shield-up
+sfx force-field-up
   tone sawtooth 82>330 dur=1 vol=0.06 attack=0.4 verb=0.3 wobble=34:0.5
   tone triangle 165>660 dur=1.1 vol=0.13 attack=0.45 verb=0.35 wobble=5.5:0.25
   tone sine 990 dur=0.8 vol=0.07 attack=0.02 at=0.5 verb=0.5 wobble=11:0.2
   noise bandpass 350>5000 dur=0.8 vol=0.07 attack=0.45 q=1.5 verb=0.3
   limit voices=2 gap=0.2
 
-sfx shield-down
+sfx force-field-down
   tone sawtooth 420>48 dur=1.2 vol=0.1 attack=0.01 verb=0.3 wobble=38>4:1.4
   tone triangle 840>70 dur=1.1 vol=0.14 attack=0.01 verb=0.3 wobble=19>3:0.8
   tone sine 120>34 dur=0.9 vol=0.2 attack=0.02

@@ -26,14 +26,15 @@ sfx click
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
 `boss`, `victory`, `defeat`. Copy it into the project and retune it.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`node_modules/toneweft/library/sounds/everyday.sfx` has 32 more for shots, bells, daily life and the elements: `pistol`,
 `shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
 `school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`,
+`heavy-swing`, `shield-hit`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
 
 `node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
-`charge-up`, `shield-hit`, `shield-up`, `shield-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
+`charge-up`, `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
 `red-alert`, `sparks`.
 
 A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can

@@ -174,14 +174,15 @@ When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets
 `boss`, `victory`, `defeat`). Copy it into your game and change it: replace names, retune layers or add new
 blocks. A repeated sound name is an error, so edit or rename a starter block instead of adding another.
 
-`node_modules/toneweft/library/sounds/everyday.sfx` has 27 more for shots, bells and daily life: `pistol`,
+`node_modules/toneweft/library/sounds/everyday.sfx` has 32 more for shots, bells, daily life and the elements: `pistol`,
 `shotgun`, `rifle`, `rifle-burst`, `reload`, `sword`, `swing`, `arrow`, `ding`, `doorbell`, `church-bell`,
 `school-bell`, `cash-register`, `message`, `alarm`, `knock`, `door-close`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
+`switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`,
+`heavy-swing`, `shield-hit`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
 
 `node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
-`charge-up`, `shield-hit`, `shield-up`, `shield-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
+`charge-up`, `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
 `red-alert`, `sparks`. `rail-gun` and `airlock` are a real railgun and a train door, with layers written by hand
 on top.
 
@@ -189,7 +190,7 @@ on top.
 
 A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
 takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
-25 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
+30 of these sounds, `explode` in the starter bank among them, are measured from recordings in the public domain:
 `band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
 
 Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone
