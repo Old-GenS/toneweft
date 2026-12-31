@@ -8,6 +8,10 @@ import { STYLES } from './styles.mjs';
 const FORMATS = ['mp3', 'wav'];
 /** Memory one song may take in a game, in MB: a minute's loop with a boss layer fits in stereo. */
 const MAX_MB = 50;
+const ONE_TARGET = 'give one .song or .sfx file, or a folder of them';
+
+const isBakeable = (file) => ['.song', '.sfx'].includes(extname(file));
+export const isSounds = (file) => extname(file) === '.sfx';
 
 /** Reads the command line; throws an Error with a message for the user when it makes no sense. */
 export function parseBakeArgs(argv) {
@@ -18,20 +22,22 @@ export function parseBakeArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith('--')) positional.push(arg);
     else if (['--mono', '--force', '--check'].includes(arg)) flags.add(arg);
-    else if (['--out', '--format', '--bitrate', '--style', '--max-mb'].includes(arg)) {
+    else if (['--out', '--format', '--bitrate', '--style', '--max-mb', '--reverb'].includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
       values[arg] = value;
       i += 1;
     } else throw new Error(`unknown option ${arg}`);
   }
-  if (positional.length !== 1) throw new Error('give one .song file or a folder of them');
+  if (positional.length !== 1) throw new Error(ONE_TARGET);
   const format = values['--format'] ?? 'mp3';
   if (!FORMATS.includes(format)) throw new Error(`--format must be ${FORMATS.join(' or ')}`);
   const bitrate = Number(values['--bitrate'] ?? 96);
   if (!Number.isInteger(bitrate) || bitrate < 32 || bitrate > 320) throw new Error('--bitrate needs kbps from 32 to 320');
   const maxMb = Number(values['--max-mb'] ?? MAX_MB);
   if (!(maxMb > 0)) throw new Error('--max-mb needs a number above 0');
+  const reverb = Number(values['--reverb'] ?? 2.8);
+  if (!(reverb >= 0 && reverb <= 10)) throw new Error('--reverb needs seconds from 0 to 10');
   const style = values['--style'] ?? null;
   if (style !== null && !STYLES.includes(style)) throw new Error(`unknown style ${style}; use ${STYLES.join(', ')}`);
   return {
@@ -41,6 +47,8 @@ export function parseBakeArgs(argv) {
     format,
     bitrate,
     maxMb,
+    /** For sounds: the game's `reverbSeconds`. */
+    reverb,
     style,
     mono: flags.has('--mono'),
     force: flags.has('--force'),
@@ -48,26 +56,27 @@ export function parseBakeArgs(argv) {
   };
 }
 
-/** The songs to bake: the one named, or every `.song` directly in the folder. */
+/** The files to bake: the one named, or every `.song` and `.sfx` directly in the folder. */
 export function songFiles(target) {
   if (!existsSync(target)) throw new Error(`nothing at ${target}`);
   if (statSync(target).isDirectory()) {
-    const songs = readdirSync(target).filter((file) => file.endsWith('.song')).sort();
-    if (songs.length === 0) throw new Error(`no .song files in ${target}`);
+    const songs = readdirSync(target).filter(isBakeable).sort();
+    if (songs.length === 0) throw new Error(`no .song or .sfx files in ${target}`);
     return songs.map((file) => join(target, file));
   }
-  if (extname(target) !== '.song') throw new Error('give one .song file or a folder of them');
+  if (!isBakeable(target)) throw new Error(ONE_TARGET);
   return [target];
 }
 
-/** Identifies a bake: the same song, options and Toneweft version give the same files. */
-export function sourceHash(text, options, version) {
+/** Identifies a bake: the same text, options and Toneweft version give the same files. */
+export function sourceHash(text, options, version, sounds = false) {
   const { format, bitrate, style, mono } = options;
-  const settings = [version, format, format === 'mp3' ? bitrate : null, style, mono];
+  const settings = [version, format, format === 'mp3' ? bitrate : null, sounds ? options.reverb : style, mono];
   return createHash('sha256').update(JSON.stringify(settings)).update(text.replaceAll('\r\n', '\n')).digest('hex').slice(0, 16);
 }
 
-export const songId = (song) => basename(song, extname(song));
+/** Sounds keep their ending, so `boss.song` and `boss.sfx` never write the same files. */
+export const songId = (file) => (isSounds(file) ? basename(file) : basename(file, extname(file)));
 export const stemFile = (id, part, layer, format) => `${id}.${part}.${layer}.${format}`;
 
 /** Beside the song, and named so it can't be mistaken for a game's own JSON. */
@@ -75,6 +84,7 @@ export const manifestFile = (id) => `${id}.baked.json`;
 
 /** Every audio file a manifest names. */
 export function manifestFiles(manifest) {
+  if (manifest?.file) return [manifest.file];
   return [manifest?.intro, manifest?.loop].flatMap((part) => Object.values(part?.files ?? {}));
 }
 
@@ -82,7 +92,7 @@ export function manifestFiles(manifest) {
 export function readManifest(out, id) {
   try {
     const manifest = JSON.parse(readFileSync(join(out, manifestFile(id)), 'utf8'));
-    return manifest?.format === 'toneweft-cue' ? manifest : null;
+    return ['toneweft-cue', 'toneweft-sounds'].includes(manifest?.format) ? manifest : null;
   } catch {
     return null;
   }
@@ -91,7 +101,7 @@ export function readManifest(out, id) {
 /** Whether a song's files are all there and match this song, these options and this version. */
 export function isCurrent(out, id, hash) {
   const manifest = readManifest(out, id);
-  return manifest?.source === hash && manifestFiles(manifest).every((file) => existsSync(join(out, file)));
+  return manifest?.source === hash && manifestFiles(manifest).length > 0 && manifestFiles(manifest).every((file) => existsSync(join(out, file)));
 }
 
 /** ffmpeg arguments that read a WAV on stdin and write an MP3 for looping. */

@@ -1,7 +1,7 @@
 // Baked music check, in a real browser: renders songs as `toneweft bake` does and plays them (intro,
 // then loop passes), looking for clicks at the ends of a buffer, gaps at a seam and passes that differ;
 // freezes the page across a loop point; runs `toneweft bake`, opens the files as a game does and compares
-// them with the render; and checks that rendered sound effects match the live ones. The files are MP3
+// them with the render; checks that rendered sound effects match the live ones, and bakes a `.sfx` file and compares it too. The files are MP3
 // when ffmpeg is installed, else WAV. Prints one JSON line per check, then {"ok":true|false}.
 //   npm run check:bake
 import { spawnSync } from 'node:child_process';
@@ -174,6 +174,31 @@ const sfx = `
   }
   return { check: 'sfx', pass: worst < 1 && wrong.length === 0, worstDb: +worst.toFixed(2), wrongReverb: wrong };`;
 
+/** The baked sounds beside the same ones made on the spot. */
+const soundsMatch = (address) => `
+  const { loadSounds } = await from('game/sound-files.ts');
+  const { liveSounds } = await from('game/live-sounds.ts');
+  const address = ${JSON.stringify(address)};
+  const baked = await loadSounds(address, 1.6), live = await liveSounds(await (await fetch(address)).text(), 1.6);
+  if (!('at' in baked.sounds[0])) return { error: 'made from the text' };
+  const db = (data, n) => { let sum = 0; for (let i = 0; i < Math.min(n, data.length); i += 1) sum += data[i] ** 2; return 10 * Math.log10(sum / n + 1e-12); };
+  let worstDb = 0, match = 1, sameShape = baked.sounds.length === live.sounds.length;
+  for (const sound of live.sounds) {
+    const a = live.rendered.get(sound.name), b = baked.rendered.get(sound.name), x = a.getChannelData(0), y = b.getChannelData(0);
+    const { length, vary, voices, gap } = baked.sounds.find(({ name }) => name === sound.name);
+    // The noise differs from one render to the next, and with it where the tail is cut.
+    sameShape &&= a.numberOfChannels === b.numberOfChannels && Math.abs(a.duration - b.duration) < 0.15 &&
+      JSON.stringify([length, vary, voices, gap]) === JSON.stringify([sound.length, sound.vary, sound.voices, sound.gap]);
+    const n = Math.round(sound.length * 44100);
+    worstDb = Math.max(worstDb, Math.abs(db(x, n) - db(y, n)));
+    if (sound.layers.some((layer) => layer.kind === 'noise')) continue;
+    // The two waves must line up as they are. (Sliding one to find a better fit can't tell a wave from the next.)
+    let both = 0, xx = 1e-12, yy = 1e-12;
+    for (let i = 0; i < Math.min(9000, x.length, y.length); i += 1) { both += x[i] * y[i]; xx += x[i] ** 2; yy += y[i] ** 2; }
+    match = Math.min(match, both / Math.sqrt(xx * yy));
+  }
+  return { worstDb: +worstDb.toFixed(2), match: +match.toFixed(3), sameShape, otherReverbIsLive: !('at' in (await loadSounds(address, 2.8)).sounds[0]) };`;
+
 const server = await startServer();
 let page;
 let ok = true;
@@ -219,6 +244,26 @@ try {
   }
 
   report('sfx', await inPage(sfx));
+
+  // Baked sounds must open as the same sounds, and a change of text or reverb must make the game use the text.
+  const sounds = mkdtempSync(resolve(root, 'tmp/bake-check-'));
+  try {
+    writeFileSync(join(sounds, 'game.sfx'), demoSfx);
+    const format = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0 ? 'mp3' : 'wav';
+    const bake = (...extra) => spawnSync(process.execPath,
+      [resolve(root, 'bin/toneweft.mjs'), 'bake', join(sounds, 'game.sfx'), '--format', format, '--reverb', '1.6', ...extra], { encoding: 'utf8' });
+    const run = bake();
+    const checkExit = bake('--check').status;
+    const result = await inPage(soundsMatch(`${base}tmp/${basename(sounds)}/game.sfx`));
+    writeFileSync(join(sounds, 'game.sfx'), `${demoSfx}# edited\n`);
+    const edited = await inPage(`const { loadSounds } = await from('game/sound-files.ts');
+      return { live: !('at' in (await loadSounds(${JSON.stringify(`${base}tmp/${basename(sounds)}/game.sfx`)}, 1.6)).sounds[0]) };`);
+    const pass = run.status === 0 && checkExit === 0 && bake('--check').status === 1 && result?.worstDb < 1 && result.match > 0.97 &&
+      result.sameShape && result.otherReverbIsLive && edited?.live === true;
+    report('sound-files', { check: 'sound-files', pass, format, ...result, edited: edited?.live, ...(pass ? {} : { output: run.stderr }) });
+  } finally {
+    rmSync(sounds, { recursive: true, force: true });
+  }
   console.log(JSON.stringify({ ok }));
 } catch (error) {
   ok = false;

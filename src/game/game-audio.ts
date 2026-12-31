@@ -1,21 +1,21 @@
 // Everything a game needs for its audio: a mixer with a music and an effects bus, one looping song at a
 // time with a layer that fades in for a boss, and a bank of one-shot sounds. A
 // game names its files once and calls playMusic() and sfx(). See docs/games.md.
-import { parseSfx } from '../sfx/parse';
-import type { SfxBank } from '../sfx/parse';
 import { equalPowerFade, Fader } from './fader';
 import { Hints, suggest } from './hints';
-import { Sfx } from './sfx';
+import { SfxPlayer } from './sfx-player';
 import type { SfxPlayOptions } from './sfx-player';
 import { CUT_FADE } from './song';
 import type { GameSong } from './song';
 import { downloadSong, openSong } from './song-files';
 import type { SongFiles } from './song-files';
+import { loadSounds } from './sound-files';
+import type { GameSounds } from './sound-files';
 
 export interface GameAudioOptions<Theme extends string = string> {
   /** Address of the folder with the songs, such as `music/`: `playMusic('boss')` plays `music/boss.song`. */
   music?: string;
-  /** Address of the `.sfx` file. */
+  /** Address of the `.sfx` file. Its baked audio, if there is any, is beside it. */
   sfx?: string;
   /** Level in dB for songs that are louder or quieter than the rest, such as `{ boss: -3 }`. */
   gainDb?: Partial<Record<Theme, number>>;
@@ -31,7 +31,8 @@ export interface GameAudioOptions<Theme extends string = string> {
   musicGain?: number;
   /** Gain of the effects bus at full level; default 0.55. */
   sfxGain?: number;
-  /** Length in seconds of the reverb that sounds with `verb` ring in; default 2.8. Longer takes more memory. */
+  /** Length in seconds of the reverb that sounds with `verb` ring in; default 2.8. Longer takes more memory. Baked
+   *  sounds must be baked with the same `--reverb`. */
   reverbSeconds?: number;
   /** Makes the audio context on the first `init()`; default `new AudioContext()`. */
   createContext?: () => AudioContext;
@@ -84,7 +85,7 @@ interface Graph {
   /** Every song plays into this gain, which ducks the music. */
   duckGain: GainNode;
   ducker: Fader;
-  player: Sfx;
+  player: SfxPlayer;
   owned: AudioNode[];
 }
 
@@ -101,9 +102,7 @@ export class GameAudio<Theme extends string = string> {
   private readonly songs = new Map<Theme, Entry<Theme>>();
   /** The songs asked for with `load()`, kept in memory until the next `load()`. */
   private kept: readonly Theme[] = [];
-  private bank: SfxBank | null = null;
-  /** Sounds with a mistake in the file, which is reported once, when it loads. */
-  private broken: readonly string[] = [];
+  private bank: GameSounds | null = null;
   /** Between suspend() and resume(), when a sound would wait and play late. */
   private paused = false;
   private readonly bankLoaded: Promise<void>;
@@ -160,7 +159,7 @@ export class GameAudio<Theme extends string = string> {
   async init(): Promise<void> {
     if (!this.graph) {
       this.graph = this.build((this.options.createContext ?? (() => new AudioContext()))());
-      this.loadPlayer();
+      this.useSounds();
       this.dropUnused();
       for (const theme of this.songs.keys()) void this.open(theme);
       this.syncMusic();
@@ -248,7 +247,7 @@ export class GameAudio<Theme extends string = string> {
       return false;
     }
     const sound = this.bank?.sounds.find((known) => known.name === name);
-    if (this.bank && !sound && !this.broken.includes(name)) {
+    if (this.bank && !sound && !this.bank.broken.includes(name)) {
       this.hints.error(`no sound called '${name}' in ${this.options.sfx}.${suggest(name, this.bank.sounds.map((known) => known.name))}`);
     }
     if (!this.graph || this.paused || !sound || this.sfxLevel <= 0 || !this.graph.player.play(name, options)) return false;
@@ -307,29 +306,19 @@ export class GameAudio<Theme extends string = string> {
     const { sfx } = this.options;
     // A game module may also be imported where there is no audio, such as in its tests.
     if (sfx === undefined || typeof AudioContext === 'undefined') return;
-    let text: string;
     try {
-      const response = await fetch(sfx);
-      if (!response.ok) throw new Error(`the server answered ${response.status}`);
-      text = await response.text();
-      if (text.trimStart().startsWith('<')) throw new Error('the server answered with a web page');
+      this.bank = await loadSounds(sfx, this.options.reverbSeconds ?? 2.8);
     } catch (error) {
       this.hints.error(`could not load the sounds at ${sfx}: ${(error as Error).message}. Is the address right?`);
       return;
     }
-    const parsed = parseSfx(text);
-    if (!parsed.ok) this.hints.error(`${sfx} has mistakes, and the sounds they are in won't play:\n${parsed.errors.join('\n')}`);
-    this.bank = parsed.bank;
-    this.broken = parsed.ok ? [] : parsed.broken;
-    this.loadPlayer();
+    const { errors } = this.bank;
+    if (errors.length > 0) this.hints.error(`${sfx} has mistakes, and the sounds they are in won't play:\n${errors.join('\n')}`);
+    this.useSounds();
   }
 
-  private loadPlayer(): void {
-    if (!this.graph || !this.bank) return;
-    this.graph.player.load(this.bank).catch((error: unknown) => {
-      // Sounds still play, built from oscillators each time.
-      console.warn('toneweft: could not render the sound effects', error);
-    });
+  private useSounds(): void {
+    if (this.bank) this.graph?.player.use(this.bank.sounds, this.bank.rendered);
   }
 
   /** Fetches a song, and opens it once there is a context. Null when it can't play. */
@@ -494,7 +483,7 @@ export class GameAudio<Theme extends string = string> {
 
     const sfxBus = gain(this.sfxGain * this.sfxLevel);
     sfxBus.connect(master);
-    const player = new Sfx(ctx, { destination: sfxBus, reverbSeconds: this.options.reverbSeconds ?? 2.8 });
+    const player = new SfxPlayer(ctx, sfxBus);
 
     return { ctx, musicBus, sfxBus, duckGain, ducker: new Fader(duckGain.gain), player, owned };
   }

@@ -1,14 +1,15 @@
-// Turns a game's songs into audio files, so the shipped game plays finished audio instead of running
-// the synth: one file per part (intro, loop) and layer, and a `<song>.baked.json` that says how they
-// fit together, all beside the songs. GameAudio (src/game/song-files.ts) finds them there by itself.
-//   toneweft bake <song|dir> [--out <dir>] [--format mp3|wav] [--bitrate 96] [--mono] [--style <id>]
-//                 [--max-mb 50] [--force] [--check]
-// Songs that haven't changed are skipped, and each song is saved as soon as it is done, so a stopped
-// run carries on where it was. --check bakes nothing and exits 1 if a song's files are out of date.
+// Turns a game's songs and sounds into audio files, so the shipped game plays finished audio instead of making
+// it: for a song one file per part (intro, loop) and layer, for a `.sfx` file one with every sound, and a
+// `.baked.json` that says how they fit together, all beside the text. GameAudio finds them there by itself
+// (src/game/song-files.ts and sound-files.ts).
+//   toneweft bake <song|sfx|dir> [--out <dir>] [--format mp3|wav] [--bitrate 96] [--mono] [--style <id>]
+//                 [--max-mb 50] [--reverb 2.8] [--force] [--check]
+// Files that haven't changed are skipped, and each is saved as soon as it is done, so a stopped
+// run carries on where it was. --check bakes nothing and exits 1 if any are out of date.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { isCurrent, manifestFile, manifestFiles, parseBakeArgs, readManifest, songFiles, songId, sourceHash, stemArgs, stemFile } from './bake-options.mjs';
+import { isCurrent, isSounds, manifestFile, manifestFiles, parseBakeArgs, readManifest, songFiles, songId, sourceHash, stemArgs, stemFile } from './bake-options.mjs';
 
 function fail(message, code = 1) {
   console.error(`toneweft bake: ${message}`);
@@ -23,7 +24,7 @@ try {
 } catch (error) {
   fail(error.message, 2);
 }
-const { format, bitrate, maxMb, style, mono } = options;
+const { format, bitrate, maxMb, reverb, style, mono } = options;
 const out = options.out ?? (statSync(options.target).isDirectory() ? options.target : dirname(options.target));
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
@@ -34,14 +35,14 @@ const MAX_PEAK = 0.89;
 
 const work = songs.map((song) => {
   const text = readFileSync(song, 'utf8');
-  return { song, id: songId(song), text, hash: sourceHash(text, options, version) };
+  return { song, id: songId(song), text, hash: sourceHash(text, options, version, isSounds(song)) };
 });
 const stale = work.filter(({ id, hash }) => options.force || !isCurrent(out, id, hash));
 
 if (options.check) {
   for (const { song } of stale) console.error(`${basename(song)}: not baked, or changed since`);
-  if (stale.length > 0) fail(`${stale.length} of ${songs.length} songs need \`toneweft bake\``);
-  console.log(`${songs.length} songs, all baked and up to date`);
+  if (stale.length > 0) fail(`${stale.length} of ${songs.length} files need \`toneweft bake\``);
+  console.log(`${songs.length} files, all baked and up to date`);
   process.exit(0);
 }
 for (const { song } of work.filter((item) => !stale.includes(item))) console.log(`${basename(song)}: unchanged`);
@@ -100,16 +101,62 @@ function save(path, write) {
   return statSync(path).size;
 }
 
-async function bakeSong(page, base, { song, id, text, hash }) {
+/** Saves audio as the format asked for, and returns its size. */
+function saveAudio(file, wav) {
+  return save(join(out, file), (path) => {
+    if (format === 'wav') return writeFileSync(path, wav);
+    const run = spawnSync('ffmpeg', stemArgs(bitrate, path), { input: wav, stdio: ['pipe', 'ignore', 'pipe'] });
+    if (run.error || run.status !== 0) throw new Error(`ffmpeg failed: ${run.error?.message ?? run.stderr}`.trim());
+  });
+}
+
+async function fetchAudio(page, size) {
+  if (typeof size !== 'number') throw new Error('the browser stopped before the audio was copied');
+  return fetchWav(page, size);
+}
+
+async function bakeSoundFile(page, base, { song: path, id, text, hash }) {
   const started = Date.now();
+  const baked = await withDeadline(page.ev(`(async () => { try {
+    const from = (file) => import(${JSON.stringify(base)} + 'src/' + file);
+    const { parseSfx } = await from('sfx/parse.ts');
+    const { bakeSounds } = await from('game/bake.ts');
+    const { textHash } = await from('game/text-hash.ts');
+    const { encodeWav } = await from('audio/wav.ts');
+    const text = ${JSON.stringify(text)};
+    const parsed = parseSfx(text);
+    if (!parsed.ok) return { error: parsed.errors.join('\\n') };
+    const { channels, sounds } = await bakeSounds(parsed.bank, ${reverb}, ${mono});
+    window.__wav = new Uint8Array(encodeWav(channels, 44100));
+    return { text: textHash(text), sounds, size: window.__wav.length };
+  } catch (error) { return { error: String(error && error.stack || error) }; } })()`));
+  const wav = await fetchAudio(page, baked.size);
+  const file = `${id}.${format}`;
+  const before = manifestFiles(readManifest(out, id));
+  const bytes = saveAudio(file, wav);
+  const manifest = { format: 'toneweft-sounds', version: 1, text: baked.text, reverb, file, sounds: baked.sounds, source: hash };
+  save(join(out, manifestFile(id)), (partial) => writeFileSync(partial, `${JSON.stringify(manifest)}\n`));
+  for (const old of before) if (old !== file && old === basename(old)) rmSync(join(out, old), { force: true });
+  const memory = baked.sounds.reduce((sum, sound) => sum + sound.seconds * sound.channels * 44100 * 4, 0);
+  console.log(`${basename(path)}: ${baked.sounds.length} sounds, ${(bytes / 1e6).toFixed(2)} MB to download, ${(memory / 1e6).toFixed(0)} MB of memory, ${Math.round((Date.now() - started) / 1000)} s`);
+}
+
+/** What the page answers, or an Error with why it has nothing. */
+async function withDeadline(answer) {
   let timer;
   const deadline = new Promise((done) => {
     timer = setTimeout(() => done({ error: `no result in ${TIMEOUT} s (BAKE_TIMEOUT raises it)` }), TIMEOUT * 1000);
   });
-  const cue = await Promise.race([bakeInPage(page, base, text), deadline]);
+  const result = await Promise.race([answer, deadline]);
   clearTimeout(timer);
-  if (!cue) throw new Error('the browser stopped during the bake');
-  if (cue.error) throw new Error(cue.error);
+  if (!result) throw new Error('the browser stopped during the bake');
+  if (result.error) throw new Error(result.error);
+  return result;
+}
+
+async function bakeSong(page, base, { song, id, text, hash }) {
+  const started = Date.now();
+  const cue = await withDeadline(bakeInPage(page, base, text));
 
   const gain = cue.peak > MAX_PEAK ? MAX_PEAK / cue.peak : 1;
   const before = manifestFiles(readManifest(out, id));
@@ -122,14 +169,9 @@ async function bakeSong(page, base, { song, id, text, hash }) {
     const files = {};
     for (const layer of cue.layers) {
       const size = await page.ev(`window.__toWav(${JSON.stringify(name)}, ${JSON.stringify(layer)}, ${gain})`);
-      if (typeof size !== 'number') throw new Error('the browser stopped before the audio was copied');
-      const wav = await fetchWav(page, size);
+      const wav = await fetchAudio(page, size);
       files[layer] = stemFile(id, name, layer, format);
-      bytes += save(join(out, files[layer]), (path) => {
-        if (format === 'wav') return writeFileSync(path, wav);
-        const run = spawnSync('ffmpeg', stemArgs(bitrate, path), { input: wav, stdio: ['pipe', 'ignore', 'pipe'] });
-        if (run.error || run.status !== 0) throw new Error(`ffmpeg failed: ${run.error?.message ?? run.stderr}`.trim());
-      });
+      bytes += saveAudio(files[layer], wav);
     }
     manifest[name] = { seconds, files };
   }
@@ -153,7 +195,7 @@ try {
     // A fresh page for every song, so a long run doesn't pile up audio.
     await page.goto(server.url, 1500);
     try {
-      await bakeSong(page, base, item);
+      await (isSounds(item.song) ? bakeSoundFile : bakeSong)(page, base, item);
     } catch (error) {
       failed += 1;
       console.error(`${basename(item.song)}: ${error instanceof Error ? error.message : String(error)}`);
