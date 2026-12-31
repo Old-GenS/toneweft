@@ -192,7 +192,8 @@ export class Sfx extends SfxPlayer<SfxSound> {
     const osc = this.ctx.createOscillator();
     glide(osc.frequency, rate, pitchMul, start, start + dur, 0);
     const amount = this.ctx.createGain();
-    glide(amount.gain, depth, depthMul, start, start + dur, 0.01);
+    // A glide to nothing would be over at once. A music instrument's FM falls to this share too.
+    glide(amount.gain, depth, depthMul, start, start + dur, depth.from * depthMul * 0.05);
     osc.connect(amount).connect(param);
     osc.start(start);
     osc.stop(start + dur + TAIL);
