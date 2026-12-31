@@ -38,11 +38,12 @@ Commands:
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
-  bake <song|dir> [--out <dir>]          Save a game's songs as audio files beside them, one per
+  bake <song|sfx|dir> [--out <dir>]      Save a game's songs and sounds as audio files, a song one per
         [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking; a song over
         [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
+        [--reverb <s>]                   --reverb is the game's reverbSeconds, for sounds; default 2.8
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking,
         [--against <commit|file>]        and fail if one changed since the last commit doesn't fit the game
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a

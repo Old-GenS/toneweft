@@ -203,7 +203,7 @@ for (const text of banks) {
 const sounds = new GameAudio({
   sfx: URL.createObjectURL(new Blob([banks.join('\n')])), sfxGain: 1, reverbSeconds: 1.6, createContext: theContext,
 });
-// Made ready before the first tap, or that one would play a plain stand-in without its echo.
+// Made ready before the first tap, or that one would wait for every sound to be made.
 window.setTimeout(() => void sounds.init(), 300);
 const soundTiles = (texts: string[]): HTMLElement[] => texts.flatMap(soundGroups).map(({ title, names }) => group(title, 'tiles', names.map((name) => {
   const tile = make('button', 'tile');
@@ -215,8 +215,7 @@ const soundTiles = (texts: string[]): HTMLElement[] => texts.flatMap(soundGroups
   const picture = tile.querySelector('svg');
   tile.addEventListener('click', () => {
     stop();
-    void sounds.init();
-    sounds.sfx(name);
+    void sounds.init().then(() => sounds.sfx(name));
     // The picture is drawn again as the sound plays.
     picture?.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: Math.max(180, 1000 * (sound?.length ?? 0)) });
   });

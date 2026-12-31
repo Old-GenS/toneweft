@@ -1,11 +1,14 @@
-// Renders a song's intro and loop once per layer. Only `toneweft bake` uses it, on the developer's
+// Renders a song's intro and loop once per layer, and a game's sounds into one stretch of audio. Only `toneweft bake` uses it, on the developer's
 // machine; it is not part of the package's API, so a game never makes its players wait for a render.
 import { Engine } from '../audio/engine';
 import { cuePlan, GAME_CUE_QUALITY } from '../music/cue';
 import type { CuePart } from '../music/cue';
 import type { StyleId } from '../music/roles';
 import type { Song } from '../music/song';
+import type { SfxBank } from '../sfx/parse';
 import type { BakedCue, BakedPart } from './baked-song';
+import { RENDER_RATE, Sfx } from './sfx';
+import type { BakedSound } from './sound-files';
 
 export interface BakeOptions {
   /** Defaults to the song's own style. */
@@ -55,4 +58,37 @@ export async function bakeCue(song: Song, options: BakeOptions = {}): Promise<Ba
 
   const intro = plan.intro && (await bakePart(plan.intro));
   return { preroll: plan.preroll, layers, intro, loop: await bakePart(plan.loop) };
+}
+
+/** Silence around every sound, so an MP3's smear never reaches the next one. */
+const SOUND_GAP = 0.1;
+/** 16-bit files clip above full scale, and an MP3 can overshoot its source a little. */
+const SOUND_PEAK = 0.8;
+
+/** Renders every sound one after another, each as loud as the file allows, and says where each is. */
+export async function bakeSounds(bank: SfxBank, reverbSeconds: number, mono = false): Promise<{ channels: Float32Array[]; sounds: BakedSound[] }> {
+  const rendered = new Map<string, AudioBuffer>();
+  const ctx = new OfflineAudioContext(1, 1, RENDER_RATE);
+  await new Sfx(ctx, { destination: ctx.destination, reverbSeconds }).load(bank, rendered);
+  let end = Math.round(SOUND_GAP * RENDER_RATE);
+  const placed = bank.sounds.map((sound) => {
+    const buffer = rendered.get(sound.name)!;
+    const data = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
+    const parts = mono && data.length > 1 ? [data[0].map((x, i) => (x + data[1][i]) / 2)] : data;
+    const start = end;
+    end += buffer.length + Math.round(SOUND_GAP * RENDER_RATE);
+    let peak = 1e-6;
+    for (const part of parts) for (const x of part) peak = Math.max(peak, Math.abs(x));
+    return { sound, parts, start, gain: SOUND_PEAK / peak };
+  });
+  const channels = Array.from({ length: Math.max(...placed.map(({ parts }) => parts.length)) }, () => new Float32Array(end));
+  for (const { parts, start, gain } of placed) {
+    channels.forEach((out, channel) => out.set(parts[Math.min(channel, parts.length - 1)].map((x) => x * gain), start));
+  }
+  return {
+    channels,
+    sounds: placed.map(({ sound: { name, length, vary, voices, gap }, parts, start, gain }) => ({
+      name, length, vary, voices, gap, at: start / RENDER_RATE, seconds: parts[0].length / RENDER_RATE, channels: parts.length, level: 1 / gain,
+    })),
+  };
 }

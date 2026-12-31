@@ -39,15 +39,17 @@ export interface SongFiles {
   reason: string;
 }
 
-/** The text at an address, or null when there is none. */
-async function readText(address: string): Promise<string | null> {
+/** The text at an address. When there is none it is null, or an Error that says why if the text is needed. */
+export async function readText(address: string, needed = false): Promise<string | null> {
   try {
     const response = await fetch(address);
-    if (!response.ok) return null;
+    if (!response.ok) throw new Error(`the server answered ${response.status}`);
     const text = await response.text();
     // Dev servers often answer a missing file with the game's page.
-    return text.trimStart().startsWith('<') ? null : text;
-  } catch {
+    if (text.trimStart().startsWith('<')) throw new Error('the server answered with a web page');
+    return text;
+  } catch (error) {
+    if (needed) throw error;
     return null;
   }
 }

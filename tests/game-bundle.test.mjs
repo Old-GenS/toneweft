@@ -49,6 +49,8 @@ describe('toneweft/game', () => {
     const modules = chunks.flatMap((chunk) => Object.keys(chunk.modules)).map((id) => id.split(/[\\/]src[\\/]/)[1]).filter(Boolean);
     expect(modules).toContain('game/game-audio.ts');
     expect(modules.filter((id) => id.startsWith('audio/'))).toEqual([]);
+    // Nor the parser and maker of the sound effects: a shipped game plays baked ones.
+    expect(modules.filter((id) => id.startsWith('sfx/') || id === 'game/sfx.ts')).toEqual([]);
     const bytes = chunks.reduce((sum, chunk) => sum + gzipSync(chunk.code).length, 0);
     expect(bytes).toBeLessThan(10 * 1024);
   }, 30_000);

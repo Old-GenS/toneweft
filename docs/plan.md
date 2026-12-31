@@ -668,6 +668,12 @@ Decided: music and sound effects are one engine with shared controls, simple by 
 of text, and gets a music control only when it needs one. The rules are in [AGENTS.md](../AGENTS.md), under "One way to do
 each thing" and "One copy of everything".
 
+### Baked sounds (2026-12-31)
+
+Sounds were made on the player's device, so their parser and maker filled the 10 KB a game may download, and a control
+from the music side could not be added. `toneweft bake` now saves them as audio, as it does songs. The first download
+fell from 10.2 to 6.8 KB. The cost is about 0.4 MB of audio for 40 sounds, and a game must bake again after an edit.
+
 ### Format
 
 A `.sfx` file is one `sfx <name>` block per sound. Each block holds:

@@ -87,10 +87,11 @@ Run `npx toneweft check public/music` after writing one: it reports mistakes by 
 A mistake never stops the game: that song or sound stays silent and the console says why, such as `no sound
 called 'explod' in sounds.sfx. Did you mean 'explode'?`
 
-## 3. Before you ship, bake the songs
+## 3. Before you ship, bake the songs and sounds
 
 ```bash
 npx toneweft bake public/music
+npx toneweft bake public/sounds.sfx
 ```
 
 Nothing changes in your code. While you work, a song is played live by the synth, so an edit is heard on
@@ -99,8 +100,12 @@ the song hasn't changed since. A shipped game then never downloads or runs the s
 file is in your build (`live-song-….js`), but no player fetches it. To check a build, look for `'files'` in
 `audio.playing.source`.
 
-Ship the `.song` files too; they are small. Run the same command with `--check` in your tests or build: it
-fails when a song was edited and not baked again. `bake` needs `vite` and Chrome, Edge or Chromium, and
+The sounds work the same way: made from their text while you work, which takes a few seconds as the page loads, and
+played from one audio file, `sounds.sfx.mp3`, once baked. If the game sets `reverbSeconds`, bake with the same number,
+as in `--reverb 1.6`; otherwise the game makes the sounds itself and the console says why.
+
+Ship the `.song` and `.sfx` files too; they are small. Run the same commands with `--check` in your tests or build: it
+fails when a file was edited and not baked again. `bake` needs `vite` and Chrome, Edge or Chromium, and
 `ffmpeg` for MP3 (`--format wav` works without it, at ten times the size).
 
 ## Everything else
@@ -123,7 +128,7 @@ fails when a song was edited and not baked again. `bake` needs `vite` and Chrome
 | `layer`, `fadeSeconds` | `'boss'`, 1.5 | The layer `setIntensity()` fades, and how long it takes. |
 | `duckDb` | -9 | How far ducking turns the music down. |
 | `musicGain`, `sfxGain` | 0.36, 0.55 | The balance between music and effects. |
-| `reverbSeconds` | 2.8 | The hall that sounds with `verb` ring in; 0 for none. |
+| `reverbSeconds` | 2.8 | The hall that sounds with `verb` ring in; 0 for none. Bake the sounds with the same `--reverb`. |
 | `createContext` | | Returns your own `AudioContext`, if the game has one. |
 
 For tests: `playing` is `{ theme, source }`, with `source` `'live'` or `'files'`; `theme`, `intensity`,
@@ -143,7 +148,7 @@ Measured on one cloud machine, so compare only the columns; phones were not meas
 | CPU, music and ten sounds a second | 0.7% of a core | 0.7% |
 | The same with reverb on the sounds | 0.9% | 4.4% |
 
-`GameAudio` is a 9 KB download. A song is about 0.7 MB a minute for each layer to download. Memory is the
+`GameAudio` is a 7 KB download. Forty baked sounds are about 0.4 MB. A song is about 0.7 MB a minute for each layer to download. Memory is the
 cost to watch: about 21 MB a minute for each layer once decoded, whatever the file size, which is why
 `load()` frees the songs it isn't given. `bake` refuses a song over 50 MB: a
 minute's loop with a boss layer fits, a 2-minute one needs `--mono`, which halves it. The 20 starter sounds take about 7 MB with their reverb.

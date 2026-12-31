@@ -1,8 +1,10 @@
-// Plays the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
+// Makes the sounds of a `.sfx` bank. `load()` renders each sound, with its reverb, into a buffer, so a play
 // costs one buffer source and no reverb runs in the game: a live one cost more than everything else
-// together. Until a sound is rendered it is built from oscillators as it plays, without reverb.
+// together. Until a sound is rendered it is built from oscillators as it plays, without reverb. A shipped game
+// plays baked files and never downloads this: only live-sounds.ts, on demand, and the bake import it.
 import { BAND_Q, bandGain, bandNoise, squashed } from '../sfx/band';
 import type { SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
+import { SfxPlayer, TAIL } from './sfx-player';
 
 export interface SfxOptions {
   destination: AudioNode;
@@ -11,22 +13,7 @@ export interface SfxOptions {
   random?: () => number;
 }
 
-export interface SfxPlayOptions {
-  /** 1 is the sound as written. */
-  volume?: number;
-  /** 2 is an octave up and half as long. */
-  pitch?: number;
-  /** Context time to play at; default now. */
-  when?: number;
-}
-
-interface Voice {
-  source: AudioScheduledSourceNode;
-  nodes: AudioNode[];
-}
-
-const TAIL = 0.05;
-const RENDER_RATE = 44100;
+export const RENDER_RATE = 44100;
 /** Level of the hall next to the dry sound, for `verb=1`. */
 const HALL_LEVEL = 0.9;
 /** The hall is cut where it falls this far below the sound's peak (-40 dB): unheard, but it costs CPU. */
@@ -35,47 +22,33 @@ const UNHEARD = 0.01;
 const UNHEARD_TAIL = 0.002;
 const CUT_FADE = 0.05;
 
-/** False for 0, negative numbers, NaN and Infinity. */
-function isPositive(value: number): boolean {
-  return value > 0 && Number.isFinite(value);
-}
-
-export class Sfx {
-  private readonly ctx: BaseAudioContext;
-  private readonly destination: AudioNode;
+export class Sfx extends SfxPlayer<SfxSound> {
   private readonly reverbSeconds: number;
   private hall: AudioBuffer | null = null;
-  private readonly random: () => number;
   private readonly noise: AudioBuffer;
   private bandNoise: AudioBuffer | null = null;
   private bank: SfxBank | null = null;
-  private sounds = new Map<string, SfxSound>();
-  private limits = new Map<string, { last: number; ends: number[] }>();
-  private voices = new Set<Voice>();
-  private rendered = new Map<string, AudioBuffer>();
-  private isDisposed = false;
 
   constructor(ctx: BaseAudioContext, options: SfxOptions) {
-    this.ctx = ctx;
-    this.destination = options.destination;
+    super(ctx, options.destination, options.random);
     this.reverbSeconds = options.reverbSeconds ?? 0;
-    this.random = options.random ?? Math.random;
     const length = Math.floor(1.5 * ctx.sampleRate);
     this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
   }
 
-  /** Replaces the loaded bank, and resolves once every sound is rendered. Sounds play before that too. */
-  async load(bank: SfxBank): Promise<void> {
+  /**
+   * Replaces the loaded bank, and resolves once every sound is rendered, which fills `rendered`. Sounds play
+   * before that too.
+   */
+  async load(bank: SfxBank, rendered = new Map<string, AudioBuffer>()): Promise<void> {
     this.bank = bank;
-    this.sounds = new Map(bank.sounds.map((sound) => [sound.name, sound]));
-    this.limits.clear();
-    this.rendered.clear();
+    this.use(bank.sounds, rendered);
     for (const sound of bank.sounds) {
       const buffer = await this.render(sound);
       if (this.isDisposed || this.bank !== bank) return;
-      this.rendered.set(sound.name, buffer);
+      rendered.set(sound.name, buffer);
     }
   }
 
@@ -100,74 +73,10 @@ export class Sfx {
     return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
 
-  play(name: string, options: SfxPlayOptions = {}): boolean {
-    if (this.isDisposed) return false;
-    const sound = this.sounds.get(name);
-    if (!sound) return false;
-    const t = options.when ?? this.ctx.currentTime;
-    // Web Audio throws on these, and an endless time would block the sound's limit for good.
-    if (!Number.isFinite(t) || t < 0) return false;
-    if (!this.accept(name, sound, t)) return false;
-    // Silent, so build nothing. Web Audio throws on NaN and Infinity, a negative volume would hold at
-    // full level (an exponential ramp can't cross zero), and a baked sound at pitch 0 never ends.
-    if (!isPositive(options.volume ?? 1) || !isPositive(options.pitch ?? 1)) return true;
-
-    const pitchMul = (options.pitch ?? 1) * (1 + this.variation(sound.vary.pitch));
-    const volMul = (options.volume ?? 1) * (1 + this.variation(sound.vary.vol));
-    const buffer = this.rendered.get(name);
-    if (buffer) {
-      this.playBuffer(buffer, t, pitchMul, volMul);
-      return true;
-    }
-    const out = squashInto(this.destination, sound, volMul);
-    for (const layer of sound.layers) this.playLayer(layer, t, pitchMul, sound.squash === null ? volMul : 1, undefined, out);
+  protected override playUnrendered(sound: SfxSound, t: number, pitch: number, volume: number): boolean {
+    const out = squashInto(this.destination, sound, volume);
+    for (const layer of sound.layers) this.playLayer(layer, t, pitch, sound.squash === null ? volume : 1, undefined, out);
     return true;
-  }
-
-  /** Stops every playing voice but leaves the host context open. */
-  dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-    for (const voice of this.voices) {
-      voice.source.stop();
-      for (const node of voice.nodes) node.disconnect();
-    }
-  }
-
-  private variation(percent: number): number {
-    return (this.random() * 2 - 1) * (percent / 100);
-  }
-
-  private accept(name: string, sound: SfxSound, t: number): boolean {
-    const limit = this.limits.get(name) ?? { last: -Infinity, ends: [] };
-    limit.ends = limit.ends.filter((end) => end > t);
-    if (t - limit.last < sound.gap) return false;
-    if (limit.ends.length >= sound.voices) return false;
-    limit.last = t;
-    limit.ends.push(t + sound.length + TAIL);
-    this.limits.set(name, limit);
-    return true;
-  }
-
-  private playBuffer(buffer: AudioBuffer, t: number, pitch: number, volume: number): void {
-    const source = this.ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = pitch;
-    const gain = this.ctx.createGain();
-    gain.gain.value = volume;
-    source.connect(gain);
-    gain.connect(this.destination);
-    this.track({ source, nodes: [gain] });
-    source.start(t);
-  }
-
-  /** Keeps a voice until it has ended, so `dispose()` can stop it. */
-  private track(voice: Voice): void {
-    this.voices.add(voice);
-    voice.source.onended = () => {
-      this.voices.delete(voice);
-      for (const node of voice.nodes) node.disconnect();
-    };
   }
 
   private playLayer(layer: SfxLayer, t: number, pitchMul: number, volMul: number, reverb?: AudioNode, out = this.destination): void {

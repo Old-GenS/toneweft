@@ -31,6 +31,14 @@ const files = {
   'a.song': song('A', 'C4 G4'),
   'b.song': song('B', 'E4 B4', 'loop: 2-3\n'),
   'c.song': song('C', 'D4 A4').split('track low')[0],
+  'good.sfx': `sfx hit
+  tone sine 400 dur=0.5 vol=0.5 attack=0
+  limit voices=1
+`,
+};
+// Written after the bake, which refuses a file with a mistake in it.
+const withMistakes = {
+  'bad.song': song('Bad', 'C4 G4').replace('| [C4 G4]/1 |', '| [C4 G4]/2 |'),
   'sounds.sfx': `sfx hit
   tone sine 400 dur=0.5 vol=0.5 attack=0
 sfx win
@@ -41,7 +49,6 @@ sfx explosion
   tone sine 400 dur=0.1 vol=0.1
 `,
 };
-const badSong = song('Bad', 'C4 G4').replace('| [C4 G4]/1 |', '| [C4 G4]/2 |');
 
 const inPage = (base, folder, source) => `(async () => { try {
   const { GameAudio } = await import(${JSON.stringify(`${base}src/game/index.ts`)});
@@ -169,6 +176,19 @@ const inPage = (base, folder, source) => `(async () => { try {
   checks.pitchedSfx = Math.abs(report.pitchRatio - 2) < 0.1 && report.volumeRatio > 0.1 && report.volumeRatio < 0.5;
   game.setSfxLevel(0); checks.sfxOff = game.sfx('hit') === false; game.setSfxLevel(1);
 
+  // Good sounds: the baked file when there is one, else made here; the same limit either way.
+  const madeHere = () => said.filter((line) => line.includes('the sounds are made on this device')).length;
+  const before = madeHere();
+  const good = new GameAudio({ sfx: folder + 'good.sfx' });
+  await good.init();
+  const goodMeter = good.ctx.createAnalyser(); goodMeter.fftSize = 4096; good.sfxBus.connect(goodMeter);
+  checks.soundLimit = good.sfx('hit') === true && good.sfx('hit') === false;
+  await wait(200);
+  const heardIt = new Float32Array(4096); goodMeter.getFloatTimeDomainData(heardIt);
+  checks.soundsPlay = Math.max(...heardIt) > 0.02;
+  checks.soundsSource = (madeHere() === before) === ${source === 'files'};
+  const goodCtx = good.ctx; good.dispose(); await goodCtx.close();
+
   // Mistakes: a message that says what to do, and the game goes on.
   checks.typoInSound = game.sfx('explosionn') === false && heard("Did you mean 'explosion'?");
   checks.badSoundLosesOnlyItself = heard('line 6') && game.sfx('broken') === false && !heard("no sound called 'broken'") && game.sfx('explosion') === true;
@@ -209,7 +229,7 @@ try {
         const baked = spawnSync(process.execPath, [join(root, 'bin/toneweft.mjs'), 'bake', folder, '--format', 'wav'], { encoding: 'utf8' });
         if (baked.status !== 0) throw new Error(baked.stderr);
       }
-      writeFileSync(join(folder, 'bad.song'), badSong);
+      for (const [name, text] of Object.entries(withMistakes)) writeFileSync(join(folder, name), text);
       page = await openEdge();
       await page.goto(server.url, 1500);
       const base = new URL(server.url).pathname;

@@ -83,7 +83,7 @@ npx toneweft copies src tools
   ignored. It replaces an existing file of the same name, and needs `vite`. A long song can take a few
   minutes on a small machine; it prints its progress, and `RENDER_TIMEOUT` sets the seconds one render
   may take (600).
-- `bake <song|dir> [--check]` saves a game's songs as audio files beside them, one per part and layer,
+- `bake <song|sfx|dir> [--check]` saves a game's songs and sounds as audio files beside them, for a song one per part and layer,
   which `GameAudio` plays instead of running the synth. MP3 at 96 kbps by default, which needs `ffmpeg`;
   `--format wav` doesn't. Unchanged songs are skipped, and `--check` fails when a song needs baking again.
   A song that would take over 50 MB of the player's memory is refused; `--max-mb` changes that.
@@ -293,7 +293,7 @@ From the command line, `npx toneweft render <song>` does this and also saves MP3
 
 ## Games
 
-Games import `toneweft/game`, a 9 KB download with one class for music, a boss layer, sound effects and
+Games import `toneweft/game`, a 7 KB download with one class for music, a boss layer, sound effects and
 volume levels:
 
 ```ts
@@ -368,7 +368,7 @@ These scripts are for working on Toneweft itself. A game that installs the packa
 | `npm run song-cpu -- <song> [--tracks] [--fallback]` | What a song costs to play with the current engine, as a share of one CPU core, per layer and track. |
 | `npm run check:game-audio [-- live\|files]` | Browser check of `GameAudio`, on live songs and on baked files: songs, crossfades, boss layer, mute, effects, ducking and the messages for mistakes. |
 | `npm run check:game-cpu [-- <song>]` | `GameAudio` with a baked song and ten sounds a second must cost no more CPU than basic hand-written Web Audio. |
-| `npm run bake -- <song\|dir>` | Saves a game's songs as audio files, the same as `npx toneweft bake`. |
+| `npm run bake -- <song\|sfx\|dir>` | Saves a game's songs and sounds as audio files, the same as `npx toneweft bake`. |
 | `npm run check:bake` | Browser check of baked songs: loops without gaps, plays on through a frozen page, and the files and sounds match what was rendered. |
 | `npm run check:audition` | Browser check of the audition page. |
 | `npm run audition -- <songs dir>` | Start the dev-only audition page for a song folder. |

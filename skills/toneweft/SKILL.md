@@ -60,7 +60,8 @@ audio.sfx('victory', { duck: true });  // the music drops under it
 ```
 
 While you work, songs play straight from the text: edit, reload, listen. Only when the game ships, run
-`npx toneweft bake public/music`, commit the files it makes, and put
+`npx toneweft bake public/music` and `npx toneweft bake public/sounds.sfx` (with `--reverb <s>` if the game sets
+`reverbSeconds`), commit the files it makes, and put
 `npx toneweft bake public/music --check` in the build. The code stays the same. It needs `ffmpeg`.
 
 Use `GameAudio` and nothing else in a game: no mixer of your own, no `Engine`. Every other call and option is
