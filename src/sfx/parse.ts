@@ -34,11 +34,6 @@ export interface SfxSound {
   length: number;
 }
 
-/** Whether a sound is rebuilt from a recording, as `isMeasured()` says of an instrument; the rest are written by hand. */
-export function isMeasuredSound(sound: Pick<SfxSound, 'layers'>): boolean {
-  return sound.layers.some((layer) => layer.kind === 'band');
-}
-
 export interface SfxBank {
   sounds: SfxSound[];
 }
@@ -207,6 +202,9 @@ export function parseSfx(text: string): SfxParseResult {
       continue;
     }
     const keyword = tokens[0];
+
+    // For the tools: whether the game's sounds are light or heavy (kind.ts).
+    if (keyword === 'sounds:') continue;
 
     if (keyword === 'sfx') {
       finish();

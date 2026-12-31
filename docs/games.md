@@ -35,7 +35,7 @@ change, rename or delete, and players download only the songs your game plays. T
 `hover`, `confirm`, `back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`,
 `jump`, `land`, `explode`, `laser`, `boss`, `victory`, `defeat`,
 `message`, `alarm` and `drop`. How to write your own:
-[sfx-format.md](sfx-format.md), which also lists 12 sci-fi sounds and 32 measured from real ones, and [song-format.md](song-format.md) for songs.
+[sfx-format.md](sfx-format.md), which also lists 12 sci-fi sounds and 32 heavy ones, rebuilt from recordings, and [song-format.md](song-format.md) for songs.
 
 ## 2. Play them
 

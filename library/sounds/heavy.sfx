@@ -1,6 +1,6 @@
-# Measured sounds: rebuilt from recordings, 10 to 90 layers each. For a game that sounds real, chosen on purpose.
-# They ring several times as long as the written sounds in starter.sfx and scifi.sfx, so they drown a busy fight, and
-# they can't be cut down to fit one. Take them whole, one at a time, and hear each in the game. No name is in two files.
+# Heavy sounds: rebuilt from recordings, 10 to 90 layers each, for a game that sounds real. Its own file needs
+# `sounds: heavy` too. They ring long, and can't be cut down to fit a game of light sounds. No name is in two files.
+sounds: heavy
 
 # Shots and weapons
 sfx pistol

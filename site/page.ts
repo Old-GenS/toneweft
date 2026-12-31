@@ -191,10 +191,10 @@ function group(title: string, className: string, items: HTMLElement[]): HTMLElem
 }
 
 // The files have no name twice, so they play as one bank, the way a game would play it.
-const isMeasuredFile = (path: string): boolean => path.endsWith('/measured.sfx');
-const written = [starterSounds, ...Object.keys(soundTexts).filter((path) => !isMeasuredFile(path)).map((path) => soundTexts[path])];
-const measured = Object.keys(soundTexts).filter(isMeasuredFile).map((path) => soundTexts[path]);
-const banks = [...written, ...measured];
+const isHeavyFile = (path: string): boolean => path.endsWith('/heavy.sfx');
+const light = [starterSounds, ...Object.keys(soundTexts).filter((path) => !isHeavyFile(path)).map((path) => soundTexts[path])];
+const heavy = Object.keys(soundTexts).filter(isHeavyFile).map((path) => soundTexts[path]);
+const banks = [...light, ...heavy];
 const bank = new Map<string, SfxSound>();
 for (const text of banks) {
   const parsed = parseSfx(text);
@@ -222,8 +222,8 @@ const soundTiles = (texts: string[]): HTMLElement[] => texts.flatMap(soundGroups
   });
   return tile;
 })));
-find('#sound-list').append(...soundTiles(written));
-find('#measured-list').append(...soundTiles(measured));
+find('#sound-list').append(...soundTiles(light));
+find('#heavy-list').append(...soundTiles(heavy));
 
 // --- Instruments ---
 

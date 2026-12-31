@@ -167,24 +167,24 @@ filter; its cutoff is set to `from` and, if different, ramps exponentially to `m
 When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets the hall's length with
 `reverbSeconds`.
 
-## Does it fit the game?
+## Light or heavy
 
-`npx toneweft sfx <file.sfx>` holds every new or changed sound against the file's last git commit, and fails with
-`DOES NOT FIT` when one rings much longer, is much heavier, or never stops in a busy fight. A measured sound in place
-of a written one is refused too. A new sound only gets a `NOTE`, if it is long or measured in a game whose sounds are not. `--against <commit | file.sfx>` compares with something else, such as `main`.
+A game's `.sfx` file says at the top which kind of sounds it has, as a song names its `style:`. It is the owner's choice,
+one word, and the only rule:
 
-It can't tell whether a sound is good. It catches the ones that are out of place before anyone has to listen: realistic
-sounds can be no louder than the short ones they replace and still drown a fight, because they ring several times as long.
-So change one sound at a time, and hear it in the game.
+| Line | Meaning |
+| --- | --- |
+| `sounds: light` | Up to 10 layers sounding at once; most have 2 to 4. Easy to change. The default without a line. |
+| `sounds: heavy` | As many as they need, such as sounds rebuilt from recordings, for a game that sounds real. |
 
-## Ready sounds: written and measured
+`npx toneweft check` and `npx toneweft sfx` name every heavy sound in a file of light ones. To have one, change the word.
+Recordings once went into a quiet game of short, soft sounds and ruined it, though no louder: they ring far longer and
+sound like another game. Whether a sound is good, only someone hearing it in the game can say.
 
-Toneweft keeps measured sounds apart from written ones, as it does with instruments:
+## Ready sounds
 
-- **Written** (`starter.sfx`, `library/sounds/scifi.sfx`): a few `tone` and `noise` lines each, short, light and easy to
-  change. Start here.
-- **Measured** (`library/sounds/measured.sfx`): rebuilt from recordings, 10 to 90 lines each. They ring several times as
-  long, drown a busy fight and can't be cut down to fit one. Only for a game that sounds real, chosen on purpose.
+- **Light** (`starter.sfx`, `library/sounds/scifi.sfx`): a few lines each. Start here.
+- **Heavy** (`library/sounds/heavy.sfx`): 10 to 90 lines each. They ring long and can't be cut down to fit a light game.
 
 `node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
@@ -195,7 +195,7 @@ layers or add new blocks. A repeated sound name is an error, so edit or rename a
 `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
 `sparks`.
 
-`node_modules/toneweft/library/sounds/measured.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
+`node_modules/toneweft/library/sounds/heavy.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
 `rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
 `church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
 `switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
@@ -205,7 +205,7 @@ only the blocks the game needs into its own file: a game keeps every sound of it
 
 A gunshot, a door or breaking glass can't be guessed with a `noise` line or two. A real shot peaks within 10 ms and
 takes a second or more to die away, in every band at its own pace, and without that tail it sounds like a toy. So
-the sounds in `measured.sfx` are rebuilt from recordings in the public domain:
+the sounds in `heavy.sfx` are rebuilt from recordings in the public domain:
 `band` lines hold the noise and `tone` lines what rings. Each names its source. No recording ships.
 
 Guns and explosions need two things a small recorder misses, as every sound designer adds them: a low falling tone

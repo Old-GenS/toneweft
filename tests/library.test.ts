@@ -3,7 +3,8 @@ import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cueLayers, cueWarnings } from '../src/music/cue';
 import { parseSong } from '../src/music/song';
-import { isMeasuredSound, parseSfx } from '../src/sfx/parse';
+import { isHeavySound, kindErrors } from '../src/sfx/kind';
+import { parseSfx } from '../src/sfx/parse';
 
 // The library's rules (library/README.md), so it stays modular as it grows.
 const root = resolve(import.meta.dirname, '..');
@@ -40,11 +41,11 @@ describe('the library', () => {
     }
   });
 
-  it('keeps the measured sounds in one file of their own, as the measured instruments are kept apart', () => {
+  it('keeps the heavy sounds in one file of their own, as the measured instruments are kept apart', () => {
     for (const path of ['starter.sfx', ...names('library/sounds', '.sfx').map((name) => `library/sounds/${name}.sfx`)]) {
-      const parsed = parseSfx(read(path));
-      const measured = parsed.bank.sounds.filter(isMeasuredSound).map((sound) => sound.name);
-      if (!path.endsWith('/measured.sfx')) expect(measured, path).toEqual([]);
+      const { bank } = parseSfx(read(path));
+      expect(bank.sounds.filter((sound) => isHeavySound(sound) !== path.endsWith('/heavy.sfx')).map((sound) => sound.name), path).toEqual([]);
+      expect(kindErrors(read(path), bank), path).toEqual([]);
     }
   });
 

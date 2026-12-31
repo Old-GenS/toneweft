@@ -52,7 +52,7 @@ interface Bang {
   shots?: number[];
 }
 
-const BANK = 'library/sounds/measured.sfx';
+const BANK = 'library/sounds/heavy.sfx';
 
 const SOURCES: Record<string, Source> = {
   pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.1, loudness: -15.5, points: 10,
