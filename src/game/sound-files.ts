@@ -1,6 +1,7 @@
 // Finds a game's sounds: the audio `npx toneweft bake` made, or, when there is none or the sounds changed
 // since, the `.sfx` text, made into audio on the player's device. The files are described in docs/games.md.
 import { textHash } from './text-hash';
+import type { SfxType } from '../sfx/parse';
 import type { PlayedSound } from './sfx-player';
 import { readText } from './song-files';
 
@@ -15,19 +16,21 @@ export interface BakedSound extends PlayedSound {
 /** The `<file>.sfx.baked.json` that `toneweft bake` writes beside the sounds. */
 export interface BakedSoundsManifest {
   format: 'toneweft-sounds';
-  version: 1;
+  version: 2;
   /** `textHash()` of the `.sfx` text, which tells whether it changed since. */
   text: string;
   /** The `reverbSeconds` the sounds ring in. */
   reverb: number;
   /** The audio file with every sound, one after another. */
   file: string;
+  types: SfxType[];
   sounds: BakedSound[];
   /** Hash of the text, the bake options and the Toneweft version, so `bake` can skip it unchanged. */
   source: string;
 }
 
 export interface GameSounds {
+  types: readonly SfxType[];
   sounds: readonly PlayedSound[];
   /** The audio by name. */
   rendered: ReadonlyMap<string, AudioBuffer>;
@@ -56,7 +59,7 @@ async function openBaked(address: string, manifest: BakedSoundsManifest): Promis
     }
     return [name, buffer];
   }));
-  return { sounds: manifest.sounds, rendered, broken: [], errors: [] };
+  return { types: manifest.types, sounds: manifest.sounds, rendered, broken: [], errors: [] };
 }
 
 /** Loads the sounds at an address. Throws when there are none. */
@@ -70,7 +73,7 @@ export async function loadSounds(address: string, reverbSeconds: number): Promis
   if (json !== null) {
     try {
       const manifest = JSON.parse(json) as BakedSoundsManifest;
-      if (manifest.format !== 'toneweft-sounds' || manifest.version !== 1) throw new Error('another Toneweft baked them');
+      if (manifest.format !== 'toneweft-sounds' || manifest.version !== 2) throw new Error('another Toneweft baked them');
       if (manifest.text !== textHash(text!)) throw new Error('they changed since they were baked');
       if (manifest.reverb !== reverbSeconds) throw new Error(`they were baked with --reverb ${manifest.reverb}, and the game's reverbSeconds is ${reverbSeconds}`);
       return await openBaked(address, manifest);

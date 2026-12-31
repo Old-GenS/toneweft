@@ -58,7 +58,8 @@ audio.sfx('victory', { duck: true });               // the music drops while it 
 
 Addresses are relative to the page. `playMusic()` starts with the boss layer out, and calling it for the song
 that already plays never restarts it. `init()` is safe to call again, and a sound may follow it on the next
-line. `pitch` multiplies the frequency: 2 is an octave up. Sounds that can come fast need a `limit` line.
+line. `pitch` multiplies the frequency: 2 is an octave up. Sounds that can come fast need a `limit` line,
+and a busy game sorts its sounds into [types](sfx-format.md), so attacks share a cap and danger is heard over the rest.
 
 A song loops the bars its `loop:` header names, or all of them. Tracks with `layer=boss` stay silent until
 `setIntensity(true)`:

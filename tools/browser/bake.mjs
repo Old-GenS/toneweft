@@ -156,7 +156,7 @@ const sfx = `
   const measure = async (sound, rendered, reverbSeconds) => {
     const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 1) * 44100), 44100);
     const player = new Sfx(ctx, { destination: ctx.destination, reverbSeconds, random: () => 0.7 });
-    const loaded = player.load({ sounds: [sound] });
+    const loaded = player.load({ types: [], sounds: [{ ...sound, type: undefined }] });
     if (rendered) await loaded;
     player.play(sound.name, { when: 0 });
     const data = (await ctx.startRendering()).getChannelData(0);
@@ -185,11 +185,11 @@ const soundsMatch = (address) => `
   let worstDb = 0, match = 1, sameShape = baked.sounds.length === live.sounds.length;
   for (const sound of live.sounds) {
     const a = live.rendered.get(sound.name), b = baked.rendered.get(sound.name), x = a.getChannelData(0), y = b.getChannelData(0);
-    const { length, vary, voices, gap, seconds } = baked.sounds.find(({ name }) => name === sound.name);
+    const { type, length, vary, voices, gap, seconds } = baked.sounds.find(({ name }) => name === sound.name);
     // The hall is random noise, so where its tail falls under the cut moves by up to 0.4 s from one render to the
     // next, baked or not. The file must hold the whole tail of its own render.
     sameShape &&= a.numberOfChannels === b.numberOfChannels && Math.abs(b.duration - seconds) < 0.001 && Math.abs(a.duration - b.duration) < 0.6 &&
-      JSON.stringify([length, vary, voices, gap]) === JSON.stringify([sound.length, sound.vary, sound.voices, sound.gap]);
+      JSON.stringify([baked.types, type, length, vary, voices, gap]) === JSON.stringify([live.types, sound.type, sound.length, sound.vary, sound.voices, sound.gap]);
     const n = Math.round(sound.length * 44100);
     worstDb = Math.max(worstDb, Math.abs(db(x, n) - db(y, n)));
     if (sound.layers.some((layer) => layer.kind === 'noise')) continue;

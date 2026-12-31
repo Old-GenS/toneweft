@@ -82,6 +82,27 @@ try {
         return { check: 'limits', pass, three, later, gap };
       }
 
+      // A type's sounds share its cap, and one that ducks turns the others down and lets them back, live and baked.
+      async function types() {
+        const text = 'type danger duck=12\\ntype attack voices=2\\n' + [['a', 'type=attack'], ['b', 'type=attack'], ['c', 'type=attack'], ['free', '']]
+          .map(([name, type]) => 'sfx ' + name + ' ' + type + '\\n  tone sine 440 dur=3 vol=0.4 hold=2.9\\n').join('') + 'sfx hurt type=danger\\n  tone sine 20 dur=0.5 vol=0.0001\\n';
+        const results = [];
+        for (const rendered of [false, true]) for (const name of ['a', 'free', 'hurt']) {
+          const ctx = new OfflineAudioContext(1, 3 * 44100, 44100);
+          const sfx = new Sfx(ctx, { destination: ctx.destination });
+          const loaded = sfx.load(bank(text));
+          if (rendered) await loaded;
+          const played = name === 'a' ? ['a', 'b', 'c', 'free'].map((n) => sfx.play(n, { when: 0, volume: n === 'a' ? 1 : 0 })).join() : sfx.play(name, { when: 0 });
+          if (name !== 'hurt') sfx.play('hurt', { when: 1 });
+          const data = (await ctx.startRendering()).getChannelData(0);
+          const at = (from) => peak({ getChannelData: () => data.slice(from * 44100, (from + 0.1) * 44100) });
+          results.push({ rendered, name, played, duckDb: 20 * Math.log10(at(1.3) / at(0.7)), backDb: 20 * Math.log10(at(2.3) / at(0.7)) });
+        }
+        const pass = results.every((r) => r.name === 'hurt' ? r.played === true
+          : String(r.played) === (r.name === 'a' ? 'true,true,false,true' : 'true') && Math.abs(r.duckDb + 12) < 0.3 && Math.abs(r.backDb) < 0.1);
+        return { check: 'types', pass, results };
+      }
+
       // A tone shorter than its attack must peak and fade inside its length, not hold at full level.
       async function shortAttack() {
         const results = [];
@@ -179,7 +200,7 @@ try {
         };
       }
 
-      window.__checks = { names, output, limits, shortAttack, silent, badTimes, vary, dispose, load };
+      window.__checks = { names, output, limits, types, shortAttack, silent, badTimes, vary, dispose, load };
       return { ok: true };
     } catch (e) {
       return { error: String(e && e.stack || e) };
@@ -188,7 +209,7 @@ try {
   if (setup?.error) throw new Error(setup.error);
 
   let ok = true;
-  for (const name of ['names', 'output', 'limits', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
+  for (const name of ['names', 'output', 'limits', 'types', 'shortAttack', 'silent', 'badTimes', 'vary', 'dispose', 'load']) {
     const expression = `window.__checks.${name}().catch((e) => ({ check: ${JSON.stringify(name)}, pass: false, error: String(e && e.stack || e) }))`;
     let result;
     try {

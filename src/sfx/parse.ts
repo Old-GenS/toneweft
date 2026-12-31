@@ -26,8 +26,19 @@ export interface SfxLayer {
   points?: [seconds: number, level: number][];
 }
 
+/** A kind of sound, such as attacks, with the rules all its sounds share. */
+export interface SfxType {
+  name: string;
+  /** How many of its sounds may be heard at once. */
+  voices: number;
+  /** How far every other sound drops while one of these plays, in dB; 0 for not at all. */
+  duck: number;
+}
+
 export interface SfxSound {
   name: string;
+  /** The name of its `SfxType`, if it has one. */
+  type?: string;
   line: number;
   layers: SfxLayer[];
   vary: { pitch: number; vol: number };
@@ -44,6 +55,7 @@ export function isMeasuredSound(sound: Pick<SfxSound, 'layers'>): boolean {
 }
 
 export interface SfxBank {
+  types: SfxType[];
   sounds: SfxSound[];
 }
 
@@ -79,6 +91,7 @@ const RULES: Record<string, NumberRule> = {
   pitch: { min: 0, max: 50 },
   voices: { min: 1, max: 32, integer: true },
   gap: { min: 0, max: 2 },
+  duck: { min: 0, max: 40 },
 };
 
 function isNumber(value: string): boolean {
@@ -186,6 +199,7 @@ function parseRange(token: string, fail: Fail): Range | null {
 
 export function parseSfx(text: string): SfxParseResult {
   const errors: string[] = [];
+  const types: SfxType[] = [];
   const sounds: SfxSound[] = [];
   const names = new Set<string>();
   const broken = new Set<SfxSound>();
@@ -218,10 +232,20 @@ export function parseSfx(text: string): SfxParseResult {
     }
     const keyword = tokens[0];
 
+    if (keyword === 'type') {
+      finish();
+      const [, name = '', ...options] = tokens;
+      if (!NAME_PATTERN.test(name)) fail("expected 'type <name> [voices=<n>] [duck=<dB>]'");
+      else if (types.some((type) => type.name === name)) fail(`duplicate type '${name}'`);
+      else types.push({ name, voices: 32, duck: 0, ...parseOptions(options, new Set(['voices', 'duck']), fail).values });
+      continue;
+    }
+
     if (keyword === 'sfx') {
       finish();
-      const name = tokens[1];
-      const problem = tokens.length !== 2 ? "expected 'sfx <name>'"
+      const [, name, option] = tokens;
+      const type = option?.startsWith('type=') ? option.slice(5) : undefined;
+      const problem = tokens.length !== (type === undefined ? 2 : 3) ? "expected 'sfx <name> [type=<type>]'"
         : !NAME_PATTERN.test(name) ? `invalid sound name '${name}'`
         : names.has(name) ? `duplicate sound name '${name}'` : '';
       if (problem) {
@@ -231,6 +255,7 @@ export function parseSfx(text: string): SfxParseResult {
       names.add(name);
       current = {
         name,
+        type,
         line,
         layers: [],
         vary: { pitch: 0, vol: 0 },
@@ -240,6 +265,7 @@ export function parseSfx(text: string): SfxParseResult {
         length: 0,
       };
       sounds.push(current);
+      if (type !== undefined && !types.some((known) => known.name === type)) fail(`no type '${type}' above this line`);
       once.clear();
       sawLayer = false;
       continue;
@@ -358,6 +384,6 @@ export function parseSfx(text: string): SfxParseResult {
     sound.length = sound.layers.reduce((max, layer) => Math.max(max, layer.at + layer.dur), 0);
   }
 
-  if (errors.length > 0) return { ok: false, errors, bank: { sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
-  return { ok: true, bank: { sounds } };
+  if (errors.length > 0) return { ok: false, errors, bank: { types, sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
+  return { ok: true, bank: { types, sounds } };
 }

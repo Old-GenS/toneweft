@@ -44,7 +44,7 @@ export class Sfx extends SfxPlayer<SfxSound> {
    */
   async load(bank: SfxBank, rendered = new Map<string, AudioBuffer>()): Promise<void> {
     this.bank = bank;
-    this.use(bank.sounds, rendered);
+    this.use(bank, rendered);
     for (const sound of bank.sounds) {
       const buffer = await this.render(sound);
       if (this.isDisposed || this.bank !== bank) return;
@@ -73,8 +73,8 @@ export class Sfx extends SfxPlayer<SfxSound> {
     return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
 
-  protected override playUnrendered(sound: SfxSound, t: number, pitch: number, volume: number): boolean {
-    const out = squashInto(this.destination, sound, volume);
+  protected override playUnrendered(sound: SfxSound, destination: AudioNode, t: number, pitch: number, volume: number): boolean {
+    const out = squashInto(destination, sound, volume);
     for (const layer of sound.layers) this.playLayer(layer, t, pitch, sound.squash === null ? volume : 1, undefined, out);
     return true;
   }

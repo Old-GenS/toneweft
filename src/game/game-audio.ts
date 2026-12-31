@@ -1,7 +1,7 @@
 // Everything a game needs for its audio: a mixer with a music and an effects bus, one looping song at a
 // time with a layer that fades in for a boss, and a bank of one-shot sounds. A
 // game names its files once and calls playMusic() and sfx(). See docs/games.md.
-import { equalPowerFade, Fader } from './fader';
+import { Ducker, equalPowerFade, Fader } from './fader';
 import { Hints, suggest } from './hints';
 import { SfxPlayer } from './sfx-player';
 import type { SfxPlayOptions } from './sfx-player';
@@ -53,10 +53,6 @@ export interface GameSfxOptions extends SfxPlayOptions {
   duck?: boolean;
 }
 
-/** How long the music takes to drop when it is ducked, and to come back. */
-const DUCK_ATTACK = 0.08;
-const DUCK_RELEASE = 0.6;
-
 /** An open song with its place in the mixer. */
 interface Slot<Theme> {
   theme: Theme;
@@ -84,7 +80,7 @@ interface Graph {
   sfxBus: GainNode;
   /** Every song plays into this gain, which ducks the music. */
   duckGain: GainNode;
-  ducker: Fader;
+  ducker: Ducker;
   player: SfxPlayer;
   owned: AudioNode[];
 }
@@ -108,8 +104,6 @@ export class GameAudio<Theme extends string = string> {
   private readonly bankLoaded: Promise<void>;
   private graph: Graph | null = null;
   private current: Slot<Theme> | null = null;
-  /** Context time until which the music stays ducked. */
-  private duckedUntil = 0;
   private wanted: Theme | null = null;
   private wantsMusic = false;
   private intense = false;
@@ -240,7 +234,7 @@ export class GameAudio<Theme extends string = string> {
     sfxBus.gain.setTargetAtTime(this.sfxGain * this.sfxLevel, ctx.currentTime, 0.05);
   }
 
-  /** Plays a sound; false when it is unknown, over its `limit`, or the effects are off, paused or not ready. */
+  /** Plays a sound; false when it is unknown, over its `limit` or its type's, or the effects are off, paused or not ready. */
   sfx(name: string, options: GameSfxOptions = {}): boolean {
     if (this.options.sfx === undefined) {
       this.hints.error(`sfx('${name}') needs the sfx option: new GameAudio({ sfx: 'sounds.sfx' })`);
@@ -264,15 +258,7 @@ export class GameAudio<Theme extends string = string> {
     if (!this.graph || !(seconds > 0) || !Number.isFinite(seconds)) return;
     const now = this.graph.ctx.currentTime;
     const at = when !== undefined && Number.isFinite(when) ? Math.max(now, when) : now;
-    // A duck already running holds until this one ends, so its start doesn't matter.
-    const start = this.duckedUntil > now ? now : at;
-    this.duckedUntil = Math.max(this.duckedUntil, at + seconds, start + DUCK_ATTACK);
-    this.graph.ducker.fade(now, [
-      { time: start, level: this.graph.ducker.levelAt(now) },
-      { time: start + DUCK_ATTACK, level: this.duckLevel },
-      { time: this.duckedUntil, level: this.duckLevel },
-      { time: this.duckedUntil + DUCK_RELEASE, level: 1 },
-    ]);
+    this.graph.ducker.duck(now, at, seconds, this.duckLevel);
   }
 
   /** Stops everything and removes the mixer. The context stays open: close it if nothing else uses it. */
@@ -281,7 +267,6 @@ export class GameAudio<Theme extends string = string> {
     this.wantsMusic = false;
     this.current = null;
     this.kept = [];
-    this.duckedUntil = 0;
     this.paused = false;
     for (const theme of [...this.songs.keys()]) this.drop(theme);
     this.graph.player.dispose();
@@ -318,7 +303,7 @@ export class GameAudio<Theme extends string = string> {
   }
 
   private useSounds(): void {
-    if (this.bank) this.graph?.player.use(this.bank.sounds, this.bank.rendered);
+    if (this.bank) this.graph?.player.use(this.bank, this.bank.rendered);
   }
 
   /** Fetches a song, and opens it once there is a context. Null when it can't play. */
@@ -485,6 +470,6 @@ export class GameAudio<Theme extends string = string> {
     sfxBus.connect(master);
     const player = new SfxPlayer(ctx, sfxBus);
 
-    return { ctx, musicBus, sfxBus, duckGain, ducker: new Fader(duckGain.gain), player, owned };
+    return { ctx, musicBus, sfxBus, duckGain, ducker: new Ducker(duckGain.gain), player, owned };
   }
 }

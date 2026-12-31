@@ -50,6 +50,18 @@ describe('parseSfx', () => {
     expect(heal.layers[0].verb).toBe(0.25);
   });
 
+  it('sorts sounds into types with shared rules', () => {
+    const tone = '  tone sine 440 dur=0.1 vol=0.1\n';
+    const parsed = bank(`type danger duck=6\ntype attack voices=4\nsfx hurt type=danger\n${tone}sfx bolt type=attack\n${tone}sfx click\n${tone}`);
+    expect(parsed.types).toEqual([{ name: 'danger', voices: 32, duck: 6 }, { name: 'attack', voices: 4, duck: 0 }]);
+    expect(parsed.sounds.map((sound) => sound.type)).toEqual(['danger', 'attack', undefined]);
+    expect(errors(`sfx a type=nope\n${tone}`)).toEqual(["line 1: no type 'nope' above this line"]);
+    expect(errors(`type a\ntype a\nsfx b\n${tone}`)).toEqual(["line 2: duplicate type 'a'"]);
+    expect(errors(`type a voices=0\nsfx b\n${tone}`)).toEqual(["line 1: 'voices' must be an integer from 1 to 32, got 0"]);
+    expect(errors(`type\nsfx b\n${tone}`)).toEqual(["line 1: expected 'type <name> [voices=<n>] [duck=<dB>]'"]);
+    expect(errors(`sfx a loud=1\n`)[0]).toBe("line 1: expected 'sfx <name> [type=<type>]'");
+  });
+
   it('uses the longest layer for the sound length', () => {
     const boss = bank(demo).sounds.find((sound) => sound.name === 'boss')!;
     expect(boss.length).toBe(1.2);
