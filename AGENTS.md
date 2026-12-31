@@ -142,8 +142,9 @@ edit to try, and never a command. Measure it on finished songs first; if good so
 
 For games that one way is `GameAudio`:
 
-- `toneweft/game` exports `GameAudio` and nothing else, and stays under 10 KB gzipped.
-  `tests/game-bundle.test.mjs` holds it to both.
+- `toneweft/game` exports `GameAudio` and nothing else, and stays under 10 KB gzipped, without the `.sfx` parser or
+  the sound maker, which `src/game/live-sounds.ts` loads while sounds are not baked. `tests/game-bundle.test.mjs`
+  holds it to that.
 - Only `src/game/live-song.ts`, loaded on demand, and `src/game/bake.ts`, run by the command, may import from
   `src/audio/`. Anything else would put the synth in every player's download.
 - A song behaves the same live and baked. Both implement `GameSong` (`src/game/song.ts`), `GameAudio` knows
@@ -311,9 +312,9 @@ command and that its example song parses.
 - `load()` applies a song's `loop:` header; `renderSong()` and `bookOffline()` ignore loops and
   render straight through. Cue measurements live in `src/music/cue.ts`, pure, so the CLI, the
   checks and hosts share them.
-- Songs stay text while a game is made and ship as audio files, made by `toneweft bake`: nothing is rendered
-  on the player's device but the sound effects, which take a moment. `src/game/song-files.ts` plays the files
-  while their manifest's hash matches the `.song`, else the song itself. A change to the manifest needs a new
+- Songs stay text while a game is made and ship as audio files, made by `toneweft bake`, and so do sound
+  effects: nothing is rendered on the player's device. `src/game/song-files.ts` plays the files
+  while their manifest's hash matches the `.song`, else the song itself; `src/game/sound-files.ts` does the same for a `.sfx` file. A change to the manifest needs a new
   `version`, and `readBakedManifest()` must refuse one it can't read.
 - A baked loop starts each pass exactly one loop length after the last, over the last pass's ringing tail
   (`src/game/baked-song.ts`). The bake uses `Engine`; do not give it a synth or mix of its own.

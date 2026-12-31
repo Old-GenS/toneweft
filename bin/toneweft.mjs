@@ -38,7 +38,7 @@ Commands:
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
-  bake <song|dir> [--out <dir>]          Save a game's songs as audio files beside them, one per
+  bake <song|sfx|dir> [--out <dir>]      Save a game's songs and sounds as audio files, a song one per
         [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking; a song over
