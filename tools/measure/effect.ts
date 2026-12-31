@@ -140,6 +140,22 @@ function without(sound: Float32Array, rings: Ring[]): Float32Array {
   return rest;
 }
 
+/**
+ * How many samples of a ringing sound come before its strike: where the noise around its `most` tones is loudest,
+ * less 2 ms to rise in. The tones always start at once, so noise that comes later is heard as a second, late hit.
+ * 0 when it is within 10 ms already.
+ */
+export function leadIn(sound: Float32Array, most: number): number {
+  const noise = without(sound, findRings(sound, most));
+  const size = RATE / 200;
+  let [loudest, at] = [0, 0];
+  for (let i = 0; i < Math.min(RATE / 10, noise.length - size); i += STEP) {
+    const power = noise.subarray(i, i + size).reduce((sum, x) => sum + x * x, 0);
+    if (power > loudest) [loudest, at] = [power, i];
+  }
+  return at > RATE / 100 ? at - 2 * STEP : 0;
+}
+
 export interface MeasureOptions {
   /** How many pure tones to look for; 0 for a sound that doesn't ring. */
   rings?: number;

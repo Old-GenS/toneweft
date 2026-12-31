@@ -166,7 +166,7 @@ Sound effects live in `.sfx` files, separate from songs, and play with `GameAudi
 
 ```bash
 npx toneweft check public/sounds.sfx    # mistakes, by line
-npx toneweft sfx public/sounds.sfx      # flags clipping and repeat stacking
+npx toneweft sfx public/sounds.sfx      # flags clipping, repeat stacking and late strikes
 ```
 
 Fix every `clip` and `spam-clip`, then ask the person to listen on the audition page and use each

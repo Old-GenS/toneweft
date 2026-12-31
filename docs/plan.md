@@ -693,8 +693,8 @@ sounding one. `dispose()` stops every voice and leaves the context open.
 
 - `npx toneweft check <dir|song|sfx>` also parses `.sfx` files and reports their sound count.
 - `npx toneweft sfx <file.sfx>` (`npm run sfx -- <file>`) renders every sound once and eight rapid
-  repeats offline, printing audible length, peak and RMS loudness in dBFS, repeat peak and accepted
-  plays. Clipping and long sounds are flags.
+  repeats offline, printing audible length, time to the hit, peak and RMS loudness in dBFS, repeat peak and accepted
+  plays. Clipping, long sounds and late strikes are flags.
 - `npm run check:sfx` is the browser API check for names, output, reverb, limits, variation,
   disposal and bank replacement.
 - The audition page shows one card per `.sfx` file with a button per sound and a `×8` repeat button

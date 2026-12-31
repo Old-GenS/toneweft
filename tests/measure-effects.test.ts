@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { distance, effectLines, measureEffect, play, RATE } from '../tools/measure/effect';
+import { distance, effectLines, leadIn, measureEffect, play, RATE } from '../tools/measure/effect';
 import { replaceLayers } from '../tools/measure/effects';
 import { parseSfx } from '../src/sfx/parse';
 
@@ -29,6 +29,15 @@ describe('measuring a sound effect', () => {
   it('hears a bell as a tone', () => {
     const { rings } = measureEffect(bang(true), { rings: 4 });
     expect(rings[0].hertz).toBeCloseTo(1234, -1);
+  });
+
+  it('finds how long before its strike a ringing clip starts', () => {
+    const strike = bang(true);
+    const late = new Float32Array(strike.length);
+    late.set(strike.subarray(0, strike.length - RATE * 0.05), RATE * 0.05);
+    expect(leadIn(strike, 4)).toBe(0);
+    expect(leadIn(late, 4) / RATE).toBeGreaterThan(0.04);
+    expect(leadIn(late, 4) / RATE).toBeLessThan(0.06);
   });
 
   it('writes lines the parser reads', () => {

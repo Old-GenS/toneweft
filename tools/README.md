@@ -85,10 +85,12 @@ send, drop-not-steal limits, pitch and volume variation, disposal and bank repla
 one JSON line per sub-check and a final `{ "ok": true|false }`.
 
 `sfx` parses one `.sfx` file and renders every sound offline once and again as eight rapid repeats.
-It prints a row per sound with its audible length, peak and RMS loudness in dBFS, the repeat peak
+It prints a row per sound with its audible length, `hit` (milliseconds to its loudest 5 ms), peak and
+RMS loudness in dBFS, the repeat peak
 and how many of the eight plays the limits accepted. A `clip` (single peak over −1 dBFS), a
 `spam-clip` (repeat peak over −1 dBFS) or a `long` sound (over 3 s) is flagged; clipping exits
-nonzero. Fix the levels in the `.sfx` file, then audition the sound with its `×8` button.
+nonzero. `late-strike` is only a warning: the `band` noise comes to within 3 dB of its loudest more than
+20 ms after the tones do. Fix the levels in the `.sfx` file, then audition the sound with its `×8` button.
 
 ## Audition page
 

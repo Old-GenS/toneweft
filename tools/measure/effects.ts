@@ -6,7 +6,7 @@
 // numbers are Freesound's. The recordings never go in the repo: only the measured levels do. Dev-only.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { distance, effectLines, levelAt, measureEffect, play, RATE } from './effect.ts';
+import { distance, effectLines, leadIn, levelAt, measureEffect, play, RATE } from './effect.ts';
 import type { Effect } from './effect.ts';
 import { download } from './fetch.ts';
 import { readWav } from './wav.ts';
@@ -89,8 +89,8 @@ const loudest = (sound: Float32Array): number => {
   return 10 * Math.log10(most);
 };
 
-/** The named part of a recording from its first loud sample, at half of full scale, faded out. */
-function cut(file: string, { from, seconds, fadeIn = 0 }: Source): Float32Array {
+/** The named part of a recording from its first loud sample, or a ringing one's strike, at half of full scale, faded out. */
+function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits }: Source): Float32Array {
   const { samples, sampleRate } = readWav(readFileSync(file));
   if (sampleRate !== RATE) throw new Error(`${file} is at ${sampleRate} Hz, not ${RATE}`);
   const start = Math.round(from * RATE);
@@ -98,7 +98,12 @@ function cut(file: string, { from, seconds, fadeIn = 0 }: Source): Float32Array 
   const peak = (sound: Float32Array): number => sound.reduce((most, x) => Math.max(most, Math.abs(x)), 0);
   const part = samples.subarray(start, start + length);
   const strike = fadeIn > 0 ? 0 : Math.max(0, part.findIndex((x) => Math.abs(x) > peak(part) * 0.12) - 4);
-  const sound = samples.slice(start + strike, start + strike + length);
+  const first = start + strike;
+  // A sound that plays only its tones has no noise to line up with them.
+  const lead = rings > 0 && !hits ? leadIn(samples.slice(first, first + length), rings) : 0;
+  const sound = samples.slice(first + lead, first + lead + length);
+  // A cut into a sound that has already begun would click, so it rises over 2 ms.
+  if (lead > 0) for (let i = 0; i < 88; i += 1) sound[i] *= i / 88;
   const level = 0.5 / peak(sound);
   const fade = Math.min(2200, Math.floor(sound.length / 6));
   return sound.map((x, i) => x * level * Math.min(1, (sound.length - i) / fade) * (fadeIn > 0 ? Math.min(1, i / (fadeIn * RATE)) : 1));
