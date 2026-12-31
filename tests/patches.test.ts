@@ -158,7 +158,7 @@ describe('patch source and load', () => {
   const patches = Object.values(INSTRUMENTS);
 
   it('tags measured, synth and drum patches structurally', () => {
-    expect(patches.filter(isMeasured)).toHaveLength(21);
+    expect(patches.filter(isMeasured)).toHaveLength(22);
     expect(patches.filter((p) => p.source === 'drums')).toHaveLength(9);
     expect(INSTRUMENTS['grand-piano'].source).toBe('measured');
     expect(INSTRUMENTS['saw-lead'].source).toBe('synth');

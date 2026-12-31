@@ -2,7 +2,7 @@
 // shows up here by itself. One thing plays at a time.
 import '@fontsource-variable/instrument-sans/standard.css';
 import './page.css';
-import { auditionSongText, defaultStyle, Engine, instrumentCatalog, parseSong, STYLE_DEFS, STYLES } from '../src/index';
+import { auditionSongText, Engine, instrumentCatalog, parseSong, STYLE_DEFS, STYLES } from '../src/index';
 import type { CatalogEntry, Family, Song, StyleId } from '../src/index';
 import { GameAudio } from '../src/game/index';
 import { parseSfx } from '../src/sfx/parse';
@@ -223,7 +223,11 @@ find('#sound-list').append(...banks.flatMap(soundGroups).map(({ title, names }) 
 // --- Instruments ---
 
 const styleSelect = find<HTMLSelectElement>('#style');
-styleSelect.append(new Option('One that uses it', ''), ...STYLES.map((id) => new Option(STYLE_DEFS[id].name, id)));
+// Studio has no effects of its own, so an instrument is heard clean until another style is picked: Lo-fi, say,
+// puts vinyl crackle over it.
+const CLEAN: StyleId = 'studio';
+styleSelect.append(new Option(`${STYLE_DEFS[CLEAN].name} (clean)`, CLEAN),
+  ...STYLES.filter((id) => id !== CLEAN).map((id) => new Option(STYLE_DEFS[id].name, id)));
 
 function instrumentRow(entry: CatalogEntry): HTMLButtonElement {
   const row = make('button', 'instrument');
@@ -235,8 +239,7 @@ function instrumentRow(entry: CatalogEntry): HTMLButtonElement {
     const wasOn = row.getAttribute('aria-pressed') === 'true';
     stop();
     if (wasOn) return;
-    const style = (styleSelect.value || defaultStyle(entry)) as StyleId;
-    start(read(auditionSongText(entry, style)), new Set(), () => row.setAttribute('aria-pressed', 'false'));
+    start(read(auditionSongText(entry, styleSelect.value as StyleId)), new Set(), () => row.setAttribute('aria-pressed', 'false'));
     row.setAttribute('aria-pressed', 'true');
   });
   return row;

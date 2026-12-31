@@ -8,6 +8,7 @@
 //   electric-piano  jRhodes GM subset by Jeff Learman, Discord SFZ GM Bank (one dynamic)
 //   clean-electric  Karoryfer Emilyguitar, Epiphone recorded direct (p, mf, f)
 //   electric-bass   Karoryfer Growlybass, Squier Jazz Bass recorded direct (p, f, ff)
+//   muted-guitar    Karoryfer Black And Green Guitars, short stopped notes on a Gretsch (one dynamic)
 //   celesta         stamperadam's celeste via Sonatina Symphonic Orchestra (soft, hard)
 //
 // Needs ffmpeg. Writes <out-dir>/<take>.wav (mono, 48 kHz, 24-bit) and takes.json listing the notes
@@ -26,7 +27,8 @@ const DISCORD_MIDI = (file) => Number(/_(\d{3})_/.exec(file)?.[1]);
 const lowerNote = (name) => parseNote(name[0].toUpperCase() + name.slice(1));
 
 // Each source: the repository, the folder, and for each file either null (skip) or
-// { take, midi }. `octave` moves the file's labelled note to the pitch it really sounds at.
+// { take, midi }. `octave` moves the file's labelled note to the pitch it really sounds at;
+// `seconds` keeps less of each note than NOTE_SECONDS.
 const SOURCES = {
   'steel-guitar': {
     repo: DISCORD,
@@ -54,6 +56,18 @@ const SOURCES = {
     note: (file) => {
       const m = /^([a-g]b?\d)_(p|f|ff)_rr1\.wav$/.exec(file);
       return m ? { take: { p: 'soft', f: 'medium', ff: 'hard' }[m[2]], midi: lowerNote(m[1]) } : null;
+    },
+  },
+  'muted-guitar': {
+    repo: 'sfzinstruments/karoryfer.black-and-green-guitars',
+    dir: 'Samples/green/stac/',
+    // Named like written guitar parts, an octave above the sound: e3 is the open low E string, E2.
+    octave: -1,
+    // The string is stopped after about 0.15 s, so the files are under 1.1 s long.
+    seconds: 1.5,
+    note: (file) => {
+      const m = /^staccato_([a-g]b?\d)_rr1\.wav$/.exec(file);
+      return m ? { take: 'medium', midi: lowerNote(m[1]) } : null;
     },
   },
   celesta: {
@@ -93,7 +107,7 @@ inWorkDir(outArg, (work, out) => {
       const url = `https://raw.githubusercontent.com/${spec.repo}/HEAD/${f.path.split('/').map(encodeURIComponent).join('/')}`;
       if (!download(url, source)) continue;
       const wav = join(work, `${take}-${f.midi}.wav`);
-      toNoteWav(source, wav, NOTE_SECONDS);
+      toNoteWav(source, wav, spec.seconds ?? NOTE_SECONDS);
       rmSync(source);
       parts.push(wav);
       played[take].push(noteName(f.midi));

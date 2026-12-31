@@ -50,6 +50,14 @@ electric through each patch's own drive and filter), `pick-bass` (Karoryfer Grow
 recording), and the new `celesta` (stamperadam's celeste via Sonatina, CC0, 1.3 dB; sounds an
 octave up). `node tools/measure/fetch-github.mjs <instrument> <dir>` fetches the recorded sets.
 
+`muted-pluck`, a muted electric guitar, replaced a plain triangle wave on 2026-12-31 (Karoryfer Black And Green Guitars, CC0,
+6.7 dB). It is measured from the short stopped notes of the Gretsch, one take at every fret, because no free
+set of palm mutes at many pitches was found. The recorded string holds for about 0.13 s and is then stopped; the model fades
+smoothly instead, as a palm-muted string does, and both are about 25 dB down after 0.18 s. The recorded
+notes start with a peak 10 to 19 dB over their body, so the sharp attack is the guitar's own.
+Its filter is there because the rebuilt partials all start in step and made a sharp corner in every cycle, a buzz the
+recording does not have.
+
 The Emilyguitar has flatwound strings and was recorded direct, so it measures mellow. Brightened
 derived versions (`--tilt 12 --decay-tilt 30`, then `--tilt 6 --decay-tilt 8`) gave the clean,
 shimmer, crunch and wall guitars more bite but put an audible tick on held notes (Exit Sign's third
@@ -405,7 +413,8 @@ Grand Piano V3 (Yamaha C5) by Alexander Holm, licensed
 from the Versilian Community Sample Library by Versilian Studios, released as CC0 (public domain;
 credit not required, given here). The steel-string guitar and electric piano are measured from
 Jeff Learman's samples in the Discord SFZ GM Bank, the clean electric guitar and electric bass from
-Karoryfer Samples' Emilyguitar and Growlybass, and the celesta from stamperadam's celeste samples
+Karoryfer Samples' Emilyguitar and Growlybass, the muted guitar from their Black And Green Guitars
+(recorded by Brian Wood), and the celesta from stamperadam's celeste samples
 (Freesound, through the Sonatina Symphonic Orchestra), all released as CC0 (credit given here).
 
 ## Limits
