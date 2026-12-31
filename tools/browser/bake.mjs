@@ -185,9 +185,10 @@ const soundsMatch = (address) => `
   let worstDb = 0, match = 1, sameShape = baked.sounds.length === live.sounds.length;
   for (const sound of live.sounds) {
     const a = live.rendered.get(sound.name), b = baked.rendered.get(sound.name), x = a.getChannelData(0), y = b.getChannelData(0);
-    const { length, vary, voices, gap } = baked.sounds.find(({ name }) => name === sound.name);
-    // The noise differs from one render to the next, and with it where the tail is cut.
-    sameShape &&= a.numberOfChannels === b.numberOfChannels && Math.abs(a.duration - b.duration) < 0.15 &&
+    const { length, vary, voices, gap, seconds } = baked.sounds.find(({ name }) => name === sound.name);
+    // The hall is random noise, so where its tail falls under the cut moves by up to 0.4 s from one render to the
+    // next, baked or not. The file must hold the whole tail of its own render.
+    sameShape &&= a.numberOfChannels === b.numberOfChannels && Math.abs(b.duration - seconds) < 0.001 && Math.abs(a.duration - b.duration) < 0.6 &&
       JSON.stringify([length, vary, voices, gap]) === JSON.stringify([sound.length, sound.vary, sound.voices, sound.gap]);
     const n = Math.round(sound.length * 44100);
     worstDb = Math.max(worstDb, Math.abs(db(x, n) - db(y, n)));
