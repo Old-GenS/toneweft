@@ -59,7 +59,7 @@ it('keeps the layers written by hand above the measured ones', () => {
 });
 
 it('names the public-domain source of every measured sound', () => {
-  for (const [path, count] of [['library/sounds/everyday.sfx', 29], ['library/sounds/scifi.sfx', 2], ['starter.sfx', 1]] as const) {
+  for (const [path, count] of [['library/sounds/measured.sfx', 32], ['library/sounds/scifi.sfx', 0], ['starter.sfx', 0]] as const) {
     const text = readFileSync(resolve(import.meta.dirname, '..', path), 'utf8');
     const measured = text.split(/^sfx /m).filter((block) => block.includes('  band ') || /dur=[\d.]+ vol=[\d.e-]+ attack=0\.001/.test(block));
     expect(measured).toHaveLength(count);

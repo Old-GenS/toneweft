@@ -21,7 +21,7 @@ export function soundsBefore(path, against) {
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 /**
- * What is out of place in each new or changed sound. `ring` is the seconds until it has fallen 20 dB, `weight` its
+ * What is out of place in each new or changed sound: `why` it is refused, or a `note` about a new one. `ring` is the seconds until it has fallen 20 dB, `weight` its
  * energy in dB as heard, and `fill` the share of a busy fight in which it is still sounding.
  */
 export function misfits(before, after) {
@@ -30,14 +30,17 @@ export function misfits(before, after) {
   return after.flatMap((row) => {
     const was = old.get(row.name);
     if (was && was.text === row.text) return [];
+    // Nothing to hold a new sound against but the game's style, and a victory tune is meant to be long: only a note.
     if (!was) {
-      const why = usual > 0 && row.ring > 3 * usual ? [`rings ${(row.ring / usual).toFixed(1)}x as long as this game's usual sound`] : [];
-      return [{ name: row.name, isNew: true, why }];
+      const note = usual > 0 && row.ring > 3 * usual ? [`rings ${(row.ring / usual).toFixed(1)}x as long as this game's usual sound`] : [];
+      if (row.measured && before.length > 0 && !before.some((one) => one.measured)) note.push('is measured, and all the sounds in this game are written');
+      return [{ name: row.name, isNew: true, why: [], note }];
     }
     const why = [];
+    if (row.measured && !was.measured) why.push('is measured, in place of a written sound');
     if (row.ring > 1.7 * was.ring && row.ring - was.ring > 0.04) why.push(`rings ${(row.ring / was.ring).toFixed(1)}x as long (${was.ring.toFixed(2)} s to ${row.ring.toFixed(2)} s)`);
     if (row.weight - was.weight >= 3.5) why.push(`${(row.weight - was.weight).toFixed(0)} dB heavier`);
     if (row.fill >= 0.5 && row.fill - was.fill >= 0.2) why.push(`fills ${Math.round(100 * row.fill)}% of a busy fight, was ${Math.round(100 * was.fill)}%`);
-    return [{ name: row.name, isNew: false, why }];
+    return [{ name: row.name, isNew: false, why, note: [] }];
   });
 }

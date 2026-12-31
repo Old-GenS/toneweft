@@ -18,12 +18,25 @@ describe('sounds that do not fit the game', () => {
 
   it('passes the calmer sounds the game kept, and says nothing about the ones left alone', () => {
     expect(misfits(game, [...game.slice(0, 2), row('hit', 0.06, -46, 0.05, 'new'), row('kill', 0.07, -47, 0.05, 'new')]))
-      .toEqual([{ name: 'hit', isNew: false, why: [] }, { name: 'kill', isNew: false, why: [] }]);
+      .toEqual([{ name: 'hit', isNew: false, why: [], note: [] }, { name: 'kill', isNew: false, why: [], note: [] }]);
   });
 
-  it('holds a new sound against the length the game is used to', () => {
+  it('holds a new sound against the length the game is used to, as a note only', () => {
     const found = misfits(game, [...game, row('fire-whoosh', 0.7, -30, 0.5, 'new'), row('zap', 0.12, -40, 0.1, 'new')]);
-    expect(found.map(({ name, isNew, why }) => [name, isNew, why.length])).toEqual([['fire-whoosh', true, 1], ['zap', true, 0]]);
+    expect(found.map(({ name, isNew, why, note }) => [name, isNew, why.length, note.length])).toEqual([['fire-whoosh', true, 0, 1], ['zap', true, 0, 0]]);
+  });
+
+  it('refuses a measured sound in place of a written one, and lets a game of measured sounds use them', () => {
+    const cannon = { ...row('explode', 0.1, -35, 0.1, 'new'), measured: true };
+    expect(misfits(game, [cannon])[0].why).toEqual(['is measured, in place of a written sound']);
+    expect(misfits(game, [{ ...cannon, name: 'gun' }])[0]).toMatchObject({ why: [], note: ['is measured, and all the sounds in this game are written'] });
+    const real = game.map((one) => ({ ...one, measured: true }));
+    expect(misfits(real, [cannon])[0].why).toEqual([]);
+    expect(misfits(real, [{ ...cannon, name: 'gun' }])[0].note).toEqual([]);
+  });
+
+  it('has nothing to say about the first sounds of a new game', () => {
+    expect(misfits([], [row('hit', 3, -10, 1, 'new')])).toEqual([{ name: 'hit', isNew: true, why: [], note: [] }]);
   });
 
   it('compares with the last commit unless told otherwise, and with nothing outside git', () => {

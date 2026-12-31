@@ -52,7 +52,7 @@ interface Bang {
   shots?: number[];
 }
 
-const BANKS = ['starter.sfx', 'library/sounds/everyday.sfx', 'library/sounds/scifi.sfx'];
+const BANK = 'library/sounds/measured.sfx';
 
 const SOURCES: Record<string, Source> = {
   pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.1, loudness: -15.5, points: 10,
@@ -99,7 +99,7 @@ const SOURCES: Record<string, Source> = {
     })) },
   thunder: { clip: 253953, by: 'Yoyodaman234', what: 'a close, loud lightning strike', from: 0.72, seconds: 4.8, loudness: -20, points: 40, fadeIn: 0.12 },
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
-  explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
+  explosion: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
     bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
   'rail-gun': { clip: 162260, by: 'qubodup', what: 'a US government railgun test', from: 2.85, seconds: 1.8, loudness: -17, points: 12,
     bang: { bass: 0, thump: { level: 0.9, from: 110, to: 30, seconds: 0.8 }, headroom: 11, fall: [90, 180, 330, 600, 1050, 1600] } },
@@ -271,9 +271,8 @@ export function writeEffects(folder: string, only: string[]): void {
     let gain = source.loudness - loudest(play(effect, recording.length));
     if (source.bang) [effect, gain] = finishBang(effect, source.bang, source.loudness);
     const lines = effectLines(effect, gain);
-    const target = BANKS.map((bank) => resolve(import.meta.dirname, '../..', bank))
-      .find((bank) => readFileSync(bank, 'utf8').includes(`\nsfx ${name}\n`));
-    if (!target) throw new Error(`write 'sfx ${name}' in one of ${BANKS.join(', ')} first, with its limit line`);
+    const target = resolve(import.meta.dirname, '../..', BANK);
+    if (!readFileSync(target, 'utf8').includes(`\nsfx ${name}\n`)) throw new Error(`write 'sfx ${name}' in ${BANK} first, with its limit line`);
     const credit = ({ what, clip, by }: Source): string => `  # Measured from ${what}: freesound.org/s/${clip} by ${by}, CC0`;
     const credits = [source, ...(source.bell ? [SOURCES[source.bell.of]] : [])].map(credit);
     writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [...credits, ...lines]));

@@ -122,7 +122,7 @@ try {
     pass &&= cheaper;
     console.log(`${cheaper ? 'ok  ' : 'FAIL'} ${name}: GameAudio ${mine.toFixed(2)}%, by hand ${theirs.toFixed(2)}%`);
   }
-  console.log(`     ${(cost.mb).toFixed(0)} MB for the starter bank's 20 sounds, rendered in ${cost.renderMs} ms`);
+  console.log(`     ${(cost.mb).toFixed(0)} MB for the starter bank's 23 sounds, rendered in ${cost.renderMs} ms`);
   process.exitCode = pass ? 0 : 1;
 } catch (error) {
   console.error(`game-cpu: ${error instanceof Error ? error.message : String(error)}`);
