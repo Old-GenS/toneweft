@@ -676,8 +676,8 @@ options, duplicates, layering before a sound and empty files. The full format is
 The first everyday sounds were written by hand and heard as poor, the gunshots most of all. Recordings showed why: the
 pistol lasted 0.13 s against 0.6 to 1.5 s for a real one, with no tail. Real sounds are now measured from public-domain
 recordings into the `band` layer, as text, like the measured instruments. The guns were then heard as short of bass and body, so
-bangs also get a low tone and `squash`. Steady tones (a car horn, a siren) are
-still missing: a `tone` can't hold its level.
+bangs also get a low tone and `squash`. Since 2026-12-31 a layer can hold its level (`hold`) and a tone can be filtered
+(`lowpass`), so steady tones such as a car horn no longer need a recording.
 
 ### Player
 
