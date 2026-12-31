@@ -6,7 +6,7 @@ import type { SfxBank } from '../sfx/parse';
 import { equalPowerFade, Fader } from './fader';
 import { Hints, suggest } from './hints';
 import { Sfx } from './sfx';
-import type { SfxPlayOptions } from './sfx';
+import type { SfxPlayOptions } from './sfx-player';
 import { CUT_FADE } from './song';
 import type { GameSong } from './song';
 import { downloadSong, openSong } from './song-files';
