@@ -32,6 +32,10 @@ sfx click
 `switch`, `camera`, `tick-tock`, `glass`, `drop`, `splash`, `thunder`, `wind`. Copy only the blocks the game
 needs into its own file: a game keeps every sound of its file in memory.
 
+`node_modules/toneweft/library/sounds/scifi.sfx` has 14 for science fiction: `blaster`, `heavy-laser`, `rail-gun`,
+`charge-up`, `shield-hit`, `shield-up`, `shield-down`, `teleport`, `scanner`, `computer`, `airlock`, `robot`,
+`red-alert`, `sparks`.
+
 A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
 voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
 
@@ -43,6 +47,8 @@ write it from `noise` and `tone`, which gives a toy. Write from scratch what a g
 - One bang, then one smooth fall: a band that rises again later is heard as an echo.
 - More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
 - A drier room: bring the last points of each band in. A bigger one: move them out.
+- A laser, a shield, an alarm: a falling or rising `tone` with `wobble=<hz>:<semitones>`. 30 to 150 Hz is rough and
+  alarming, hundreds is metallic, under 10 wavers. Two or three layers, one of them low, beat one.
 - A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
 
 ## Workflow

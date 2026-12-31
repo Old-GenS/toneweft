@@ -1,5 +1,5 @@
 # Everyday sounds to copy into a game's own .sfx file: take only the blocks you need, because a game keeps
-# every sound of its file in memory. Same level as starter.sfx, and no name is in both.
+# every sound of its file in memory. Same level as starter.sfx, and no name is in another file.
 
 # Shots and weapons
 sfx pistol

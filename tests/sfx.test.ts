@@ -110,6 +110,27 @@ describe('a bank with mistakes', () => {
   });
 });
 
+describe('wobble', () => {
+  const layers = (line: string) => bank(`sfx a\n  ${line}`).sounds[0].layers;
+
+  it('shakes a tone, every note of a run, or a noise', () => {
+    expect(layers('tone sine 440 dur=1 vol=0.1 wobble=6:0.5')[0].wobble).toEqual({ from: 6, to: 6, semitones: 0.5 });
+    expect(layers('noise bandpass 900 dur=1 vol=0.1 wobble=30>5:7')[0].wobble).toEqual({ from: 30, to: 5, semitones: 7 });
+    expect(layers('notes sine C5 E5 dur=1 vol=0.1 wobble=6:1').map((layer) => layer.wobble?.semitones)).toEqual([1, 1]);
+    expect(layers('tone sine 440 dur=1 vol=0.1')[0].wobble).toBeUndefined();
+  });
+
+  it.each(['6', '6:', ':1', '0:1', '2001:1', '6:0', '6:25', '6>:1', '6>7>8:1', '6:1:1', 'x:1'])('refuses wobble=%s', (value) => {
+    const result = parseSfx(`sfx a\n  tone sine 440 dur=1 vol=0.1 wobble=${value}`);
+    expect(result.ok ? [] : result.errors).toEqual([expect.stringMatching(/^line 2: 'wobble' needs /)]);
+  });
+
+  it('refuses a second one', () => {
+    const result = parseSfx('sfx a\n  tone sine 440 dur=1 vol=0.1 wobble=6:1 wobble=7:1');
+    expect(result.ok ? [] : result.errors).toEqual(["line 2: duplicate option 'wobble'"]);
+  });
+});
+
 describe('starter bank', () => {
   it('parses and covers the common game sound names', () => {
     const parsed = bank(starter);

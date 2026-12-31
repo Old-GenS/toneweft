@@ -52,8 +52,14 @@ describe('measuring a sound effect', () => {
   });
 });
 
+it('keeps the layers written by hand above the measured ones', () => {
+  const text = 'sfx a\n  tone sine 100 dur=1 vol=1\n  # Measured from old\n  band 57 0:-3 9:-9\n  limit voices=1\n';
+  expect(replaceLayers(text, 'a', ['  # Measured from new', '  band 80 0:-3 9:-9']))
+    .toBe('sfx a\n  tone sine 100 dur=1 vol=1\n  # Measured from new\n  band 80 0:-3 9:-9\n  limit voices=1\n');
+});
+
 it('names the public-domain source of every measured sound', () => {
-  for (const [path, count] of [['library/sounds/everyday.sfx', 24], ['starter.sfx', 1]] as const) {
+  for (const [path, count] of [['library/sounds/everyday.sfx', 24], ['library/sounds/scifi.sfx', 3], ['starter.sfx', 1]] as const) {
     const text = readFileSync(resolve(import.meta.dirname, '..', path), 'utf8');
     const measured = text.split(/^sfx /m).filter((block) => block.includes('  band ') || /dur=[\d.]+ vol=[\d.e-]+ attack=0\.001/.test(block));
     expect(measured).toHaveLength(count);

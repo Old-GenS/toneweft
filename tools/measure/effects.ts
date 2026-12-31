@@ -46,8 +46,7 @@ interface Bang {
   shots?: number[];
 }
 
-const EVERYDAY = 'library/sounds/everyday.sfx';
-const STARTER = 'starter.sfx';
+const BANKS = ['starter.sfx', 'library/sounds/everyday.sfx', 'library/sounds/scifi.sfx'];
 
 const SOURCES: Record<string, Source> = {
   pistol: { clip: 148832, by: 'cedarstudios', what: 'a .45 pistol, at the gun', from: 0.31, seconds: 1.1, loudness: -15.5, points: 10,
@@ -81,6 +80,10 @@ const SOURCES: Record<string, Source> = {
   wind: { clip: 344887, by: 'thearxx08', what: 'strong wind in a desert', from: 1, seconds: 4.8, loudness: -27, points: 16, fadeIn: 1 },
   explode: { clip: 239137, by: 'the US Army (qubodup)', what: 'an artillery gun', from: 4.9, seconds: 2.6, loudness: -14, points: 12,
     bang: { bass: 0, thump: { level: 0.7, from: 85, to: 28, seconds: 1.1 }, fall: [200, 380, 680, 1100, 1600, 1980] } },
+  'rail-gun': { clip: 162260, by: 'qubodup', what: 'a US government railgun test', from: 2.85, seconds: 1.8, loudness: -15, points: 12,
+    bang: { bass: 3, thump: { level: 0.9, from: 110, to: 30, seconds: 0.8 }, fall: [110, 220, 400, 700, 1150, 1700] } },
+  airlock: { clip: 341200, by: 'Yoyodaman234', what: 'a train door closing with a hiss', from: 0.86, seconds: 1.5, loudness: -27, points: 12 },
+  sparks: { clip: 396240, by: 'weaveofkev', what: 'an arc welder', from: 1.55, seconds: 0.7, loudness: -25, points: 26 },
 };
 
 const loudest = (sound: Float32Array): number => {
@@ -109,15 +112,20 @@ function cut(file: string, { from, seconds, fadeIn = 0, rings = 0, hits }: Sourc
   return sound.map((x, i) => x * level * Math.min(1, (sound.length - i) / fade) * (fadeIn > 0 ? Math.min(1, i / (fadeIn * RATE)) : 1));
 }
 
-/** Replaces the layers of a sound in a `.sfx` text and keeps its `vary` and `limit`. */
+/**
+ * Replaces the measured layers of a sound in a `.sfx` text. Keeps its `vary` and `limit`, and any layers written
+ * by hand above its `# Measured from` line.
+ */
 export function replaceLayers(text: string, name: string, layers: string[]): string {
   const lines = text.split('\n');
   const start = lines.indexOf(`sfx ${name}`);
   if (start < 0) throw new Error(`no sound called ${name}`);
   let end = start + 1;
   while (end < lines.length && lines[end].startsWith('  ')) end += 1;
-  const kept = lines.slice(start + 1, end).filter((line) => /^ {2}(vary|limit) /.test(line));
-  return [...lines.slice(0, start + 1), ...layers, ...kept, ...lines.slice(end)].join('\n');
+  const block = lines.slice(start + 1, end);
+  const byHand = block.slice(0, Math.max(0, block.findIndex((line) => line.startsWith('  # Measured from'))));
+  const kept = block.filter((line) => /^ {2}(vary|limit) /.test(line));
+  return [...lines.slice(0, start + 1), ...byHand, ...layers, ...kept, ...lines.slice(end)].join('\n');
 }
 
 const FALL = [6, 12, 20, 30, 42, 55];
@@ -226,7 +234,9 @@ export function writeEffects(folder: string, only: string[]): void {
     let gain = source.loudness - loudest(play(effect, recording.length));
     if (source.bang) [effect, gain] = finishBang(effect, source.bang, source.loudness);
     const lines = effectLines(effect, gain);
-    const target = resolve(import.meta.dirname, '../..', name === 'explode' ? STARTER : EVERYDAY);
+    const target = BANKS.map((bank) => resolve(import.meta.dirname, '../..', bank))
+      .find((bank) => readFileSync(bank, 'utf8').includes(`\nsfx ${name}\n`));
+    if (!target) throw new Error(`write 'sfx ${name}' in one of ${BANKS.join(', ')} first, with its limit line`);
     const credit = ({ what, clip, by }: Source): string => `  # Measured from ${what}: freesound.org/s/${clip} by ${by}, CC0`;
     const credits = [source, ...(source.bell ? [SOURCES[source.bell.of]] : [])].map(credit);
     writeFileSync(target, replaceLayers(readFileSync(target, 'utf8'), name, [...credits, ...lines]));

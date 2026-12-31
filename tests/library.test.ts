@@ -28,15 +28,15 @@ describe('the library', () => {
     expect(pieces.filter((name) => !read('docs/games.md').includes(`| \`${name}\` |`))).toEqual([]);
   });
 
-  it('has everyday sounds that sit beside the starter ones: no name twice, each with a limit, none long', () => {
-    const [starter, everyday] = [read('starter.sfx'), read('library/sounds/everyday.sfx')];
-    const both = parseSfx(`${starter}\n${everyday}`);
-    expect(both.ok ? [] : both.errors).toEqual([]);
-    if (both.ok) expect(both.bank.sounds.filter((sound) => sound.length > 6).map((sound) => sound.name)).toEqual([]);
-    const names = [...everyday.matchAll(/^sfx (\S+)/gm)].map((match) => match[1]);
-    expect(everyday.match(/^  limit /gm)).toHaveLength(names.length);
+  it('has sounds that sit beside the starter ones: no name twice, each with a limit, none long', () => {
+    const library = names('library/sounds', '.sfx').map((name) => read(`library/sounds/${name}.sfx`)).join('\n');
+    const all = parseSfx(`${read('starter.sfx')}\n${library}`);
+    expect(all.ok ? [] : all.errors).toEqual([]);
+    if (all.ok) expect(all.bank.sounds.filter((sound) => sound.length > 6).map((sound) => sound.name)).toEqual([]);
+    const sounds = [...library.matchAll(/^sfx (\S+)/gm)].map((match) => match[1]);
+    expect(library.match(/^  limit /gm)).toHaveLength(sounds.length);
     for (const page of ['docs/sfx-format.md', 'skills/toneweft/references/sfx.md']) {
-      expect(names.filter((name) => !read(page).includes(`\`${name}\``))).toEqual([]);
+      expect(sounds.filter((name) => !read(page).includes(`\`${name}\``))).toEqual([]);
     }
   });
 
