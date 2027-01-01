@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { driveCurve, driveMakeup } from '../src/drive';
 import {
   attackTime,
   audibleOsc,
@@ -9,8 +10,6 @@ import {
   crackleSamples,
   CRUSH_POINTS,
   crushCurve,
-  driveCurve,
-  driveMakeup,
   fmIndex,
   MIN_OSC_HZ,
   noteGain,

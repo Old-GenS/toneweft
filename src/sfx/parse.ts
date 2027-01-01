@@ -14,7 +14,10 @@ export interface SfxLayer {
   dur: number;
   vol: number;
   attack: number;
-  /** Seconds at full level, after the attack and before it dies away. */
+  /** Falls to this share of `vol` in `decay` seconds after the attack; 1 and 0 for no fall. */
+  sustain: number;
+  decay: number;
+  /** Seconds at that level, before it dies away. */
   hold: number;
   q: number;
   verb: number;
@@ -22,12 +25,29 @@ export interface SfxLayer {
   wobble?: { from: number; to: number; semitones: number };
   /** A tone's low-pass filter: its cutoff at the start and at the end. */
   lowpass?: Range;
+  /** Seconds the filter takes to get from its first cutoff to its last; the whole layer by default. */
+  sweep?: number;
+  /** Distortion, 0 to 1. */
+  drive: number;
+  /** A sine at `ratio` times a tone's pitch that shakes it `from` times its own frequency, and `to` at the end. */
+  fm?: { ratio: number; from: number; to: number };
   /** A `band` layer's level over time: seconds from its start, and dB of full scale. */
   points?: [seconds: number, level: number][];
 }
 
+/** A kind of sound, such as attacks, with the rules all its sounds share. */
+export interface SfxType {
+  name: string;
+  /** How many of its sounds may be heard at once. */
+  voices: number;
+  /** How far every other sound drops while one of these plays, in dB; 0 for not at all. */
+  duck: number;
+}
+
 export interface SfxSound {
   name: string;
+  /** The name of its `SfxType`, if it has one. */
+  type?: string;
   line: number;
   layers: SfxLayer[];
   vary: { pitch: number; vol: number };
@@ -44,6 +64,7 @@ export function isMeasuredSound(sound: Pick<SfxSound, 'layers'>): boolean {
 }
 
 export interface SfxBank {
+  types: SfxType[];
   sounds: SfxSound[];
 }
 
@@ -79,6 +100,11 @@ const RULES: Record<string, NumberRule> = {
   pitch: { min: 0, max: 50 },
   voices: { min: 1, max: 32, integer: true },
   gap: { min: 0, max: 2 },
+  duck: { min: 0, max: 40 },
+  decay: { min: 0, max: 5, strictMin: true },
+  sustain: { min: 0, max: 1, strictMin: true },
+  sweep: { min: 0, max: 5, strictMin: true },
+  drive: { min: 0, max: 1 },
 };
 
 function isNumber(value: string): boolean {
@@ -108,17 +134,25 @@ function parseWobble(value: string): SfxLayer['wobble'] {
   return isRate(wobble.from) && isRate(wobble.to) && wobble.semitones > 0 && wobble.semitones <= 24 ? wobble : undefined;
 }
 
+/** `<ratio>:<index>` or `<ratio>:<index>><index>`. */
+function parseFm(value: string): SfxLayer['fm'] {
+  const [, ratio, from, to = from] = /^([\d.]+):([\d.]+)(?:>([\d.]+))?$/.exec(value) ?? [];
+  const fm = { ratio: Number(ratio), from: Number(from), to: Number(to) };
+  return fm.ratio >= 0.05 && fm.ratio <= 20 && fm.from > 0 && fm.from <= 20 && fm.to >= 0 && fm.to <= 20 ? fm : undefined;
+}
+
 /** Validates every `key=value` token, rejecting unknown and duplicate keys. */
 function parseOptions(
   tokens: string[],
   allowed: Set<string>,
   fail: Fail,
   overrides: Record<string, NumberRule> = {},
-): { values: Record<string, number>; provided: Set<string>; wobble?: SfxLayer['wobble']; lowpass?: SfxLayer['lowpass'] } {
+): { values: Record<string, number>; provided: Set<string>; wobble?: SfxLayer['wobble']; lowpass?: SfxLayer['lowpass']; fm?: SfxLayer['fm'] } {
   const values: Record<string, number> = {};
   const provided = new Set<string>();
   let wobble: SfxLayer['wobble'];
   let lowpass: SfxLayer['lowpass'];
+  let fm: SfxLayer['fm'];
   for (const token of tokens) {
     const equals = token.indexOf('=');
     if (equals <= 0 || equals === token.length - 1) {
@@ -141,6 +175,11 @@ function parseOptions(
       if (!wobble) fail(`'wobble' needs <hz>:<semitones>, up to 2000 Hz and 24 semitones, got '${raw}'`);
       continue;
     }
+    if (key === 'fm') {
+      fm = parseFm(raw);
+      if (!fm) fail(`'fm' needs <ratio>:<index> or <ratio>:<index>><index>, a ratio from 0.05 to 20 and an index up to 20, got '${raw}'`);
+      continue;
+    }
     if (key === 'lowpass') {
       lowpass = parseRange(raw, fail) ?? undefined;
       continue;
@@ -158,10 +197,10 @@ function parseOptions(
     }
     values[key] = value;
   }
-  return { values, provided, wobble, lowpass };
+  return { values, provided, wobble, lowpass, fm };
 }
 
-interface Range {
+export interface Range {
   from: number;
   to: number;
 }
@@ -186,6 +225,7 @@ function parseRange(token: string, fail: Fail): Range | null {
 
 export function parseSfx(text: string): SfxParseResult {
   const errors: string[] = [];
+  const types: SfxType[] = [];
   const sounds: SfxSound[] = [];
   const names = new Set<string>();
   const broken = new Set<SfxSound>();
@@ -218,10 +258,20 @@ export function parseSfx(text: string): SfxParseResult {
     }
     const keyword = tokens[0];
 
+    if (keyword === 'type') {
+      finish();
+      const [, name = '', ...options] = tokens;
+      if (!NAME_PATTERN.test(name)) fail("expected 'type <name> [voices=<n>] [duck=<dB>]'");
+      else if (types.some((type) => type.name === name)) fail(`duplicate type '${name}'`);
+      else types.push({ name, voices: 32, duck: 0, ...parseOptions(options, new Set(['voices', 'duck']), fail).values });
+      continue;
+    }
+
     if (keyword === 'sfx') {
       finish();
-      const name = tokens[1];
-      const problem = tokens.length !== 2 ? "expected 'sfx <name>'"
+      const [, name, option] = tokens;
+      const type = option?.startsWith('type=') ? option.slice(5) : undefined;
+      const problem = tokens.length !== (type === undefined ? 2 : 3) ? "expected 'sfx <name> [type=<type>]'"
         : !NAME_PATTERN.test(name) ? `invalid sound name '${name}'`
         : names.has(name) ? `duplicate sound name '${name}'` : '';
       if (problem) {
@@ -231,6 +281,7 @@ export function parseSfx(text: string): SfxParseResult {
       names.add(name);
       current = {
         name,
+        type,
         line,
         layers: [],
         vary: { pitch: 0, vol: 0 },
@@ -240,6 +291,7 @@ export function parseSfx(text: string): SfxParseResult {
         length: 0,
       };
       sounds.push(current);
+      if (type !== undefined && !types.some((known) => known.name === type)) fail(`no type '${type}' above this line`);
       once.clear();
       sawLayer = false;
       continue;
@@ -282,19 +334,23 @@ export function parseSfx(text: string): SfxParseResult {
         if (!range) continue;
       }
 
-      const allowed = new Set(['dur', 'vol', 'at', 'attack', 'hold', 'verb', 'wobble', ...(isNoise ? [] : ['lowpass']), ...(isNotes ? ['step', 'glide'] : [])]);
-      // `q` shapes a filter, so a tone needs one to have it.
-      if (isNoise || content.includes(' lowpass=')) allowed.add('q');
-      const { values, provided, wobble, lowpass } = parseOptions(tokens.slice(optionStart), allowed, fail);
+      const allowed = new Set(['dur', 'vol', 'at', 'attack', 'hold', 'decay', 'sustain', 'drive', 'verb', 'wobble', ...(isNoise ? [] : ['lowpass', 'fm']), ...(isNotes ? ['step', 'glide'] : [])]);
+      // `q` and `sweep` shape a filter, so a tone needs one to have them.
+      if (isNoise || content.includes(' lowpass=')) allowed.add('q').add('sweep');
+      const { values, provided, wobble, lowpass, fm } = parseOptions(tokens.slice(optionStart), allowed, fail);
       const missing = ['dur', 'vol'].find((key) => !provided.has(key));
       if (missing) fail(`missing required option '${missing}'`);
       if (values.dur === undefined || values.vol === undefined) continue;
-      const { dur, vol, at = 0, attack = isNoise ? 0 : 0.01, hold = 0, q = 1, verb = 0, step = 0, glide = 1 } = values;
-      if (hold > 0 && attack + hold >= dur) {
-        fail("'hold' must end before 'dur'");
+      const { dur, vol, at = 0, attack = isNoise ? 0 : 0.01, hold = 0, decay = 0, sustain = 1, sweep, drive = 0, q = 1, verb = 0, step = 0, glide = 1 } = values;
+      if (provided.has('decay') !== provided.has('sustain')) {
+        fail("'decay' and 'sustain' go together: how long the fall takes, and the level it ends at");
         continue;
       }
-      const shape = { [shapeName]: sort, dur, vol, attack, hold, q, verb, wobble, lowpass };
+      if (hold + decay > 0 && attack + decay + hold >= dur) {
+        fail(`'${hold > 0 ? 'hold' : 'decay'}' must end before 'dur'`);
+        continue;
+      }
+      const shape = { [shapeName]: sort, dur, vol, attack, decay, sustain, hold, sweep, drive, q, verb, wobble, lowpass, fm };
 
       if (isNotes) {
         for (const [noteIndex, note] of tokens.slice(2, optionStart).entries()) {
@@ -329,7 +385,7 @@ export function parseSfx(text: string): SfxParseResult {
         fail('band needs two or more <ms>:<dB>, in order, up to 5000 ms and from -120 to 0 dB');
       } else {
         current.layers.push({
-          kind: 'band', from, to: from, at: 0, dur: points[points.length - 1][0] / 1000, vol: 1, attack: 0, hold: 0, q: 1, verb: 0,
+          kind: 'band', from, to: from, at: 0, dur: points[points.length - 1][0] / 1000, vol: 1, attack: 0, decay: 0, sustain: 1, hold: 0, drive: 0, q: 1, verb: 0,
           points: points.map(([ms, level]) => [ms / 1000, level]),
         });
       }
@@ -358,6 +414,6 @@ export function parseSfx(text: string): SfxParseResult {
     sound.length = sound.layers.reduce((max, layer) => Math.max(max, layer.at + layer.dur), 0);
   }
 
-  if (errors.length > 0) return { ok: false, errors, bank: { sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
-  return { ok: true, bank: { sounds } };
+  if (errors.length > 0) return { ok: false, errors, bank: { types, sounds: sounds.filter((sound) => !broken.has(sound)) }, broken: [...broken].map((sound) => sound.name) };
+  return { ok: true, bank: { types, sounds } };
 }

@@ -10,5 +10,5 @@ export async function liveSounds(text: string, reverbSeconds: number): Promise<G
   const rendered = new Map<string, AudioBuffer>();
   const ctx = new OfflineAudioContext(1, 1, RENDER_RATE);
   await new Sfx(ctx, { destination: ctx.destination, reverbSeconds }).load(parsed.bank, rendered);
-  return { sounds: parsed.bank.sounds, rendered, ...(parsed.ok ? { broken: [], errors: [] } : parsed) };
+  return { ...parsed.bank, rendered, ...(parsed.ok ? { broken: [], errors: [] } : parsed) };
 }

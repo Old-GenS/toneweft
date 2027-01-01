@@ -34,6 +34,10 @@ export function equalPowerFade(from: number, to: number, start: number, seconds:
   return points;
 }
 
+/** How long a duck takes to drop, and to come back. */
+const DUCK_ATTACK = 0.08;
+const DUCK_RELEASE = 0.6;
+
 export class Fader {
   private readonly param: AudioParam;
   private points: FadePoint[];
@@ -58,5 +62,31 @@ export class Fader {
     this.param.cancelScheduledValues(now);
     this.param.setValueAtTime(this.points[0].level, now);
     for (const point of this.points.slice(1)) this.param.linearRampToValueAtTime(point.level, point.time);
+  }
+}
+
+/** Turns a gain down for a while. Ducks that overlap join up at the lower level, and never add. */
+export class Ducker {
+  private readonly fader: Fader;
+  /** Context time until which it stays down, and how far down. */
+  private until = 0;
+  private level = 1;
+
+  constructor(param: AudioParam) {
+    this.fader = new Fader(param);
+  }
+
+  duck(now: number, at: number, seconds: number, level: number): void {
+    const running = this.until > now;
+    // A duck already running holds until this one ends, so its start doesn't matter.
+    const start = running ? now : Math.max(now, at);
+    this.level = running ? Math.min(this.level, level) : level;
+    this.until = Math.max(this.until, at + seconds, start + DUCK_ATTACK);
+    this.fader.fade(now, [
+      { time: start, level: this.fader.levelAt(now) },
+      { time: start + DUCK_ATTACK, level: this.level },
+      { time: this.until, level: this.level },
+      { time: this.until + DUCK_RELEASE, level: 1 },
+    ]);
   }
 }

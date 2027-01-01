@@ -128,13 +128,13 @@ async function bakeSoundFile(page, base, { song: path, id, text, hash }) {
     if (!parsed.ok) return { error: parsed.errors.join('\\n') };
     const { channels, sounds } = await bakeSounds(parsed.bank, ${reverb}, ${mono});
     window.__wav = new Uint8Array(encodeWav(channels, 44100));
-    return { text: textHash(text), sounds, size: window.__wav.length };
+    return { text: textHash(text), types: parsed.bank.types, sounds, size: window.__wav.length };
   } catch (error) { return { error: String(error && error.stack || error) }; } })()`));
   const wav = await fetchAudio(page, baked.size);
   const file = `${id}.${format}`;
   const before = manifestFiles(readManifest(out, id));
   const bytes = saveAudio(file, wav);
-  const manifest = { format: 'toneweft-sounds', version: 1, text: baked.text, reverb, file, sounds: baked.sounds, source: hash };
+  const manifest = { format: 'toneweft-sounds', version: 2, text: baked.text, reverb, file, types: baked.types, sounds: baked.sounds, source: hash };
   save(join(out, manifestFile(id)), (partial) => writeFileSync(partial, `${JSON.stringify(manifest)}\n`));
   for (const old of before) if (old !== file && old === basename(old)) rmSync(join(out, old), { force: true });
   const memory = baked.sounds.reduce((sum, sound) => sum + sound.seconds * sound.channels * 44100 * 4, 0);

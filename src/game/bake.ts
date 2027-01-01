@@ -87,8 +87,8 @@ export async function bakeSounds(bank: SfxBank, reverbSeconds: number, mono = fa
   }
   return {
     channels,
-    sounds: placed.map(({ sound: { name, length, vary, voices, gap }, parts, start, gain }) => ({
-      name, length, vary, voices, gap, at: start / RENDER_RATE, seconds: parts[0].length / RENDER_RATE, channels: parts.length, level: 1 / gain,
+    sounds: placed.map(({ sound: { name, type, length, vary, voices, gap }, parts, start, gain }) => ({
+      name, type, length, vary, voices, gap, at: start / RENDER_RATE, seconds: parts[0].length / RENDER_RATE, channels: parts.length, level: 1 / gain,
     })),
   };
 }

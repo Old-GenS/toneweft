@@ -1,4 +1,5 @@
-import { attackTime, audibleOsc, bendRamp, driveCurve, driveMakeup, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
+import { driveMakeup, driveNode } from '../drive';
+import { attackTime, audibleOsc, bendRamp, fmIndex, pulseCoefficients, velocityFilterAmount } from './curves';
 import { midiToFreq } from '../music/pitch';
 import { kitClap, kitCowbell, kitToms, measuredPart, type MeasuredPart } from './patches';
 import type { DrumKit, Osc, SynthPatch, Wave } from './styles';
@@ -19,7 +20,6 @@ export interface VoiceKit {
   pulse12: PeriodicWave;
   pulse25: PeriodicWave;
   /** Drive curves built per amount, so a patch's curve is only made once. */
-  driveCurves: Map<number, Float32Array<ArrayBuffer>>;
   /** Rendered plucked-string buffers, keyed by sample rate, pitch, and string spec. */
   strings: Map<string, AudioBuffer>;
   /** Live voice plans for measured notes (numbers, not audio), keyed by sample rate, model, pitch
@@ -132,7 +132,6 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     noise: { white, chip, metal },
     pulse12: ctx.createPeriodicWave(first.real, first.imag),
     pulse25: ctx.createPeriodicWave(second.real, second.imag),
-    driveCurves: new Map(),
     strings: new Map(),
     measured: new Map(),
     live: [],
@@ -716,14 +715,7 @@ export function playSynth(
   let oscTarget: AudioNode = destination;
   const drive = patch.drive ?? 0;
   if (drive > 0) {
-    const shaper = ctx.createWaveShaper();
-    shaper.oversample = '2x';
-    let curve = kit.driveCurves.get(drive);
-    if (!curve) {
-      curve = driveCurve(drive);
-      kit.driveCurves.set(drive, curve);
-    }
-    shaper.curve = curve;
+    const shaper = driveNode(ctx, drive);
     shaper.connect(destination);
     collected.nodes.push(shaper);
     oscTarget = shaper;
@@ -1053,14 +1045,7 @@ export function playDrum(
   let chain: AudioNode = out;
   const drive = drums.drive ?? 0;
   if (drive > 0) {
-    const shaper = ctx.createWaveShaper();
-    shaper.oversample = '2x';
-    let curve = kit.driveCurves.get(drive);
-    if (!curve) {
-      curve = driveCurve(drive);
-      kit.driveCurves.set(drive, curve);
-    }
-    shaper.curve = curve;
+    const shaper = driveNode(ctx, drive);
     // The curve multiplies quiet input by k / tanh(k); undo that, so drive adds grit and squashes
     // the peaks of a hit without making the whole kit louder.
     const makeup = ctx.createGain();

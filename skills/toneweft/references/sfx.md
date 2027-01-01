@@ -101,8 +101,12 @@ that sounds real:
   mechanical. Keep pitch variation small (a few percent) for UI sounds.
 - Use `limit` on anything that can fire many times per frame or per input event. `voices` caps the
   number still sounding and `gap` stops the same sound from stacking.
+- In a busy game, sort the sounds into types: `type attack voices=4` caps all attacks together, `type danger duck=6`
+  turns the rest down under a warning, and `sfx slash type=attack` puts a sound in one.
 - Mix UI sounds quieter than combat sounds. `npx toneweft sfx` reports loudness so the bank can be
   matched without guessing.
 - Build stingers and pickups with `notes` and `step`; build impacts and whooshes with `noise` and a
   frequency glide.
+- Shape a sound with what instruments have: `lowpass` with `sweep` for a snap, `decay` and `sustain` for a hit over a body,
+  `drive` for grit, `fm` for metal. Most sounds need none of them.
 - A long sound (over 3 s) is flagged. Boss or ambience beds belong in music, not in one-shot SFX.
