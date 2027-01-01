@@ -190,20 +190,18 @@ try {
         return { check: 'badTimes', pass: results.every((r) => r.played === false && r.next === true), results };
       }
 
+      // A tone alone: noise is random, so its peak moves by as much as the volume does.
       async function vary() {
-        const lowCtx = new OfflineAudioContext(1, 44100, 44100);
-        const low = new Sfx(lowCtx, { destination: lowCtx.destination, random: () => 0 });
-        low.load(bank(demoText));
-        low.play('hit', { when: 0 });
-        const lowPeak = peak(await lowCtx.startRendering());
-
-        const highCtx = new OfflineAudioContext(1, 44100, 44100);
-        const high = new Sfx(highCtx, { destination: highCtx.destination, random: () => 1 });
-        high.load(bank(demoText));
-        high.play('hit', { when: 0 });
-        const highPeak = peak(await highCtx.startRendering());
-        const spread = Math.abs(highPeak - lowPeak) / Math.max(lowPeak, highPeak);
-        return { check: 'vary', pass: spread > 0.05, lowPeak, highPeak, spread };
+        const peaks = [];
+        for (const random of [0, 1]) {
+          const ctx = new OfflineAudioContext(1, 44100, 44100);
+          const sfx = new Sfx(ctx, { destination: ctx.destination, random: () => random });
+          sfx.load(bank('sfx a\\n  tone sine 440 dur=0.5 vol=0.4 hold=0.4\\n  vary vol=10\\n'));
+          sfx.play('a', { when: 0 });
+          peaks.push(peak(await ctx.startRendering()));
+        }
+        const [low, high] = peaks;
+        return { check: 'vary', pass: Math.abs(low - 0.36) < 0.002 && Math.abs(high - 0.44) < 0.002, low, high };
       }
 
       async function dispose() {
