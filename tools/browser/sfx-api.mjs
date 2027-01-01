@@ -98,7 +98,15 @@ try {
           const at = (from) => peak({ getChannelData: () => data.slice(from * 44100, (from + 0.1) * 44100) });
           results.push({ rendered, name, played, duckDb: 20 * Math.log10(at(1.3) / at(0.7)), backDb: 20 * Math.log10(at(2.3) / at(0.7)) });
         }
-        const pass = results.every((r) => r.name === 'hurt' ? r.played === true
+        // Loading the bank again, as the audition page does on every click, makes no more gains.
+        const again = new OfflineAudioContext(1, 4410, 44100);
+        const reloaded = new Sfx(again, { destination: again.destination });
+        reloaded.load(bank(text));
+        let gains = 0;
+        const make = again.createGain.bind(again);
+        again.createGain = () => { gains += 1; return make(); };
+        reloaded.load(bank(text));
+        const pass = gains === 0 && results.every((r) => r.name === 'hurt' ? r.played === true
           : String(r.played) === (r.name === 'a' ? 'true,true,false,true' : 'true') && Math.abs(r.duckDb + 12) < 0.3 && Math.abs(r.backDb) < 0.1);
         return { check: 'types', pass, results };
       }
