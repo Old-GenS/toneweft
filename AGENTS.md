@@ -357,7 +357,7 @@ command and that its example song parses.
 
 ## Testing
 
-- CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`, `npm run typecheck` and `npm run build` on every push to `main` and every pull request, and beside them the browser checks `check:sfx`, `check:game-api`, `check:game-audio`, `check:game-cpu`, `check:bake` and `check:site`, one job each. The other browser checks are run by hand. The publish workflow only runs on version tags.
+- CI (`.github/workflows/ci.yml`) runs `npm ci`, `npm test`, `npm run typecheck` and `npm run build` on every push to `main` and every pull request, and beside them the browser checks `check:sfx`, `check:game-api`, `check:game-audio`, `check:game-cpu`, `check:bake` and `check:site`, one job each. The other browser checks are run by hand. The publish workflow runs by hand on `main`, or on a version tag (Releasing, above).
 - Keep the existing pure tests passing.
 - Add tests for every new parser rule and pure audio helper.
 - Web Audio behavior needs a browser check; Vitest cannot test it.
