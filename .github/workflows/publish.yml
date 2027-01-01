@@ -28,7 +28,18 @@ jobs:
       - name: Tag matches package.json
         if: github.event_name == 'push'
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-      - run: npm publish
+      - name: Publish
+        # On npm with no release, an earlier run stopped halfway: re-run that run, which skips to the
+        # tag, at the same commit. With a release it is finished, and npm refuses it: bump the version.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          if npm view "toneweft@$V" version > /dev/null 2>&1 && ! gh release view "v$V" > /dev/null 2>&1; then
+            echo "toneweft@$V is already on npm and has no release yet; finishing it."
+          else
+            npm publish
+          fi
       - name: Tag and release this version
         # A tag pushed here with GITHUB_TOKEN does not start another workflow run, so it cannot
         # publish twice. A dispatch runs on main right after the bump merges, so that commit is the

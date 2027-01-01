@@ -64,6 +64,9 @@ export class SfxPlayer<Sound extends PlayedSound = PlayedSound> {
     this.groups = new Map([undefined, ...types].map((type) => {
       // A gain of its own only where another type can turn it down.
       if (!types.some((other) => other !== type && other.duck > 0)) return [type?.name, { type, ends: [], out: this.destination }];
+      // Loading again keeps the gain, and whatever still plays through it.
+      const kept = this.groups.get(type?.name);
+      if (kept?.ducker) return [type?.name, { ...kept, type, ends: [] }];
       const out = this.ctx.createGain();
       out.connect(this.destination);
       return [type?.name, { type, ends: [], out, ducker: new Ducker(out.gain) }];
