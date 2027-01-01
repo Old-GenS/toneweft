@@ -62,13 +62,13 @@ npm run measure -- compare <dir>       # listen: recordings vs rebuilt notes
 
 Releasing: bump `version` in `package.json` and `package-lock.json` (semver; below 1.0 an API break is
 a minor bump), commit on a `release/<version>` branch, open a PR, wait for the `test` check and
-merge it (`gh pr merge --merge --delete-branch`), then tag the merged commit
-(`git tag vX.Y.Z && git push origin vX.Y.Z`). Where tags can't be pushed (a Claude cloud session),
-ask the owner to publish a GitHub release with that new tag on `main`; it creates the tag. The
-`.github/workflows/publish.yml` workflow runs the tests and publishes to npm; npm trusts that
-workflow (trusted publishing), so no login, token or 2FA is involved. A new version shows as staged
-for about a minute before it is live. Hosts then move with
-`npm install --save-exact toneweft@<version>`.
+merge it (`gh pr merge --merge --delete-branch`). Merging is the whole job: then run the **Publish to
+npm** workflow on `main` (`gh workflow run publish.yml --ref main`, or the Actions tab). It publishes
+to npm, then creates the `vX.Y.Z` tag at that commit and a GitHub release with generated notes — so
+never tag or release by hand, and no step needs a tag push right of its own. Pushing a `vX.Y.Z` tag
+also publishes and releases (the tag must match `package.json`). npm trusts that workflow (trusted
+publishing), so no login, token or 2FA is involved. A new version shows as staged for about a minute
+before it is live. Hosts then move with `npm install --save-exact toneweft@<version>`.
 
 Before committing, run `npm test`, `npm run typecheck` and `npm run build`. For a new or changed
 song, run `npx toneweft check <song>`; for scheduler changes, run
