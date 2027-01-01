@@ -37,12 +37,7 @@ sfx click
 
 ## Ready sounds
 
-Toneweft keeps measured sounds apart from written ones, as it does with instruments:
-
-- **Written** (`starter.sfx`, `library/sounds/scifi.sfx`): a few `tone` and `noise` lines each, short, light and easy to
-  change. Start here.
-- **Measured** (`library/sounds/measured.sfx`): rebuilt from recordings, 10 to 90 lines each. They ring several times as
-  long, drown a busy fight and can't be cut down to fit one. Only for a game that sounds real, chosen on purpose.
+These are short, light and easy to change.
 
 `node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
 `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
@@ -53,28 +48,14 @@ retune it.
 `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
 `sparks`.
 
-`node_modules/toneweft/library/sounds/measured.sfx` has 32 real ones: `pistol`, `shotgun`, `rifle`, `rifle-burst`,
-`rail-gun`, `explosion`, `reload`, `sword`, `swing`, `heavy-swing`, `shield-hit`, `arrow`, `ding`, `doorbell`,
-`church-bell`, `school-bell`, `cash-register`, `knock`, `door-close`, `airlock`, `footstep`, `footstep-gravel`,
-`switch`, `camera`, `tick-tock`, `glass`, `splash`, `thunder`, `wind`, `fire-whoosh`, `ice-crack`, `rock-crumble`. Copy
-only the blocks the game needs into its own file: a game keeps every sound of its file in memory.
+Toneweft makes sounds and plays no recordings. A gunshot, a door, glass, an animal or a voice that must sound real is a
+recording: say so, and let the person bring one for the game to play itself. Otherwise write two or three lines:
 
-A sound starts to fade as soon as it has begun, so a steady car horn or siren can't be written, and neither can
-voices, animals or a crowd. Say so, and let the person bring a recording for the game to play itself.
-
-Only in a game that sounds real, take a shot, a door, glass, a step, a bell or thunder from the
-measured file, whole. In any other game write the sound in two or three lines, like the ones it has. For a game
-that sounds real:
-
-- Smaller or further away: take dB off the lowest bands, or off the highest.
-- One bang, then one smooth fall: a band that rises again later is heard as an echo.
-- More punch: raise every layer by a few dB and keep the `squash` line. More boom: a louder low `tone`.
-- A drier room: bring the last points of each band in. A bigger one: move them out.
 - A laser, a shield, an alarm: a falling or rising `tone` with `wobble=<hz>:<semitones>`. 30 to 150 Hz is rough and
   alarming, hundreds is metallic, under 10 wavers. Two or three layers, one of them low, beat one.
 - A held tone, such as a horn or a warning: `hold=<s>` keeps a layer at full level before it dies away. A bare `sawtooth`
   buzzes: `lowpass=2600>300` makes it a pluck, `lowpass=200>1300` a horn that opens.
-- A burst: `limit` and three plays 90 ms apart, or `rifle-burst`.
+- A burst: `limit` and three plays 90 ms apart.
 
 ## Workflow
 
@@ -86,8 +67,7 @@ that sounds real:
    eight rapid repeats and how many repeats the `limit` accepted. Fix every `clip` (single peak over
    −1 dBFS) and `spam-clip` (repeat peak over −1 dBFS). `hit` is the milliseconds from the start to the
    loudest 5 ms: keep it low for anything that answers the player, but a swing, thunder, wind or knocks are
-   slow on purpose. `late-strike` warns that the `band` noise comes to its full level more than 20 ms after the
-   tones do, which sounds laggy and soft: move the points of the bands earlier so both start together.
+   slow on purpose.
 5. Ask the person to audition the bank with `npx toneweft audition public`. Each `.sfx` card has a
    button per sound and a **×8** button that reports `played k/8`, so both the sound and its repeat
    limit can be judged.

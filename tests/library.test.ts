@@ -3,7 +3,7 @@ import { basename, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cueLayers, cueWarnings } from '../src/music/cue';
 import { parseSong } from '../src/music/song';
-import { isMeasuredSound, parseSfx } from '../src/sfx/parse';
+import { parseSfx } from '../src/sfx/parse';
 
 // The library's rules (library/README.md), so it stays modular as it grows.
 const root = resolve(import.meta.dirname, '..');
@@ -37,14 +37,6 @@ describe('the library', () => {
     expect(library.match(/^  limit /gm)).toHaveLength(sounds.length);
     for (const page of ['docs/sfx-format.md', 'skills/toneweft/references/sfx.md']) {
       expect(sounds.filter((name) => !read(page).includes(`\`${name}\``))).toEqual([]);
-    }
-  });
-
-  it('keeps the measured sounds in one file of their own, as the measured instruments are kept apart', () => {
-    for (const path of ['starter.sfx', ...names('library/sounds', '.sfx').map((name) => `library/sounds/${name}.sfx`)]) {
-      const parsed = parseSfx(read(path));
-      const measured = parsed.bank.sounds.filter(isMeasuredSound).map((sound) => sound.name);
-      if (!path.endsWith('/measured.sfx')) expect(measured, path).toEqual([]);
     }
   });
 

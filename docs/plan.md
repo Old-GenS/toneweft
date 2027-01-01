@@ -697,6 +697,10 @@ recordings into the `band` layer, as text, like the measured instruments. The gu
 bangs also get a low tone and `squash`. Since 2026-12-31 a layer can hold its level (`hold`) and a tone can be filtered
 (`lowpass`), so steady tones such as a car horn no longer need a recording.
 
+Removed on 2027-01-01, with the `band` layer and the tool that measured them: they rang too long for a busy game and could
+not be changed by hand. A game that wants a real sound plays a recording itself. Emberfall still has 15 such sounds in its
+own file, and must replace them before it moves past 0.18.1.
+
 ### Sound types and the rest of the controls (2026-12-31)
 
 EmberSwarm's trouble was how its sounds were used, not the sounds: each had only a limit of its own, so eleven attacks could

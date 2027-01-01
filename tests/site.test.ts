@@ -7,7 +7,7 @@ import { soundGroups, soundPicture } from '../site/sounds';
 const read = (path: string): string => readFileSync(resolve(import.meta.dirname, '..', path), 'utf8');
 
 describe('the listening page', () => {
-  it.each(['starter.sfx', 'library/sounds/measured.sfx', 'library/sounds/scifi.sfx'])('shows every sound of %s once, under a heading, with a picture', (path) => {
+  it.each(['starter.sfx', 'library/sounds/scifi.sfx'])('shows every sound of %s once, under a heading, with a picture', (path) => {
     const parsed = parseSfx(read(path));
     if (!parsed.ok) throw new Error(parsed.errors.join('; '));
     const { sounds } = parsed.bank;

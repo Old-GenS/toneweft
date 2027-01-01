@@ -1,6 +1,5 @@
 // SFX levels: parses one .sfx file, renders every sound once and a burst of eight offline, and
 // prints length, when it hits, peak, RMS loudness, burst peak and how many of the eight the limits accepted.
-// `late-strike` is a warning: a sound with tones and `band` noise whose noise hits after the tones.
 // One command: it starts its own Vite server on a free port, renders in headless Chromium, and
 // stops both when done.
 // It also holds every new or changed sound against the file's last commit (sfx-fit.mjs), and fails when one no
@@ -43,7 +42,7 @@ try {
   const base = new URL(server.url).pathname;
   const result = await browser.ev(`(async () => {
     try {
-      const { isMeasuredSound, parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
+      const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
       const { Sfx } = await import(${JSON.stringify(base + 'src/game/sfx.ts')});
       const parsed = parseSfx(${JSON.stringify(text)});
       if (!parsed.ok) return { errors: parsed.errors };
@@ -75,7 +74,6 @@ try {
         return {
           name: sound.name,
           text: layersOf(sound),
-          measured: isMeasuredSound(sound),
           ring: (once.findLastIndex((power) => power > most / 100) + 1) / 100,
           weight: 10 * Math.log10(once.reduce((sum, power) => sum + power, 0) / 100 + 1e-12),
           fill: fight.filter((power) => power > most / 16).length / fight.length,
@@ -126,8 +124,8 @@ try {
         };
       }
 
-      /** Milliseconds from the start to the loudest 5 ms, or to the first 5 ms at least \`share\` as strong. */
-      function hitOf(buffer, share = 1) {
+      /** Milliseconds from the start to the loudest 5 ms. */
+      function hitOf(buffer) {
         const data = buffer.getChannelData(0);
         const size = Math.round(RATE * 0.005);
         const step = Math.round(RATE * 0.001);
@@ -138,7 +136,7 @@ try {
           powers.push(sum);
         }
         const most = powers.reduce((a, b) => Math.max(a, b), 0);
-        return (powers.findIndex((power) => power >= most * share) * step * 1000) / RATE;
+        return (powers.findIndex((power) => power === most) * step * 1000) / RATE;
       }
 
       async function renderOnce(sound) {
@@ -153,12 +151,6 @@ try {
       for (const sound of parsed.bank.sounds) {
         const once = await renderOnce(sound);
         const single = stats(once);
-        // Apart, because loud tones hide noise that comes late. Within 3 dB (half the power) of the loudest,
-        // because noise that holds its level is loudest at a random moment.
-        const tones = sound.layers.filter((layer) => layer.kind === 'tone');
-        const bands = sound.layers.filter((layer) => layer.points);
-        const late = tones.length > 0 && bands.length > 0
-          ? hitOf(await renderOnce({ ...sound, layers: bands }), 0.5) - hitOf(await renderOnce({ ...sound, layers: tones }), 0.5) : 0;
 
         const spam = new OfflineAudioContext(1, Math.ceil((sound.length + 0.6) * RATE), RATE);
         const spamSfx = new Sfx(spam, { destination: spam.destination, random: mulberry32(1) });
@@ -170,10 +162,8 @@ try {
         const burst = stats(await spam.startRendering());
         rows.push({
           name: sound.name,
-          source: isMeasuredSound(sound) ? 'measured' : 'written',
           length: single.length,
           hit: hitOf(once),
-          late,
           peakDb: single.peakDb,
           loudnessDb: single.loudnessDb,
           spamPeakDb: burst.peakDb,
@@ -199,14 +189,13 @@ try {
         row.peakDb > -1 ? 'clip' : '',
         row.spamPeakDb > -1 ? 'spam-clip' : '',
         row.length > 3 ? 'long' : '',
-        row.late > 20 ? 'late-strike' : '',
       ].filter(Boolean).join(','),
     }));
     const db = (value) => (value <= -120 ? '-120.0' : value.toFixed(1));
-    console.log('name                 source   length   hit    peak  loudness  spam-peak  played  flags');
+    console.log('name                 length   hit    peak  loudness  spam-peak  played  flags');
     for (const row of rows) {
       console.log(
-        `${row.name.padEnd(20)} ${row.source.padEnd(8)} ${row.length.toFixed(2).padStart(6)} ${row.hit.toFixed(0).padStart(5)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
+        `${row.name.padEnd(20)} ${row.length.toFixed(2).padStart(6)} ${row.hit.toFixed(0).padStart(5)} ${db(row.peakDb).padStart(7)} ${db(row.loudnessDb).padStart(9)} ${db(row.spamPeakDb).padStart(10)} ${String(row.played).padStart(7)}  ${row.flags}`,
       );
     }
     if (rows.length > 0) {
@@ -224,7 +213,7 @@ try {
       console.log(`\nchanged since ${against ?? 'the last commit'}: ${changed.map(({ name, isNew }) => (isNew ? `${name} (new)` : name)).join(', ')}`);
       for (const { name, why } of wrong) console.log(`DOES NOT FIT  ${name}: ${why.join(', ')}`);
       for (const { name, note } of changed) if (note.length > 0) console.log(`NOTE  ${name}: ${note.join(', ')}. Hear it in the game.`);
-      if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight. Cutting a long recording short does not make it fit.');
+      if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight.');
       if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
     }
     process.exitCode = wrong.length > 0 || rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
