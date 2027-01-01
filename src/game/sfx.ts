@@ -3,7 +3,6 @@
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb. A shipped game
 // plays baked files and never downloads this: only live-sounds.ts, on demand, and the bake import it.
 import { driveMakeup, driveNode } from '../drive';
-import { BAND_Q, bandGain, bandNoise, squashed } from '../sfx/band';
 import type { Range, SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
 import { SfxPlayer, TAIL } from './sfx-player';
 
@@ -27,7 +26,6 @@ export class Sfx extends SfxPlayer<SfxSound> {
   private readonly reverbSeconds: number;
   private hall: AudioBuffer | null = null;
   private readonly noise: AudioBuffer;
-  private bandNoise: AudioBuffer | null = null;
   private bank: SfxBank | null = null;
 
   constructor(ctx: BaseAudioContext, options: SfxOptions) {
@@ -67,9 +65,7 @@ export class Sfx extends SfxPlayer<SfxSound> {
       send.connect(reverb).connect(ctx.destination);
     }
     const renderer = new Sfx(ctx, { destination: squashInto(ctx.destination, sound, 1) });
-    renderer.bandNoise = this.bandNoise;
     for (const layer of sound.layers) renderer.playLayer(layer, 0, 1, 1, send);
-    this.bandNoise = renderer.bandNoise;
     const buffer = await ctx.startRendering();
     return trimTail(ctx, buffer, wet ? UNHEARD : UNHEARD_TAIL);
   }
@@ -106,26 +102,11 @@ export class Sfx extends SfxPlayer<SfxSound> {
       source = osc;
     } else {
       const noise = ctx.createBufferSource();
-      if (layer.points) {
-        if (!this.bandNoise) {
-          const samples = bandNoise(RENDER_RATE);
-          this.bandNoise = ctx.createBuffer(1, samples.length, RENDER_RATE);
-          this.bandNoise.copyToChannel(samples, 0);
-        }
-        noise.buffer = this.bandNoise;
-        noise.playbackRate.value = pitchMul;
-      } else {
-        noise.buffer = this.noise;
-        noise.loop = true;
-      }
-      let node: AudioNode = noise;
-      // A band goes through its filter twice.
-      for (let i = layer.points ? 0 : 1; i < 2; i += 1) {
-        const filter = this.filter(layer.filter ?? 'bandpass', layer.points ? BAND_Q : layer.q, layer, pitchMul, s, swept);
-        nodes.push(node, ...this.wobble(layer, filter.detune, s, pitchMul));
-        node = node.connect(filter);
-      }
-      nodes.push(node);
+      noise.buffer = this.noise;
+      noise.loop = true;
+      const filter = this.filter(layer.filter ?? 'bandpass', layer.q, layer, pitchMul, s, swept);
+      nodes.push(noise, filter, ...this.wobble(layer, filter.detune, s, pitchMul));
+      let node: AudioNode = noise.connect(filter);
       if (layer.drive > 0) {
         // Filtered noise is quiet, and drive would make it much louder.
         const level = ctx.createGain();
@@ -139,24 +120,13 @@ export class Sfx extends SfxPlayer<SfxSound> {
 
     // The attack must end before the decay does. Web Audio sorts events by time, so a later attack
     // would play after the decay and leave the sound at full level until the source stops.
-    if (layer.points) {
-      const full = peak * bandGain(layer.from * pitchMul, RENDER_RATE);
-      gain.gain.value = 0;
-      layer.points.forEach(([at, level], i) => {
-        const value = full * 10 ** (level / 20);
-        if (i === 0) gain.gain.setValueAtTime(value, s + at);
-        else gain.gain.exponentialRampToValueAtTime(value, s + at);
-      });
-      gain.gain.linearRampToValueAtTime(0, stop);
-    } else {
-      const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
-      gain.gain.setValueAtTime(0.0001, s);
-      if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
-      else gain.gain.setValueAtTime(peak, s);
-      if (layer.decay > 0) gain.gain.exponentialRampToValueAtTime(peak * layer.sustain, s + attack + layer.decay);
-      if (layer.hold > 0) gain.gain.setValueAtTime(peak * layer.sustain, s + attack + layer.decay + layer.hold);
-      gain.gain.exponentialRampToValueAtTime(0.0001, end);
-    }
+    const attack = layer.attack < layer.dur ? layer.attack : layer.dur / 2;
+    gain.gain.setValueAtTime(0.0001, s);
+    if (attack > 0) gain.gain.linearRampToValueAtTime(peak, s + attack);
+    else gain.gain.setValueAtTime(peak, s);
+    if (layer.decay > 0) gain.gain.exponentialRampToValueAtTime(peak * layer.sustain, s + attack + layer.decay);
+    if (layer.hold > 0) gain.gain.setValueAtTime(peak * layer.sustain, s + attack + layer.decay + layer.hold);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
 
     gain.connect(out);
     if (layer.verb > 0 && reverb) {
@@ -212,8 +182,9 @@ function squashInto(destination: AudioNode, { squash }: SfxSound, volume: number
   if (squash === null) return destination;
   const { context: ctx } = destination;
   // Layers can add up past full scale, where a shaper's curve ends, so it gets a quarter of their level.
+  const ceiling = 10 ** (squash / 20);
   const shaper = ctx.createWaveShaper();
-  shaper.curve = Float32Array.from({ length: 8193 }, (_, i) => volume * squashed(i / 1024 - 4, 10 ** (squash / 20)));
+  shaper.curve = Float32Array.from({ length: 8193 }, (_, i) => volume * ceiling * Math.tanh((i / 1024 - 4) / ceiling));
   const input = ctx.createGain();
   input.gain.value = 0.25;
   input.connect(shaper).connect(destination);

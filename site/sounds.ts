@@ -30,14 +30,6 @@ export function soundPicture(sound: SfxSound): string {
   };
   const loudest = Math.max(...sound.layers.map((layer) => layer.vol));
   const strokes = sound.layers.map((layer) => {
-    if (layer.points) {
-      // A band is a ribbon, as thick as it is loud from moment to moment.
-      const edge = layer.points.map(([at, level]) => [x(at), Math.max(0, (level + 62) / 40) * 1.6]);
-      const row = y(layer.from);
-      const top = edge.map(([at, half]) => `${at.toFixed(1)} ${(row - half).toFixed(1)}`);
-      const bottom = edge.map(([at, half]) => `${at.toFixed(1)} ${(row + half).toFixed(1)}`).reverse();
-      return `<path class="band" d="M${[...top, ...bottom].join('L')}Z"/>`;
-    }
     // Every layer dies away, so each stroke is a wedge.
     const half = 0.8 + 3.4 * (layer.vol / loudest);
     const [x1, x2] = [x(layer.at), Math.max(x(layer.at + layer.dur), x(layer.at) + 4)];

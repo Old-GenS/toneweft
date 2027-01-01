@@ -82,44 +82,6 @@ samples the oscillators' first sample passed at that level: a one-sample spike, 
 some notes of every measured instrument (2026-12-11). The knock also rises over 1.5 ms, and no
 partial falls faster than `LIVE_MIN_DECAY` (40 ms).
 
-## Sound effects
-
-The same idea works for noises. `npm run measure -- effects <folder> [sound ...]` downloads the recordings listed in
-`tools/measure/effects.ts` and writes each sound's layers into its `.sfx` file, keeping its `vary` and `limit`:
-
-1. `findRings()` finds the pure tones that ring on after the strike, for a bell or a sword: pitch, level and decay.
-2. The rest goes through eighteen half-octave bands, and each band's level over time becomes a few points, placed
-   where they are most heard.
-3. The points are corrected until the sound they make measures like the recording. `src/sfx/band.ts` holds the one
-   noise and filter that both the tool and the player use, so what is fitted is what is heard.
-
-4. A gun or an explosion (`bang`) is then finished the way they are made for games, because a true copy of a
-   recording was heard as thin, and the same copy squashed as echoey and compressed:
-   - **Weight:** more level around 100 to 600 Hz and a falling low tone. The recorded pistol had 10 to 15 dB less between
-     60 and 250 Hz than gun sounds made for games.
-   - **One smooth fall:** no band may rise again after its peak, and the whole follows a set fall (`fall`). Six such game
-     sounds came back up by 0 to 4 dB after the bang; the recording's echo off its surroundings came back by 7 to 10.
-   - **A light `squash`**, 7 dB over the sound's loudness, with the fall corrected after it.
-
-A recording without the part people listen for can borrow it: `bell` rings the tones of another source over a sound, as
-the cash register does with the service bell.
-
-A sound of many small pieces (`shards`), such as breaking glass, has its short tones picked out one by one, each with its
-own moment, before the bands are measured. With the bands alone, glass was heard as noise. `pieces` lays several cuts of
-one recording over each other first: a splash with its gap closed, or one dropped stone made into a crumbling wall.
-
-It prints how far each result is from its recording: the average difference over all bands and 10 ms steps. The 25
-sounds are 2 to 5 dB off, before step 4, about like the instruments above. The hand-written ones they replaced were 7 to 21 dB off. The
-number can't tell a ring from a hiss, so listen too: `drop` stayed hand-written because bands can't make its rising
-pitch.
-
-To add one, find a recording in the public domain (CC0) with a clean start and little background, add it to the list
-with its clip number, its author and the seconds to use, and run the tool. FSD50K gives each Freesound clip's own
-licence. Prefer recordings whose uploader says how they made them.
-
-The method follows published work: [NoiseBandNet](https://arxiv.org/abs/2307.08007) rebuilds footsteps, thunder, knocking
-and metal from filtered noise bands.
-
 ## Names
 
 Until 0.4.0 the models were all called pianos, though most are not: `PianoModel`, the `piano:`
