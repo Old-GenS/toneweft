@@ -1,6 +1,6 @@
 {
   "name": "toneweft",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "A small Web Audio engine that plays plain-text music scores in the browser, for music apps, games and sound effects.",
   "license": "MIT",
   "author": "SZ",
@@ -67,7 +67,7 @@
     "check:site": "node tools/browser/site.mjs",
     "check:songs": "npm run -s build:cli && node bin/toneweft.mjs check examples",
     "render": "node tools/browser/render.mjs",
-    "check:sfx": "node tools/browser/sfx-api.mjs",
+    "check:sfx": "node tools/browser/sfx-api.mjs && node tools/browser/sfx-levels.mjs examples/demo.sfx",
     "sfx": "node tools/browser/sfx-levels.mjs",
     "bake": "node tools/browser/bake-files.mjs",
     "song-levels": "node tools/browser/song-levels.mjs",
