@@ -51,13 +51,15 @@ try {
       const RATE = 44100;
       // Only the sounds that differ are held against each other; the rest give the game's usual length.
       const kWeighting = ${kWeighting.toString()};
+      // Each sound is measured by itself, so its type's rules are left out.
+      const alone = (sound) => ({ types: [], sounds: [{ ...sound, type: undefined }] });
       const layersOf = (sound) => JSON.stringify([sound.layers, sound.squash, sound.vary, sound.voices, sound.gap]);
       async function heard(sound, plays, seconds) {
         const ctx = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
         const { input, output } = kWeighting(ctx);
         output.connect(ctx.destination);
         const sfx = new Sfx(ctx, { destination: input, random: () => 0.5 });
-        await sfx.load({ sounds: [sound] });
+        await sfx.load(alone(sound));
         plays.forEach((when) => sfx.play(sound.name, { when }));
         const data = (await ctx.startRendering()).getChannelData(0);
         // The power of each 50 ms, every 10 ms.
@@ -142,7 +144,7 @@ try {
       async function renderOnce(sound) {
         const ctx = new OfflineAudioContext(1, Math.ceil((sound.length + 0.5) * RATE), RATE);
         const sfx = new Sfx(ctx, { destination: ctx.destination, random: () => 0.5 });
-        await sfx.load({ sounds: [sound] });
+        await sfx.load(alone(sound));
         sfx.play(sound.name, { when: 0 });
         return ctx.startRendering();
       }
@@ -160,7 +162,7 @@ try {
 
         const spam = new OfflineAudioContext(1, Math.ceil((sound.length + 0.6) * RATE), RATE);
         const spamSfx = new Sfx(spam, { destination: spam.destination, random: mulberry32(1) });
-        await spamSfx.load({ sounds: [sound] });
+        await spamSfx.load(alone(sound));
         let played = 0;
         for (let i = 0; i < 8; i += 1) {
           if (spamSfx.play(sound.name, { when: i * 0.012 })) played += 1;
