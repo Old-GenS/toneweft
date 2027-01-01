@@ -1,6 +1,8 @@
-# Publishes the package to npm when a version tag (v0.1.2, ...) is pushed, or by hand from
-# the Actions tab when a tag's run was missed: npm refuses a version it already has. npm trusts this workflow
-# (trusted publishing), so no token, login or 2FA is needed.
+# Publishes the package to npm when a version tag (v0.1.2, ...) is pushed, or by hand
+# (workflow_dispatch) on main after the version-bump PR is merged. Either way it publishes, then
+# makes sure the version has its vX.Y.Z tag and GitHub release: a dispatch is the usual path, and
+# the tag happens here so it cannot be forgotten. npm trusts this workflow (trusted publishing), so
+# no token, login or 2FA is needed.
 name: Publish to npm
 
 on:
@@ -9,8 +11,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  id-token: write
+  contents: write # the tag and the GitHub release
+  id-token: write # npm trusted publishing
 
 jobs:
   publish:
@@ -27,3 +29,18 @@ jobs:
         if: github.event_name == 'push'
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm publish
+      - name: Tag and release this version
+        # A tag pushed here with GITHUB_TOKEN does not start another workflow run, so it cannot
+        # publish twice. A dispatch runs on main right after the bump merges, so that commit is the
+        # one tagged. On a tag push the tag already exists and only the release is made.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$V" > /dev/null 2>&1; then
+            git tag "$V" "$GITHUB_SHA"
+            git push origin "refs/tags/$V"
+          fi
+          if ! gh release view "$V" > /dev/null 2>&1; then
+            gh release create "$V" --verify-tag --title "$V" --generate-notes
+          fi
