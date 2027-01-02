@@ -3,31 +3,23 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { flagsOf, misfits, soundsBefore } from '../tools/browser/sfx-fit.mjs';
+import { flagsOf, differences, soundsBefore } from '../tools/browser/sfx-fit.mjs';
 
 const row = (name, ring, weight, fill, text = '') => ({ name, ring, weight, fill, text });
 // EmberSwarm's own numbers, 2026-12-30: the sounds it had, and the realistic ones that ruined it.
 const game = [row('explode', 0.1, -35, 0.1), row('boss', 0.4, -30, 0.32), row('hit', 0.06, -41, 0.05), row('kill', 0.1, -43, 0.05)];
 
-describe('sounds that do not fit the game', () => {
-  it('refuses the realistic replacements, though they were no louder', () => {
-    const found = misfits(game, [row('explode', 0.27, -37, 0.2, 'new'), row('boss', 2.15, -25, 0.7, 'new'), ...game.slice(2)]);
-    expect(found.map(({ name, why }) => [name, why.length > 0])).toEqual([['explode', true], ['boss', true]]);
-    expect(found[0].why[0]).toBe('rings 2.7x as long (0.10 s to 0.27 s)');
+describe('how a changed sound differs', () => {
+  it('says so in numbers, with no verdict', () => {
+    const found = differences(game, [row('explode', 0.27, -37, 0.2, 'new'), row('boss', 2.15, -25, 0.7, 'new'), ...game.slice(2)]);
+    expect(found.map(({ name }) => name)).toEqual(['explode', 'boss']);
+    expect(found[0]).toEqual({ name: 'explode', isNew: false, note: ['rings 2.7x as long (0.10 s to 0.27 s)'] });
+    expect(found[1].note).toHaveLength(3);
   });
 
-  it('passes the calmer sounds the game kept, and says nothing about the ones left alone', () => {
-    expect(misfits(game, [...game.slice(0, 2), row('hit', 0.06, -46, 0.05, 'new'), row('kill', 0.07, -47, 0.05, 'new')]))
-      .toEqual([{ name: 'hit', isNew: false, why: [], note: [] }, { name: 'kill', isNew: false, why: [], note: [] }]);
-  });
-
-  it('holds a new sound against the length the game is used to, as a note only', () => {
-    const found = misfits(game, [...game, row('fire-whoosh', 0.7, -30, 0.5, 'new'), row('zap', 0.12, -40, 0.1, 'new')]);
-    expect(found.map(({ name, isNew, why, note }) => [name, isNew, why.length, note.length])).toEqual([['fire-whoosh', true, 0, 1], ['zap', true, 0, 0]]);
-  });
-
-  it('has nothing to say about the first sounds of a new game', () => {
-    expect(misfits([], [row('hit', 3, -10, 1, 'new')])).toEqual([{ name: 'hit', isNew: true, why: [], note: [] }]);
+  it('says nothing about the sounds left alone, or the first ones of a new game', () => {
+    expect(differences(game, game)).toEqual([]);
+    expect(differences([], [row('hit', 3, -10, 1, 'new')])).toEqual([{ name: 'hit', isNew: true, note: [] }]);
   });
 
   it('compares with the last commit unless told otherwise, and with nothing outside git', () => {
@@ -52,7 +44,7 @@ describe('sounds that do not fit the game', () => {
 
 describe('flagsOf', () => {
   it('flags a sound effect nobody can hear', () => {
-    const fine = { peakDb: -15, spamPeakDb: -14, length: 0.1, loudnessDb: -29 };
+    const fine = { peakDb: -15, spamPeakDb: -14, loudnessDb: -29 };
     expect(flagsOf(fine)).toEqual([]);
     expect(flagsOf({ ...fine, peakDb: -66, loudnessDb: -120 })).toEqual(['silent']);
   });

@@ -137,19 +137,8 @@ For tests: `playing` is `{ theme, source }`, with `source` `'live'` or `'files'`
 `musicWanted`, `state`, `ready` and `counts` (plays of each sound) read the rest, and `ctx`, `musicBus` and
 `sfxBus` are there to meter.
 
-While you work, a song plays live: 14 to 26% of a core on your machine, at the volume of its last bake. What ships is a file, at
-under 1%. The limits below are for what ships, and never touch what you hear while you write.
-
-`bake` has two modes, and each limit belongs to one of them:
-
-| | `--quality game`, the default | `--quality full` |
-| --- | --- | --- |
-| For | a light game on any phone | the best sound, whatever it costs |
-| MP3, `--bitrate` | 96 kbps | 256 kbps |
-| Memory a song may take, `--max-mb` | 50 MB | no limit |
-| Sounds at once in the render, `--max-sources` | 200 | no limit |
-
-Change any one with its own option, and give `--check` the same ones.
+While you work, a song plays live, at the volume of its last bake: 14 to 26% of a core on your machine. What ships is a file, at under 1%.
+`--quality full` saves better files (256 kbps, as long as you like) than `light`, the default (96 kbps, up to 50 MB of memory a song).
 
 More `bake` options: `--mono` halves the memory, `--max-mb <n>` changes the 50 MB limit for a song,
 `--bitrate <kbps>` (32 to 320, default 96), `--style <id>`, `--out <dir>` for another folder (copy the `.song`

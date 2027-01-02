@@ -98,16 +98,16 @@ parser as songs. A glide's end frequency is also range-checked.
 
 | Option | Applies to | Default | Range |
 | --- | --- | --- | --- |
-| `dur` | all layers | required | greater than 0 and at most 5 seconds |
+| `dur` | all layers | required | greater than 0 and at most 30 seconds |
 | `vol` | all layers | required | greater than 0 and at most 1 |
-| `at` | all layers | `0` | 0 to 5 seconds |
+| `at` | all layers | `0` | 0 to 30 seconds |
 | `attack` | all layers | `0.01` for `tone`/`notes`, `0` for `noise` | 0 to 1 second |
 | `verb` | all layers | `0` | 0 to 1 |
-| `decay`, `sustain` | all layers | no fall | up to 5 seconds, and more than 0 up to 1; used together |
-| `hold` | all layers | `0` | 0 to 5 seconds; `attack` + `decay` + `hold` must be shorter than `dur` |
+| `decay`, `sustain` | all layers | no fall | up to 30 seconds, and more than 0 up to 1; used together |
+| `hold` | all layers | `0` | 0 to 30 seconds; `attack` + `decay` + `hold` must be shorter than `dur` |
 | `lowpass` | `tone`, `notes` | no filter | `<freq>[><freq>]`, 20 to 20000 Hz |
 | `q` | `noise`; `tone` and `notes` with `lowpass` | `1` | 0.0001 to 30 |
-| `sweep` | `noise`; `tone` and `notes` with `lowpass` | the whole `dur` | up to 5 seconds |
+| `sweep` | `noise`; `tone` and `notes` with `lowpass` | the whole `dur` | up to 30 seconds |
 | `drive` | all layers | `0` | 0 to 1 |
 | `fm` | `tone`, `notes` | none | `<ratio>:<index>[><index>]`, 0.05 to 20 and up to 20 |
 | `step` | `notes` | `0` | 0 to 2 seconds |
@@ -210,15 +210,10 @@ filter; its cutoff is set to `from` and, if different, ramps exponentially to `m
 When `verb > 0`, the layer also rings in a hall, at that level. `GameAudio` sets the hall's length with
 `reverbSeconds`.
 
-## Does it fit the game?
+## How a sound changed
 
-`npx toneweft sfx <file.sfx>` holds every new or changed sound against the file's last git commit, and fails with
-`DOES NOT FIT` when one rings much longer, is much heavier, or never stops in a busy fight. A new
-sound only gets a `NOTE`, if it is long. `--against <commit | file.sfx>` compares with something else, such as `main`.
-
-It can't tell whether a sound is good. It catches the ones that are out of place before anyone has to listen: realistic
-sounds can be no louder than the short ones they replace and still drown a fight, because they ring several times as long.
-So change one sound at a time, and hear it in the game.
+`npx toneweft sfx <file.sfx>` says how each new or changed sound differs from the file's last git commit, or from `--against <commit | file>`:
+how much longer it rings, how much heavier it is, and how much of a busy fight it fills. They are numbers, not a verdict.
 
 ## Ready sounds
 

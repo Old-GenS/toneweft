@@ -7,6 +7,33 @@ playlist, jukebox and authoring tools are intentionally not part of this project
 Repository: https://github.com/Old-GenS/toneweft
 Local checkout: `/home/sz/code/toneweft`
 
+## The design
+
+The owner agreed this on 2027-01-02. Judge every change by it, and ask before departing from it.
+
+```text
+Toneweft
+├── Music    songs: the format, instruments, song tools, the song check
+├── SFX      sound effects: the format, the sound maker, repeat limits
+└── Shared   the plumbing: playing, saving to files, volume
+```
+
+1. **The split is what you make, not who uses it.** A game and a music app can use all of both. Music never follows SFX's habits or
+   limits, nor SFX music's.
+2. **Making and shipping are two stages.** While it is made, sound plays live from its text, so a change is heard at once. What ships is
+   an audio file, which costs the player's device almost nothing. Never judge one stage by the other's numbers.
+3. **Quality is a choice when saving**: `bake --quality light` or `full`, for any song.
+4. **The engine plays what was written, and has no opinion on it.** The limit is what it can play. What it can't is a clear error; what a
+   song needs and it lacks is a feature to add. What is good is for the person listening.
+5. **A tool fails only on what is broken**: a mistake in a file, a click, distortion, a gap in a loop, a late note. Music theory may be
+   mentioned once. Every other number is for whoever asks, and is never something to fix.
+6. **A limit protects something, and sits where that is.** 200 synth sources at once: live playback, so a phone doesn't crackle. 50 MB a
+   song: `light` files, so a phone's memory lasts. Repeat limits: SFX, so a crowd of hits stays clear. A limit that protects nothing goes.
+7. **One copy of everything.** The apps import it and keep none of their own.
+8. **Nothing is removed in silence.** Before replacing something, list what it did. What the new one doesn't do goes first in the pull
+   request, in plain words, with any test that goes along, and the owner agrees before it merges.
+9. **The owner's approved sounds stay** until the owner picks another by ear.
+
 ## Read before changing
 
 1. [README.md](README.md) — what it is and how to run it.
@@ -128,79 +155,21 @@ Toneweft does **not** own:
 
 Do not copy the radio UI, `src/songs`, `src/pwa` or `src/music/library.ts` into this repo.
 
-## Every tool on both sides
+## Working on it
 
-Music apps and games are one engine with one set of tools, and both get all of them: writing a song
-(`toneweft/compose`), checking it, and matching its loudness (`song-levels` for a music app, `bake` for a game). A tool
-neither side ships to a player costs a game nothing, so "too heavy for games" is no reason to keep one from them.
-
-Each tool has one copy, here. An app imports it and deletes its own. `toneweft/compose` runs while a song is made,
-`toneweft/game` is all a game ships, and `toneweft` is the engine a music app plays with.
-
-Before replacing or rewriting anything, list what the old one did, and check the new one against the list. What it no
-longer does goes first in the pull request, in plain words, and so does every test that goes with it. Delete a test only
-with the behaviour it checks, and only once the owner has agreed to lose that behaviour. A song that plays, at the right
-volume, from its first second, always outranks speed and size.
-
-## One way to do each thing
-
-A new feature replaces or extends what is there; it never sits next to it. Before adding one, find what
-already does part of the job, and change that. If the new way is better, delete the old one in the same
-pull request, with its docs and tests. No second player, mixer, crossfade, option or command for a job that
-has one, and no public export "in case": what an app can't use stays private.
-
-If something turns out wrong, take it out and put the old one back. Never add a setting, limit or check to manage a
-mistake. A new control is optional: simple files stay simple, and every existing one sounds exactly as before.
-
-For checking a song that one way is `toneweft check <song>`: a new check adds an entry to its list, with the
-edit to try, and never a command. Measure it on finished songs first; if good songs get it too, leave it out.
-
-For games that one way is `GameAudio`:
-
-- `toneweft/game` exports `GameAudio` and nothing else, without the `.sfx` parser or
-  the sound maker, which `src/game/live-sounds.ts` loads while sounds are not baked. `tests/game-bundle.test.mjs`
-  holds it to that.
-- Only `src/game/live-song.ts`, loaded on demand, and `src/game/bake.ts`, run by the command, may import from
-  `src/audio/`. Anything else would put the synth in every player's download.
-- A song behaves the same live and baked. Both implement `GameSong` (`src/game/song.ts`), `GameAudio` knows
-  nothing else about them, and `check:game-audio` runs every step on both.
-- `check:game-cpu` and `check:game-audio` print what a shipped game costs and how loud it is.
-- A baked song takes at most 50 MB of the player's memory unless its author raises `--max-mb`.
-- A mistake in a game's code or files gives a message that says what to do, once, and never an exception.
-- [docs/games.md](docs/games.md) is the only guide to it, and stays one page.
-- New sounds match the game's own, and change one at a time. The owner hears each in the game before it goes live: no
-  tool can say a sound is good.
-
-## Two kinds of limit
-
-Making a game and shipping it are two stages with two sets of numbers. While it is made, songs play live on the developer's machine:
-`song-cpu` measures that, and only the live source cap applies. What ships is a file on a player's device: `check:game-cpu`, memory and
-download measure that. Never judge one stage by the other's numbers.
-
-A limit belongs to a mode. `bake --quality game` is light on the player's device and has limits for that; `--quality full` is for the
-best sound and has none; a developer can tune each. Live playback keeps to 200 sources unless the app sets `maxSources`. Never
-let one mode's limit reach the other. These modes existed from 2026-12-05 until the rewrite of 2026-12-26 dropped them, and every
-limit then hit everything.
-
-Some protect the player, on purpose, and stay, with their tests: at most 200 synth sources at once in live playback, at most 50 MB for
-a baked song, the repeat limits on sounds, the check that a changed sound fits the game, and `check:game-cpu`. Without them
-a phone lags or crackles, or a fight turns to mush. Changing one is the owner's call.
-
-The rest are numbers to know, not walls: download size, a song's length, a tenth of a percent of CPU. Never cut a feature, or change
-how anything sounds, to get under one. Ship what sounds right, say what it costs, and make it lighter later if it needs it.
-
-## One copy of everything
-
-Music and sound effects are one engine with one set of building blocks: oscillators, noise, envelope, filter, drive,
-pitch movement and sends. Before adding anything to one side, look for it on the other, and share it; never write it a
-second time. Code both need goes in a small file outside `src/audio/`, which `toneweft/game` can't import. The pull
-request says what was found and reused, or why nothing could be.
-
-Toneweft holds the only copy of anything an app needs for parsing, writing, playing, measuring or
-checking music and sound. When an app needs something Toneweft lacks and a second app could use it,
-add it here and import it; never paste code between the repos. `toneweft copies <dir...>` finds pasted
-code, and each app runs it in its tests. It misses code that does the same job in different words, so
-when reviewing an app, ask of each music or audio function whether it belongs here.
+- Extend what is there before adding beside it. If the new way is better, the old one goes in the same pull request, with its docs and
+  tests. No public export "in case".
+- If a change turns out wrong, take it out and put the old one back, rather than adding a setting to manage it.
+- Code that both Music and SFX need sits in a small file outside `src/audio/`, which `toneweft/game` can't import. Share plumbing where it is
+  the same job; don't make one side work like the other for the sake of it.
+- `toneweft copies <dir...>` finds code pasted from here into an app, and each app runs it in its tests.
+- In a game, `GameAudio` from `toneweft/game` plays everything. Only `src/game/live-song.ts`, loaded on demand, and `src/game/bake.ts`, run by
+  the command, import from `src/audio/`: anything else would put the synth in every player's download.
+- A song plays the same live and from its files. `GameSong` (`src/game/song.ts`) is all `GameAudio` knows about either, and
+  `check:game-audio` runs every step on both, listening to what reaches the speakers.
+- A mistake in a game's code or files gives one message that says what to do, never an exception.
+- [docs/games.md](docs/games.md) is the guide for games, and [docs/composing.md](docs/composing.md) what the radio's songs taught. They are
+  help, not rules.
 
 ## Current state
 
@@ -291,7 +260,6 @@ command and that its example song parses.
 - If adding a game-specific style, prefer external style registration. If you add it to the core,
   document why it is generally useful.
 - Test style role maps and instrument ids with `tests/styles.test.ts` and `tests/instruments.test.ts`.
-- Do not make every song/style use the same favourite lead or kit.
 - Measured instruments (`grand-piano`, the mallets, `nylon-guitar`, `concert-harp`, `fm-bells`,
   `pizzicato`, `string-bass`, the steel, clean and distorted guitars, `pick-bass`, `fm-rhodes`,
   `music-box`, `celesta`; the `measured:` field in a patch, `src/audio/measured.ts`) are synthesized from tables of measured numbers,

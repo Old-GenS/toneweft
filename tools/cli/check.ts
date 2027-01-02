@@ -1,20 +1,18 @@
-// `toneweft check`. For a folder: a line for every song, with its length, clashes (a long note a
-// semitone from the pad or bass under it) and off-chord notes. For one song: that line, the song's shape
-// and levels, and a list of what to fix with the edit to try. What it finds is a report, not a failure;
-// parse errors fail.
+// `toneweft check`. It says what is broken, and what music theory would question in case it wasn't meant. It has no
+// opinion on the music. --detail adds the numbers: loudness, density, rests, how the tune moves.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { parseSfx } from '../../src/sfx/parse';
-import { cueLine, cueProblems } from '../check/cue';
+import { cueLine } from '../check/cue';
 import { analyzeSong } from '../check/analyze';
 import type { SongAnalysis } from '../check/analyze';
-import { silenceProblems } from '../check/heard';
-import { energyTable, levelProblems, levelTable, readExceptions } from '../check/levels';
+import { silences } from '../check/heard';
+import { energyTable, levelTable } from '../check/levels';
 import type { MeasuredSong } from '../check/levels';
 import { noteProblems } from '../check/notes';
-import { partProblems, partTable } from '../check/stats';
+import { partTable } from '../check/stats';
 import { resolvePatch, STYLE_DEFS, withBankInstruments } from '../../src/audio/styles';
-import type { CueLimits } from '../../src/music/cue';
+import { cueWarnings } from '../../src/music/cue';
 import type { StyleId } from '../../src/music/roles';
 import type { Song } from '../../src/music/song';
 
@@ -34,9 +32,6 @@ function siblingRow(file: string, song: Song, mins: string): string {
   const parts = [...new Set(tracks.map(patch))].join(', ');
   return `${file.padEnd(30)} ${song.meta.key.padEnd(5)} ${`${song.meta.tempo} BPM`.padEnd(8)} ${String(song.bars.length).padStart(4)}  ${mins.padStart(5)}  kit: ${first('drums').padEnd(18)}  bass: ${first('bass').padEnd(18)}  lead: ${first('lead').padEnd(18)}  parts: ${parts}${song.meta.hidden ? '  hidden' : ''}`;
 }
-
-/** Silence in a song, but for the bars that `# balance-ok song:` explains. */
-const silences = (song: Song, text: string) => silenceProblems(song, (from, to) => readExceptions(text)('song', from, to) !== null);
 
 const minutes = (seconds: number): string => {
   const total = Math.round(seconds);
@@ -64,10 +59,13 @@ export interface SongCheckOptions {
   /** The styles to check it in; null is its own. */
   styles?: (StyleId | null)[];
   detail?: boolean;
-  limits?: Partial<CueLimits>;
 }
 
-/** Checks one song: how it is shaped, how its parts balance, and what to fix. */
+/**
+ * Checks one song. What is broken fails: it can't play as written. Clashes and notes outside the chord are music
+ * theory, so they are said once, in case they weren't meant. The rest, such as how loud each part is, where nothing
+ * plays and how the tune moves, are numbers for whoever asks (`detail`). The song is the composer's.
+ */
 export async function checkSong(target: string, options: SongCheckOptions): Promise<CheckResult> {
   const path = resolve(target);
   if (!existsSync(path)) return { code: 1, output: `no song at ${path}` };
@@ -77,37 +75,30 @@ export async function checkSong(target: string, options: SongCheckOptions): Prom
   const song = result.song;
   const cue = cueLine(song);
   const lines = [songLine(basename(path), song, result), ...(cue ? [cue] : [])];
-  const problems = [
-    ...(result.chordError ? [{ what: result.chordError, fix: 'Correct the # chords: line.' }] : []),
-    ...silences(song, text), ...noteProblems(result.findings), ...cueProblems(song, options.limits).filter(({ what }) => what.includes('past the loop end')), ...partProblems(song),
+  const broken = [
+    ...(result.chordError ? [result.chordError] : []),
+    ...song.tracks.filter((track) => track.notes.length === 0).map((track) => `${track.id} has no notes`),
+    ...cueWarnings(song).filter((what) => what.includes('past the loop end')),
   ];
-  if (options.detail) lines.push('', ...partTable(song), ...result.details, ...result.unusedOk.map((unused) => `  ${unused}`));
-
-  const explained: string[] = [];
-  for (const measured of await options.measure(text, { styles: options.styles ?? [null] })) {
-    const report = levelProblems(measured, text);
-    const inStyle = measured.style === song.meta.style ? '' : `in ${measured.style}, `;
-    problems.push(...report.problems.map(({ what, fix }) => ({ what: inStyle + what, fix })));
-    explained.push(...report.explained.map((what) => inStyle + what));
-    lines.push('', ...energyTable(song, measured), '', ...levelTable(measured));
+  const theory = noteProblems(result.findings);
+  if (options.detail) {
+    lines.push('', ...partTable(song), ...result.details, ...result.unusedOk.map((unused) => `  ${unused}`));
+    const rests = silences(song);
+    if (rests.length > 0) lines.push('', 'Where nothing plays:', ...rests.map((rest) => `  ${rest}`));
+    for (const measured of await options.measure(text, { styles: options.styles ?? [null] })) {
+      lines.push('', ...energyTable(song, measured), '', ...levelTable(measured));
+    }
   }
-  if (!song.tracks.some((track) => track.role === 'lead')) {
-    lines.push('', 'No track has role=lead, so the parts were not compared: read the levels yourself.');
-  }
-  if (explained.length > 0) lines.push('', 'Explained in the song (# balance-ok):', ...explained.map((what) => `  ${what}`));
-  const lengths = cueProblems(song, options.limits).filter(({ what }) => !what.includes('past the loop end'));
-  if (lengths.length > 0) lines.push('', 'Worth knowing, nothing to fix: memory in a game grows with length.', ...lengths.map(({ what }) => `  ${what}`));
-  lines.push('', ...(problems.length === 0
-    ? ['Nothing to fix. Ask a person to listen: this check reads the song, it does not hear it.']
-    : [`To fix (${problems.length}), then check again:`,
-      ...problems.map(({ what, fix }, i) => `${String(i + 1).padStart(3)}. ${what}\n     ${fix}`)]));
-  return { code: result.chordError ? 1 : 0, output: lines.join('\n') };
+  if (broken.length > 0) lines.push('', 'Broken:', ...broken.map((what) => `  ${what}`));
+  if (theory.length > 0) lines.push('', "In case these weren't meant:", ...theory.map((what) => `  ${what}`));
+  if (broken.length === 0) lines.push('', 'It plays as written. Whether it is good is for someone to hear.');
+  return { code: broken.length > 0 ? 1 : 0, output: lines.join('\n') };
 }
 
 /** Checks a folder: every `*.song` and `*.sfx` directly in it, sorted. Or one `.sfx` file. */
 export function runCheck(
   target: string,
-  options: { detail?: boolean; limits?: Partial<CueLimits>; siblings?: StyleId } = {},
+  options: { detail?: boolean; siblings?: StyleId } = {},
 ): CheckResult {
   const path = resolve(target);
   const lines: string[] = [];
@@ -145,7 +136,6 @@ export function runCheck(
     lines.push(songLine(file, song, result));
     const cue = cueLine(song);
     if (cue) lines.push(cue);
-    lines.push(...[...silences(song, text), ...cueProblems(song, options.limits)].map(({ what }) => `  note: ${what}`));
     if (options.detail) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);

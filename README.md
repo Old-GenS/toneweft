@@ -44,11 +44,10 @@ from the current directory, so these examples work from a game repository:
 
 ```bash
 npx toneweft check music/theme.song
-npx toneweft check music/theme.song --style lofi
+npx toneweft check music/theme.song --detail --style lofi
 npx toneweft check music
 npx toneweft check music --detail
 npx toneweft check music --siblings techno
-npx toneweft check music --max-loop-seconds=45
 npx toneweft render music/theme.song --out theme.mp3
 npx toneweft sfx music/hit.sfx
 npx toneweft audition music
@@ -65,20 +64,16 @@ npx toneweft scripts tools/songs                                 # song scripts 
 npx toneweft copies src tools
 ```
 
-- `check <song>` tells you everything about one song. It prints the length and note clashes, how much
-  plays and how loud in each section with and without each layer, how loud every part plays, and then one
-  list of what to fix, each with the edit to try. It renders the song in headless Chromium (about 15 seconds
-  for a game song), so it needs `vite`. `--style <id|all>` checks it in another style, and `--detail` adds
-  each part's density, range, velocities, different bars and load, how the lead moves, and every clash and off-chord note.
+- `check <song>` says what is broken, and lists notes that music theory would question in case one was a slip. It has no opinion on
+  the music. `--detail` adds numbers for when you wonder: how loud each part plays in each section, with and without each layer, its density
+  and range, where nothing plays and how the tune moves. That renders the song in headless Chromium (about 15 seconds), so it needs `vite`;
+  `--style <id|all>` does it in another style.
 - `check <dir|sfx>` is the quick look at a folder: a line for every `.song` and `.sfx` directly in it, or one
   sfx file, with each song's length, clashes and off-chord count and each sfx file's sound count. `--detail`
   lists the notes, and `--siblings <style>` lists each song in that style with its key, tempo, length and
   instruments, so a new song can avoid the same lineup.
-- Both forms fail only on a parse error, a chord line they can't read, or a folder with nothing in it: the rest is advice. A song with a
-  `loop:` header also gets a `cue:` line (intro, loop and ending seconds, layers, and the memory it takes in a
-  game once baked) and a warning for each length limit it breaks. The limits default to a 60 s loop, a 15 s
-  intro and ending and a 90 s song, and `--max-loop-seconds=N`, `--max-intro-seconds=N`,
-  `--max-ending-seconds=N` and `--max-song-seconds=N` change them.
+- It fails only on what is broken: a parse error, a chord line it can't read, a track with no notes, a note that rings past the loop's
+  end, or a folder with nothing in it. A song with a `loop:` header also gets a `cue:` line with its length and the memory it takes in a game.
 - `render <song> [--out <file>] [--style <id>] [--target <lufs>]` saves a song as an audio file, for
   sharing or using outside a Toneweft app. It renders in headless Chromium at 44.1 kHz stereo through
   the default master, sets the level to -14 LUFS (or `--target`), and writes a tagged 192 kbit/s

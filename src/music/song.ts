@@ -1,6 +1,6 @@
 import { parsePitch } from './pitch';
-import { DRUMS, isRole, isStyle, ROLE_RANGES } from './roles';
-import type { PitchedRole, Role, StyleId } from './roles';
+import { DRUMS, isRole, isStyle, PLAYABLE } from './roles';
+import type { Role, StyleId } from './roles';
 
 export const TICKS_PER_QUARTER = 960;
 export const TICKS_PER_WHOLE = 3840;
@@ -1188,12 +1188,11 @@ export function parseSong(text: string): ParseResult {
         }
 
         if (raw.role !== 'drums') {
-          const range = ROLE_RANGES[raw.role as PitchedRole];
-          const offender = pitches.find((pitch) => pitch < range[0] || pitch > range[1]);
+          const offender = pitches.find((pitch) => pitch < PLAYABLE[0] || pitch > PLAYABLE[1]);
           if (offender !== undefined) {
             err(
               token.line,
-              `${offender} out of range for ${raw.role} (${range[0]}-${range[1]})`,
+              `${offender} out of range: the instruments play A0 to C8 (21-108)`,
             );
           }
         }

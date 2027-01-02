@@ -3,13 +3,9 @@ export type StyleId = (typeof STYLES)[number];
 
 export const ROLES = ['lead', 'lead2', 'counter', 'pad', 'chords', 'bass', 'arp', 'drums'] as const;
 export type Role = (typeof ROLES)[number];
-export type PitchedRole = Exclude<Role, 'drums'>;
 
-/** Inclusive MIDI note range allowed for each pitched role. */
-export const ROLE_RANGES: Record<PitchedRole, readonly [number, number]> = {
-  lead: [48, 96], lead2: [48, 96], counter: [41, 91], pad: [36, 84],
-  chords: [36, 84], bass: [24, 60], arp: [36, 96],
-};
+/** The MIDI notes the instruments play, A0 to C8, for every pitched part. */
+export const PLAYABLE: readonly [number, number] = [21, 108];
 
 /** Drum names used in `drums` tracks, mapped to General MIDI percussion numbers. */
 export const DRUMS: Record<string, number> = {

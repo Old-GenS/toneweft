@@ -26,7 +26,7 @@ try {
 } catch (error) {
   fail(error.message, 2);
 }
-const { format, bitrate, maxMb, reverb, style, mono, loudness, maxSources } = options;
+const { format, bitrate, maxMb, reverb, style, mono, loudness } = options;
 const out = options.out ?? (statSync(options.target).isDirectory() ? options.target : dirname(options.target));
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
@@ -75,7 +75,7 @@ function bakeInPage(page, base, text) {
     if (memory > ${maxMb}) return { error: 'would take ' + memory.toFixed(0) + ' MB of memory in the game, over the limit of ${maxMb} MB. '
       + 'Loop fewer bars (its loop: header)' + (${!mono} ? ', or bake with --mono for ' + mb(1).toFixed(0) + ' MB' : '') + '. --max-mb raises the limit.' };
     const warnings = [];
-    const cue = await bakeCue(parsed.song, ${JSON.stringify({ mono, ...(Number.isFinite(maxSources) ? { maxSources } : {}), ...(style ? { style } : {}) })});
+    const cue = await bakeCue(parsed.song, ${JSON.stringify({ mono, ...(style ? { style } : {}) })});
     const parts = Object.entries({ intro: cue.intro, loop: cue.loop }).filter(([, part]) => part);
     let peak = 0;
     for (const [, part] of parts) for (const stem of Object.values(part.stems)) {

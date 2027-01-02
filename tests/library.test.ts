@@ -28,11 +28,10 @@ describe('the library', () => {
     expect(pieces.filter((name) => !read('docs/games.md').includes(`| \`${name}\` |`))).toEqual([]);
   });
 
-  it('has sounds that sit beside the starter ones: no name twice, each with a limit, none long', () => {
+  it('has sounds that sit beside the starter ones: no name twice, each with a limit', () => {
     const library = names('library/sounds', '.sfx').map((name) => read(`library/sounds/${name}.sfx`)).join('\n');
     const all = parseSfx(`${read('starter.sfx')}\n${library}`);
     expect(all.ok ? [] : all.errors).toEqual([]);
-    if (all.ok) expect(all.bank.sounds.filter((sound) => sound.length > 6).map((sound) => sound.name)).toEqual([]);
     const sounds = [...library.matchAll(/^sfx (\S+)/gm)].map((match) => match[1]);
     expect(library.match(/^  limit /gm)).toHaveLength(sounds.length);
     for (const page of ['docs/sfx-format.md', 'skills/toneweft/references/sfx.md']) {

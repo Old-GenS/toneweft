@@ -81,11 +81,11 @@ interface NumberRule {
 }
 
 const RULES: Record<string, NumberRule> = {
-  dur: { min: 0, max: 5, strictMin: true },
+  dur: { min: 0, max: 30, strictMin: true },
   vol: { min: 0, max: 1, strictMin: true },
-  at: { min: 0, max: 5 },
+  at: { min: 0, max: 30 },
   attack: { min: 0, max: 1 },
-  hold: { min: 0, max: 5 },
+  hold: { min: 0, max: 30 },
   q: { min: 0.0001, max: 30 },
   verb: { min: 0, max: 1 },
   step: { min: 0, max: 2 },
@@ -94,9 +94,9 @@ const RULES: Record<string, NumberRule> = {
   voices: { min: 1, max: 32, integer: true },
   gap: { min: 0, max: 2 },
   duck: { min: 0, max: 40 },
-  decay: { min: 0, max: 5, strictMin: true },
+  decay: { min: 0, max: 30, strictMin: true },
   sustain: { min: 0, max: 1, strictMin: true },
-  sweep: { min: 0, max: 5, strictMin: true },
+  sweep: { min: 0, max: 30, strictMin: true },
   drive: { min: 0, max: 1 },
 };
 

@@ -6,7 +6,6 @@ import { buildTimeline } from '../../src/music/timing';
 import { isMeasured } from '../../src/audio/patches';
 import { patchLoad } from '../../src/audio/load';
 import { STYLE_DEFS, resolvePatch } from '../../src/audio/styles';
-import type { Problem } from './problem';
 
 const noteName = (midi: number): string => midiName(midi, NOTE_NAMES.mixed);
 
@@ -213,47 +212,4 @@ function melodyLine(track: Track): string {
   const share = (from: number, to: number): string =>
     `${Math.round((100 * moves.filter((move) => move >= from && move <= to).length) / Math.max(1, moves.length))}%`;
   return `${track.id} moves: steps ${share(1, 2)}, leaps ${share(3, 7)}, wider ${share(8, 127)}, repeats ${share(0, 0)}`;
-}
-
-// Only slips that are rare in finished songs are listed. A supporting part that is busy, never rests or
-// keeps one velocity, and a high melody, are common in songs accepted by ear, so they are left out.
-export function partProblems(song: Song): Problem[] {
-  const problems: Problem[] = [];
-  for (const track of song.tracks) {
-    const s = trackStats(song, track);
-    if (s.events === 0) {
-      problems.push({ what: `${track.id} has no notes`, fix: 'Write the part or delete the track.' });
-    }
-    if (track.role !== 'lead' || s.events < 8) continue;
-    if (s.active === song.bars.length) {
-      problems.push({
-        what: `${track.id}, the lead, plays in every bar`,
-        fix: 'Rest it for a bar or two between phrases, or hand those bars to a counter line.',
-      });
-    }
-    if (s.velMin === s.velMax) {
-      problems.push({
-        what: `${track.id}, the lead, plays every note at velocity ${s.velMin}`,
-        fix: 'Shape each phrase: v=84 to start, v=100 at its top note, v=76 to end.',
-      });
-    }
-    // Phrases that mostly share one rhythm, or one contour, sound like one phrase on repeat.
-    const lines = phrases(song, track);
-    if (lines.length < 4) continue;
-    const rhythm = mostCommon(lines.map((line) => line.rhythm));
-    const shape = mostCommon(lines.map((line) => line.shape));
-    if (rhythm / lines.length >= 0.6) {
-      problems.push({
-        what: `${rhythm} of ${track.id}'s ${lines.length} phrases have the same rhythm`,
-        fix: 'Give every second phrase another rhythm, such as a held note where the first one runs.',
-      });
-    }
-    if (shape / lines.length >= 0.5) {
-      problems.push({
-        what: `${shape} of ${track.id}'s ${lines.length} phrases rise and fall the same way`,
-        fix: 'Turn one of each pair around, or end it on another chord note.',
-      });
-    }
-  }
-  return problems;
 }

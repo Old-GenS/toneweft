@@ -55,27 +55,12 @@ npx toneweft check examples/demo.song
 npx toneweft check examples/demo.song --style lofi --detail
 ```
 
-This is the check to run while composing. Under the same line as above it prints:
+It says what is broken, and then, once, the clashes and off-chord notes music theory would question (`tools/check/notes.ts`). A clash can be
+right, so none of them asks for a change, and `# ok @<bar> <track> <note>: <reason>` takes one off the list.
 
-- **Energy:** notes a bar and the loudness of all parts together in each 8-bar section, for the base layer
-  and with each other layer added.
-- **Levels:** how loud each part plays in each section, with the level below 150 Hz in brackets for the bass
-  and drums.
-- **To fix:** every problem with the edit to try. The same slip in several bars is one entry.
-
-`tools/check/` makes the list: `notes.ts` (clashes and off-chord notes, with the nearest notes that fit),
-`cue.ts` (loop and length), `stats.ts` (a lead that never rests, never changes velocity or repeats one
-phrase, and tracks without notes) and `levels.ts` (parts lost under or covering the lead, a buried lead, a bass over the kick, a
-layer too weak to notice). A rule belongs there only if finished songs rarely break it: a warning that good
-songs get too teaches people to skip the list.
-
-`--detail` adds a table of the parts (notes a bar, bars played, range, velocities, how many bars differ, and
-load) and every counted note. A deliberate level is explained in the song with
-`# balance-ok @<from>-<to> <track>: <reason>` (or `@<bar>` for one bar, or no `@` for the whole song).
-
-It also finds what a player can't hear: silence at the start, in the middle or at the end, a start far quieter than the
-song, and a song that is almost silent as a whole. A silence that is meant is explained with
-`# balance-ok @<from>-<to> song: <reason>`.
+`--detail` adds numbers: notes a bar and loudness by section (`levels.ts`), each part's range, velocities and load (`stats.ts`), and where
+nothing plays (`heard.ts`). Keep opinions out of it. The check once told composers how loud a part should be and when a lead should rest,
+under "To fix", and assistants rewrote good tunes until the list was empty.
 
 ## Writing a song with a script
 

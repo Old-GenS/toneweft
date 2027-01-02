@@ -66,11 +66,8 @@ Rules:
   song's own notes, form, and header.
 - Set starting volumes from docs/patch-levels.md (each bank patch's loudness at vol 1, the same
   in every style), and use npx toneweft compose <script> <song folder> (add --watch to rerun on save) while iterating.
-- Run npm test and npx toneweft check <song folder>; both must pass. Aim for 0 clashes; explain any that
-  remain as deliberate (a passing note, a suspension, a jazz voicing). Then run
-  npx toneweft check <song>.song (the whole song, no server to manage) and fix everything
-  it lists, as docs/composing.md describes, or explain a deliberate level with a
-  `# balance-ok` line.
+- Run npm test and npx toneweft check <song>. Fix what is broken. Read the clashes it lists for slips and keep the ones you
+  meant.
 - Start your own dev or preview server for browser checks, and stop it (with its child
   processes) when you're done.
 ```

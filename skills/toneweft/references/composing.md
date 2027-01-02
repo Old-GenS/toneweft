@@ -50,30 +50,16 @@ repo. Write every musical choice fresh: melody, chords, voicings, grooves. Write
 `npx toneweft midi <file.mid>` turns a score's MIDI into bars for a script, and `npx toneweft groove <file.mid>` prints the
 swing, hits and velocities of a beat you like, to write into `drumGrid`.
 
-## What the radio's songs taught
+## More help
 
-The whole guide, with the reasons, is `node_modules/toneweft/docs/composing.md`. `docs/song-prompt.md` beside it is the brief to
-fill in before a song, with notes for each style, and `docs/sound.md` describes every instrument and style.
+`node_modules/toneweft/docs/composing.md` is what Drumline Radio's 77 songs taught, with the reasons, and `docs/sound.md` describes every
+instrument and style. It is experience, not rules: take what helps.
 
-- **Start on the first beat**, with something at full level. Silence or a slow fade sounds like a broken game.
-- **A singable tune is mostly steps**, with a leap saved for the top of a phrase. A tune made of chord tones alone leaps
-  about and sounds like every other one; passing notes on the off-beats carry the line.
-- **Give each part its own register and rhythm.** A counter line answers the lead in its gaps.
-- **A repeat shorter than the chord progression** is the usual cause of wrong notes. Build each bar from its chord.
-- **Choose the lead's instrument on purpose**, and one other main part, from outside what the game's other songs use:
-  `npx toneweft check <dir> --siblings <style>` lists them.
-- **Vary micro-timing**: a whole part pushed late by the same amount is a delay, not feel.
-- **Start from measured volumes** (`node_modules/toneweft/docs/patch-levels.md`): the patches span 30 LU.
-- **Never set a song's overall volume by hand.** `bake` brings every song in a game to one loudness, and `song-levels`
-  does it for a music app.
-- **A clean check is not the same as sounding good.** The person listens and decides.
-
-## Draft order
+## One order that works
 
 1. **Harmony first**: write the pad (or chords) and bass for the whole loop, one chord per bar or
    two. Add a `# chords:` line with the same progression so `check` can flag off-chord notes.
-2. **Melody**: the lead where it should be present. Leave bars without a lead; a melody that never
-   rests tires the ear, and `check` lists it.
+2. **Melody**: the lead where it should be present. A tune often needs room to breathe.
 3. **Rhythm**: drums at the density the game state needs. A menu or map often needs none or a soft
    pulse; a battle needs a kit; a boss needs more.
 4. **Layers**: put everything that should come and go with intensity on a named layer.
@@ -86,18 +72,12 @@ fill in before a song, with notes for each style, and `docs/sound.md` describes 
 - Keep the bass alone below about C3 and the pad mostly in C3–C5, so the low end stays clean.
 - Put the lead above the pad. A counter or lead2 line in the same octave as the lead gets masked.
 - Spread chords: root and fifth low, third higher (`[D3 A3 F4]`) sounds fuller than a close triad.
-- Stay inside each role's range; the parser rejects notes outside it.
 
 ## Boss / intensity layers
 
-The game fades the layer in over a second or two while the base keeps playing, so the layer must be
-written to fit on top of every bar of the loop.
-
-- Add energy, not decoration: double-time hats or toms, crash on bar 1 of each phrase, low brass
-  or power stabs on the chord changes, a high line above the lead.
-- Test it both ways: the base alone must still work, and base + boss must not mask the lead.
-  `check` plays every layer at full volume, so its levels show the boss-on mix, and its energy table shows
-  the loop without and with the layer.
+The game fades the layer in over a second or two while the base keeps playing, so it has to fit over every bar of the loop. Think about
+what changes for the player, and let the layer be that: more drive, more weight, or something missing at last arriving. Imagine it both
+ways, with the layer and without.
 
 ## Loops and seams
 
@@ -121,16 +101,8 @@ written to fit on top of every bar of the loop.
 - Use velocity (`v=80`, `:120`) for accents and dynamics inside a part; a flat velocity everywhere
   sounds mechanical.
 
-## Reading the check
+## The check
 
-`npx toneweft check <song>` ends with a list of things to fix. What the entries mean:
-
-- **A semitone above the pad or bass:** a long note that grinds. Move it, unless it is a passing note or a major
-  seventh you want; then explain it with the `# ok` line it prints.
-- **Not in the chord:** a long note on a beat outside the `# chords:` map. Either the note or the map is wrong.
-- **Lost, covers the lead, buried:** set the `vol=` it gives. Do not add `# balance-ok` unless you can say in
-  musical terms why the part should be that quiet or loud.
-- **Silence, or a start far quieter than the song:** nobody hears it. Start a part on beat one. Explain a silence you mean
-  with `# balance-ok @<from>-<to> song: <reason>`.
-- **The layer adds only … LU:** nobody will notice the fight begin. Add drums and low brass, not only volume.
-- **Energy table:** a loop whose sections all have the same numbers doesn't go anywhere. Thin one out.
+`npx toneweft check <song>` says what is broken and lists notes that music theory would question: a long note a semitone above the pad or
+bass, or outside the `# chords:` map. Read them for slips. A clash you like stays. `# ok @<bar> <track> <note>: <reason>` takes one off
+the list, if you want it short; the song plays the same either way.

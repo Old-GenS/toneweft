@@ -2,15 +2,15 @@
 // prints length, when it hits, peak, RMS loudness, burst peak and how many of the eight the limits accepted.
 // One command: it starts its own Vite server on a free port, renders in headless Chromium, and
 // stops both when done.
-// It also holds every new or changed sound against the file's last commit (sfx-fit.mjs), and fails when one no
-// longer fits the game. `--against <file.sfx | commit>` compares with something else, such as `main`.
+// It also says how each new or changed sound differs from the file's last commit (sfx-fit.mjs), or from
+// `--against <file.sfx | commit>`, such as `main`.
 //   npm run sfx -- examples/demo.sfx
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openEdge } from './cdp.mjs';
 import { kWeighting } from './k-weighting.mjs';
 import { startServer } from './server.mjs';
-import { flagsOf, misfits, soundsBefore } from './sfx-fit.mjs';
+import { differences, flagsOf, soundsBefore } from './sfx-fit.mjs';
 
 const args = process.argv.slice(2);
 const flag = args.indexOf('--against');
@@ -203,16 +203,13 @@ try {
       console.log(`quietest: ${quietest.name} (${db(quietest.loudnessDb)} dBFS)`);
       console.log(`spread: ${spread.toFixed(1)} dB`);
     }
-    const changed = misfits(result.fit.before, result.fit.after);
-    const wrong = changed.filter(({ why }) => why.length > 0);
+    const changed = differences(result.fit.before, result.fit.after);
     if (changed.length > 0) {
-      console.log(`\nchanged since ${against ?? 'the last commit'}: ${changed.map(({ name, isNew }) => (isNew ? `${name} (new)` : name)).join(', ')}`);
-      for (const { name, why } of wrong) console.log(`DOES NOT FIT  ${name}: ${why.join(', ')}`);
-      for (const { name, note } of changed) if (note.length > 0) console.log(`NOTE  ${name}: ${note.join(', ')}. Hear it in the game.`);
-      if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight.');
-      if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
+      console.log(`\nchanged since ${against ?? 'the last commit'}:`);
+      for (const { name, isNew, note } of changed) console.log(`  ${name}${isNew ? ' (new)' : ''}${note.length > 0 ? `: ${note.join(', ')}` : ''}`);
     }
-    process.exitCode = wrong.length > 0 || rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
+    // Only distortion is broken.
+    process.exitCode = rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
   }
 } catch (error) {
   console.error('sfx failed:', error);

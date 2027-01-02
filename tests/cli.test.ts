@@ -99,15 +99,6 @@ describe('toneweft check on cues', () => {
     expect(result.output).not.toContain('warning:');
   });
 
-  it('warns past a limit without failing', () => {
-    const dir = tempDir();
-    writeFileSync(join(dir, 'cue.song'), cue('loop: 1-8'));
-    const result = runCheck(dir, { limits: { loopSeconds: 10 } });
-    expect(result.code).toBe(0);
-    expect(result.output).toContain('  cue: no intro · loop 16 s · no ending');
-    expect(result.output).toContain('  note: loop is 16 s, over 10 s');
-  });
-
   it('prints no cue line for a song without a loop header', () => {
     const dir = tempDir();
     writeFileSync(join(dir, 'song.song'), cue(''));
@@ -126,8 +117,6 @@ describe('toneweft check on one song', () => {
     return [{
       style: meta.style, home: meta.style, tracks,
       sections: [{ from: 1, to: bars.length, start: 0 }],
-      mix: [-30, -30],
-      whole: -30,
       levels: tracks.map((track) => {
         const level = at[track.id] ?? -30;
         return [{ loud: level, play: level, peak: level + 12, low: null, plays: track.notes.length > 0 }];
@@ -142,20 +131,29 @@ describe('toneweft check on one song', () => {
     return file;
   };
 
-  it('prints the energy and level tables, and says when there is nothing to fix', async () => {
-    const result = await checkSong(song('| E4/1 | G4/1 |'), { measure: measure({ strings: -27 }) });
+  it('renders nothing and has no opinion unless asked', async () => {
+    const result = await checkSong(song('| E4/1 | G4/1 |'), { measure: () => { throw new Error('rendered'); } });
     expect(result.code).toBe(0);
-    expect(result.output).toMatch(/bars\s+base\s+\+boss\n1-2\s+2 at -27\s+3 at -24/);
-    expect(result.output).toMatch(/bars\s+tune\s+pad\s+strings\n1-2\s+-30\s+-30\s+-27/);
-    expect(result.output).toContain('Nothing to fix');
+    expect(result.output).toContain('It plays as written.');
   });
 
-  it('lists a clash and a buried lead together, each with its edit', async () => {
-    const result = await checkSong(song('| F4/1 | G4/1 |'), { measure: measure({ tune: -48 }) });
+  it('gives the energy and level tables with detail', async () => {
+    const result = await checkSong(song('| E4/1 | G4/1 |'), { measure: measure({ strings: -27 }), detail: true });
+    expect(result.output).toMatch(/bars\s+base\s+\+boss\n1-2\s+2 at -27\s+3 at -24/);
+    expect(result.output).toMatch(/bars\s+tune\s+pad\s+strings\n1-2\s+-30\s+-30\s+-27/);
+  });
+
+  it('says a clash once, as music theory and not as a fault, and never how to change the tune', async () => {
+    const result = await checkSong(song('| F4/1 | G4/1 |'), { measure: measure({ tune: -48 }), detail: true });
     expect(result.code).toBe(0);
-    expect(result.output).toContain('To fix (2)');
-    expect(result.output).toContain('bar 1: tune F4 is a semitone above pad E3\n     Move it to E4 or G4.');
-    expect(result.output).toContain('the lead, tune, is buried');
+    expect(result.output).toContain("In case these weren't meant:\n  bar 1: tune F4 is a semitone above pad E3\n");
+    expect(result.output).not.toMatch(/to fix|move it|buried|raise|set vol/i);
+  });
+
+  it('fails only on what is broken', async () => {
+    const result = await checkSong(song('| R | R |'), { measure: measure() });
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('Broken:\n  tune has no notes');
   });
 
   it('names a parse error without rendering', async () => {

@@ -6,8 +6,23 @@ description: Compose, check and wire in music and sound effects for a browser ga
 # Toneweft
 
 Toneweft plays music written as plain-text `.song` scores through synthesized instruments. No
-audio files. An agent writes the score; the CLI checks it; a person listens and leaves notes; the
-agent revises. You cannot hear the music, so the checks plus the person's notes are your ears.
+audio files. An agent writes the score, a person listens and says what they think, and the agent
+revises. You cannot hear it, so the person who listens has the last word.
+
+## You are the composer and the sound designer
+
+Use your musical sense and your common sense. Start with what it is for: what is happening in the game or the app, and how it
+should feel. Then make something you would want to hear.
+
+- **Music and sound effects are two different crafts.** A song unfolds over time and should be worth hearing again. A sound effect is
+  part of playing: it says what just happened, in a moment. Neither follows the other's habits.
+- **Nothing in these guides is a rule.** They are what has worked. Silence, a slow start, a clash, a lead that never rests: if you
+  mean it, it is right.
+- **The tools say what is broken, never what is good.** Don't change a tune to please a tool. If you change something, do it because the
+  music is better for it.
+- **Toneweft's limits are what it can play.** If a song or a sound needs something it can't do, say so to the person rather than
+  settling for less.
+- Before you hand it over, read it through as a listener would. Does it fit its moment? Is there something in it to remember?
 
 ## Before you start
 
@@ -68,45 +83,28 @@ Use `GameAudio` and nothing else in a game: no mixer of your own, no `Engine`. E
 on one page, `node_modules/toneweft/docs/games.md`. A music app with a seek bar or style picker uses `Engine`:
 [references/integration.md](references/integration.md).
 
-## From a request to a brief
+## From a request to an idea
 
-Starting points, not rules. Pick the row, then change what the game's own mood asks for.
+People ask for "menu music" or "a boss theme". Ask yourself what that moment is like in *this* game, and what would be surprising and
+right. The finished songs are the best examples of how an idea becomes a song: open two or three, above all ones unlike yours.
 
-| Asked for | Tempo | Key | Drums | Parts | Boss layer |
-| --- | --- | --- | --- | --- | --- |
-| Menu, title | 60-80 | the game's own | none | pad, a lead that rests half the bars, a bell or arp | no |
-| Calm explore, town | 80-105 | major or dorian | soft: `rim`, `h`, few `k` | plucked chords, bass, light lead | no |
-| Tense explore | 70-95 | minor, a bar on the flat second | one low `tl` or `k` a bar | low pad, bass pulse, short lead phrases with gaps | yes: the fight |
-| Shop, puzzle | 95-120 | major, swung or bouncy | light, off-beat `h` | staccato bass, plucked chords, a short catchy lead | no |
-| Battle | 120-145 | minor | full kit, a fill every 4 or 8 bars | bass in eighths, chord stabs, a strong lead | yes, if it has a second phase |
-| Boss | 130-160, or 70 in half time | minor, harmonic minor | full kit and toms | riff, low brass, choir, lead | yes: phase two |
-| Game over, continue? | 55-75 | the menu's, minor | none | one instrument and a pad, 4 to 8 bars | no |
-| Victory, level up, item | | | | a sound, not a song: songs always loop. Retune `victory` in the `.sfx` file | |
+Some ways those moments have been scored, to react to and not to fill in: a menu with no drums and a tune that keeps stopping; exploring
+with one low pulse and long gaps; a shop with an off-beat bass and a tune passed around; a boss in half time, heavy and slow, or
+fast with a riff. The fight can be a layer over the exploring music (`layer=boss`) or a song of its own. Songs of one game feel
+related when they share a motif or a key.
 
-Style: `orchestral` or `cinematic` for fantasy, `chiptune` for retro, `synthwave` or `techno` for sci-fi and
-racing, `lofi` or `studio` for cosy, `altrock` for arcade action, `ambient` for space and horror. A loop of 8 to
-16 bars is enough for a menu or shop, 16 to 32 for exploring and fights; under a minute either way.
-Use one key family and one short motif across a game's songs so they belong together.
+## How it goes
 
-## The loop
-
-1. **Brief**: a few lines per song from the table: place, mood, tempo, key, loop bars, layers and what each
-   adds, style. Agree it with the person when there are several songs
-   (`node_modules/toneweft/docs/workflow.md` has a template).
-2. **Write** the `.song`: the cheat sheet below, and [references/composing.md](references/composing.md) for
-   the craft. Take each track's first `vol` from `node_modules/toneweft/docs/patch-levels.md`.
-3. **Check** it, about 15 seconds. This one command is your ears:
-   ```bash
-   npx toneweft check public/music/explore.song
-   ```
-   It ends with **To fix**: every clash, buried part, weak boss layer and loop problem, each with the edit to
-   try. Make the edits and run it again until it says `Nothing to fix`. Then read its two tables: does the energy
-   rise and fall where the brief says, and does the boss layer lift it? `npx toneweft check public/music`
-   gives a quick line for every song.
-4. **Listen**: the person runs `npx toneweft audition public/music` (Seam button for the loop point, layer
-   switches, notes saved to `notes.md`; `--host --https` for a phone, with
-   `npm install -D @vitejs/plugin-basic-ssl`) or hears it in the game.
-5. **Revise** from their notes, and check again.
+1. **Decide** what the song is for and what its one idea is. With several songs, tell the person the plan first.
+2. **Write** the `.song`: the cheat sheet below, and [references/composing.md](references/composing.md) when you want help with the craft.
+   A song with repeats is easier as a script. `node_modules/toneweft/docs/patch-levels.md` says how loud each instrument is, which helps
+   with the first `vol=`.
+3. **See that it plays**: `npx toneweft check public/music/explore.song` says what is broken, such as a bar that doesn't add up, and
+   lists notes music theory would question, in case one was a slip. A note you meant needs no change and no explaining.
+   `--detail` adds numbers, such as how loud each part is, for when you wonder about something.
+4. **Let the person listen**: `npx toneweft audition public/music`, or in the game. (`--host --https` for a phone, with
+   `npm install -D @vitejs/plugin-basic-ssl`.) Say you haven't heard it.
+5. **Change what they ask for**, and keep the version they liked.
 
 **An audio file** rather than music in an app: `npx toneweft render <song>.song --out <song>.mp3` (or `.wav`;
 MP3 needs `ffmpeg`). A long song can take minutes, so run it in the background. Give them the `.song` too: later
@@ -155,33 +153,17 @@ track brass role=counter layer=boss
   pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd cb`.
 - `layer=<name>` (default `base`) groups tracks for `setLayerVolume`; `boss` is the convention for
   intensity.
-- `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Make it as long as the music needs; `check` prints a `cue:` line and warns past 60 s, 15 s or a 90 s
-  song, and when a note in the loop sounds past its end.
+- `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Make it as long as the music
+  needs. `check` prints its length and the memory it takes in a game.
 
 ## Sound effects
 
-Sound effects live in `.sfx` files, separate from songs, and play with `GameAudio`. Read
-[references/sfx.md](references/sfx.md) for the workflow and one example, or the installed
-`docs/sfx-format.md` for the full syntax. Write or revise the bank, then:
+They live in one `.sfx` file, separate from songs. Read [references/sfx.md](references/sfx.md) first: designing a sound is its own
+craft. `docs/sfx-format.md` has the full syntax. `npx toneweft check public/sounds.sfx` finds mistakes by line, and
+`npx toneweft sfx public/sounds.sfx` plays each one for its numbers, marking any that distort.
 
-```bash
-npx toneweft check public/sounds.sfx    # mistakes, by line
-npx toneweft sfx public/sounds.sfx      # flags clipping and late strikes, and says how a changed sound differs
-```
+## Good to know
 
-Fix every `clip` and `spam-clip`, then ask the person to listen on the audition page and use each
-sound's **×8** button.
-
-## Rules
-
-- Never silence a check to pass it. `# ok @<bar> <track> <note>: <reason>` and
-  `# balance-ok @<bars> <track>: <reason>` are only for deliberate choices you can name in musical
-  terms; tell the user each one you add. A failing check reported honestly beats a song bent to pass.
-- A boss/intensity layer must change the energy — extra drums, low brass or stabs, a louder line
-  above the lead — not add one quiet voice. `check` says so when a player wouldn't notice it.
-- Loops start and end on bar boundaries, and the last bar must lead back into the loop's first bar.
-  Write the loop as a `loop:` header, and ask the person to check it with the audition page's
-  **Seam** button.
-- Leave headroom for sound effects: music sits under SFX in the game's mix.
-- Do not edit `node_modules/toneweft`. Engine bugs or missing features go to the Toneweft repo.
-- Report what you could not verify: you have not heard the song; say so and ask for a listen.
+- A loop is whole bars, written as `loop: <from>-<to>`. The **Seam** button on the audition page plays across its join.
+- In a game, `bake` sets every song to one volume, so a whole song never needs turning up or down.
+- Don't edit `node_modules/toneweft`. Bugs and missing features go to the Toneweft repo.

@@ -1,11 +1,3 @@
-// One thing to fix in a song, as `toneweft check <song>` lists it.
-export interface Problem {
-  /** What is wrong and where: `bars 1-8: choir is 35 LU under cello`. */
-  what: string;
-  /** The edit to try, as an instruction. */
-  fix: string;
-}
-
 /** Bar numbers as short text: [1, 2, 3, 21] is `bars 1-3, 21`. */
 export function barsText(bars: readonly number[]): string {
   const sorted = [...new Set(bars)].sort((a, b) => a - b);

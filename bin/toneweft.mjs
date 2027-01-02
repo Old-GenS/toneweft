@@ -26,15 +26,11 @@ const AUDITION = pathToFileURL(resolve(ROOT, 'tools/audition/server.mjs')).href;
 const USAGE = `Usage: toneweft <command> [arguments]
 
 Commands:
-  check <song> [--style <id|all>]        Everything about one song: clashes, energy, levels, and a
-        [--detail]                       list of what to fix with the edit to try; --detail adds each
-                                         part's density, range and load, and every note it counted
-  check <dir|sfx> [--detail]             A quick line for every song and sfx file in a folder;
-        [--siblings <style>]             --siblings compares the instruments of the songs in a style
-        [--max-loop-seconds=N]           Both warn about cues (songs with loop:) over the length
-        [--max-intro-seconds=N]          limits: loop 60, intro 15, ending 15, song 90 seconds
-        [--max-ending-seconds=N]
-        [--max-song-seconds=N]
+  check <song> [--detail]                What is broken in a song, and notes that music theory would question
+        [--style <id|all>]               in case they weren't meant; --detail adds the numbers: how loud
+                                         each part is, in which style, where nothing plays, how the tune moves
+  check <dir|sfx> [--detail]             The same in a line for every song and sfx file in a folder;
+        [--siblings <style>]             --siblings lists the instruments of the songs in a style
   render <song> [--out <file>]           Save a song as an audio file, levelled to -14 LUFS:
         [--style <id>]                   .mp3 (needs ffmpeg, else a .wav is saved) or .wav;
         [--target <lufs>]                <song>.mp3 in the current folder by default
@@ -42,13 +38,12 @@ Commands:
         [--mono] [--bitrate <kbps>]      layer, so the shipped game plays those (docs/games.md);
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking; a song over
-        [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
-        [--quality game|full]            game, the default, is light on a player's device; full is for the
-        [--max-sources <n>]              best sound, with no limits; each setting can be changed by itself
+        [--max-mb <n>]                   50 MB of memory is refused in light unless --max-mb allows it
+        [--quality light|full]           light, the default, keeps files small; full is for the best sound
         [--loudness <lufs>]              --loudness is how loud every song plays; default -31
         [--reverb <s>]                   --reverb is the game's reverbSeconds, for sounds; default 2.8
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking,
-        [--against <commit|file>]        and fail if one changed since the last commit doesn't fit the game
+        [--against <commit|file>]        and how one changed since the last commit differs
   audition <dir> [--host] [--https]      Start the dev-only audition page for a song folder; for a
                                          phone on the LAN use both (AudioWorklet needs HTTPS)
   song-levels <dir> [--table <file>]     Render every song in every style and print the trim
@@ -119,14 +114,6 @@ async function main(argv) {
     if (oneSong && siblings) fail('toneweft check: --siblings needs a folder');
     if (!oneSong && style) fail('toneweft check: --style needs one song');
     const detail = args.includes('--detail');
-    const limits = {};
-    for (const arg of args) {
-      const match = /^--max-(loop|intro|ending|song)-seconds=(.*)$/.exec(arg);
-      if (!match) continue;
-      const value = Number(match[2]);
-      if (!(value > 0)) fail(`toneweft check: ${arg} needs a number of seconds above 0`);
-      limits[`${match[1]}Seconds`] = value;
-    }
     const { checkSong, runCheck } = await loadCli();
     const path = resolve(process.cwd(), target);
     let result;
@@ -137,9 +124,9 @@ async function main(argv) {
         const { measureTracks } = await import('../tools/browser/track-levels.mjs');
         return measureTracks(...song);
       };
-      result = await checkSong(path, { measure, detail, limits, styles: style === 'all' ? STYLES : [style ?? null] });
+      result = await checkSong(path, { measure, detail, styles: style === 'all' ? STYLES : [style ?? null] });
     } else {
-      result = runCheck(path, { detail, limits, siblings });
+      result = runCheck(path, { detail, siblings });
     }
     console.log(result.output);
     process.exitCode = result.code;

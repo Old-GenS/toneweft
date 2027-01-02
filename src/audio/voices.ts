@@ -135,7 +135,8 @@ export function createVoiceKit(ctx: BaseAudioContext): VoiceKit {
     strings: new Map(),
     measured: new Map(),
     live: [],
-    oscillatorBudget: OSCILLATOR_BUDGET,
+    // For live playback, where a phone has to keep up. A song saved to a file has all the time it needs.
+    oscillatorBudget: 'startRendering' in ctx ? Infinity : OSCILLATOR_BUDGET,
     measuredWorklet: false,
     tickerAvailable: false,
     measuredWorkletLoad: Promise.resolve(false),

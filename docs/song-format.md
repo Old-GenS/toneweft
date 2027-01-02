@@ -39,9 +39,8 @@ is never part of the loop.
 `Engine.load()` loops live playback over these bars; `setLoop()` changes or clears it. An offline
 render (`renderSong()`) ignores it and plays the song straight through.
 
-`npx toneweft check` prints each cue's parts, layers and the memory it takes in a game, and warns (without
-failing) when the loop is over 60 s, the intro or ending over 15 s, the whole song over 90 s, or a
-note that starts in the loop still sounds after it ends.
+`npx toneweft check` prints each cue's parts, layers and the memory it takes in a game, and says when a note that starts in the
+loop still sounds after it ends.
 
 A pickup is a short first bar. Its length is the `pickup` duration, and it must be shorter than a
 full bar of the starting time signature.
@@ -80,17 +79,7 @@ track lead role=lead inst=saw-lead vol=0.7 pan=-0.25
 Every non-blank line after the `track` line, until the next `track` line, holds that track's notes.
 Every track must have the same number of bars.
 
-Pitched roles have ranges:
-
-| Role | Lowest | Highest |
-| --- | --- | --- |
-| `lead` | C3 | C7 |
-| `lead2` | C3 | C7 |
-| `counter` | F2 | G6 |
-| `pad` | C2 | C6 |
-| `chords` | C2 | C6 |
-| `bass` | C1 | C4 |
-| `arp` | C2 | C7 |
+Any part can play any note from A0 to C8.
 
 Drum tracks use GM names: `k`, `rim`, `s`, `cl`, `tl`, `h`, `tm`, `oh`, `cr`, `th`, `rd`, `cb` (cowbell).
 
@@ -241,15 +230,6 @@ Every counted note whose bar, track id and pitch match counts as explained; one 
 note that clashes with both the pad and the bass. The song checker prints these as
 `(+N explained)` and lists them with `ok: <reason>`, never as a failure. With `--detail`, an
 `# ok` line that matches nothing is listed as `unused ok @<bar> <track> <note>`.
-
-A deliberate balance exception is written in the song as:
-
-```text
-# balance-ok [@<from>-<to>|@<bar>] <track>: <reason>
-```
-
-`@<from>-<to>` covers those bars, `@<bar>` one bar, and no `@` the whole song. `npx toneweft check <song>`
-then prints it under `Explained in the song` with its reason, not in the list of things to fix.
 
 ## Example
 

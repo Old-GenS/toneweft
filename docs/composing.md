@@ -1,6 +1,6 @@
 # Composing a song
 
-> The guide Drumline Radio's songs were written by, for a game's songs too. Examples name the radio's songs, whose
+> What Drumline Radio's 77 songs taught: experience to draw on, not rules to follow. It helps with a game's songs too. Examples name the radio's songs, whose
 > files and scripts are in [its repo](https://github.com/Old-GenS/drumline-radio) under `src/songs` and `tools/arranger`.
 > A game keeps its own in `public/music` and `tools/songs`. The short version is
 > [the skill's](../skills/toneweft/references/composing.md).
@@ -158,67 +158,16 @@ installed version.
 - **Low notes:** an oscillator below 30 Hz is skipped, so a patch's sub-octave layer drops out under
   very low notes. Check a low bass line in every style it might be remixed into, Techno above all.
 
-## Before committing
+## Before you hand it over
 
-While composing, `npx toneweft compose <script> <song folder>` runs the song's checks in one go: it rebuilds
-the song from `tools/arranger/<song>.mjs` when there is one (into the song's own folder, so a
-draft in `tmp/` stays there), then runs the full check on that song. `--watch` runs it again
-each time the script (or a hand-written song) is saved. The steps below are still the list to
-pass before committing.
-
-To pick starting volumes, look up the patches in `docs/patch-levels.md`: every bank
-patch's playing loudness at `vol=1`, the same in every style. Patches span about 30 LU there
-(the pizzicato reads 12 LU under the grand piano, the dark pad 8 LU under it), so set a quiet
-patch's `vol` (or its velocities) from the table before the first check instead of
-finding out from it.
-
-1. `npm test` passes. Never change notes just to make a test pass. For a song built by a script,
-   that includes `tests/drift.test.ts`, which fails when the `.song` file doesn't match its script.
-2. `npx toneweft check <song>.song --detail` lists every half-step clash between a pitched part (leads,
-   counter-lines, arpeggios, chords) and the pad or bass. Fix each one, or explain it in the song:
-   `# ok @<bar> <track> <note>: <reason>` on its own line marks a deliberate clash or off-chord note
-   as explained, so it no longer counts against the song (a short passing note or a deliberate
-   suspension is fine; the commit is no longer the only place to say why). One line explains every
-   clash and off-chord note of that pitch on that track in that bar, so a held note that clashes with
-   both the pad and the bass needs one line. A song with ten clashes is not ready.
-3. Before committing a new song, run `npx toneweft check <song folder> --siblings <style>` and make sure it isn't
-   a twin of another song in its style (same key, tempo, kit and bass).
-4. Check the levels with `npx toneweft check <song>.song` (see [tools/README.md](../tools/README.md)).
-   It renders the whole song offline in under a minute and prints each track's **playing loudness**
-   in each 8-bar section: BS.1770-4 gated loudness over the K-weighted signal (400 ms blocks every
-   100 ms, absolute and relative gates), so the silence between notes cannot drag a sparse part
-   down. The number in a cell answers how loud that part sounds while it plays, and the bracket behind the bass and drums cells is the plain RMS level
-   below 150 Hz. The lead of a section is the loudest lead-role track that plays in it, and every pad,
-   chords, arp, counter and lead2 part with notes in the section is compared with it **both ways**:
-   more than a role's limit under the lead while playing is buried (counter 7 LU, lead2 12, pad
-   18, chords 19, arp 25), and more than 4 LU over it is too loud. The limits differ because the
-   ear does: a bright arp or stab sits in its own range and cuts through far under the lead, while a
-   counter-line shares the lead's range and is masked much sooner (First Flight's pizzicato, 15-19
-   LU under its brass, was heard as too quiet). It also flags a bass more than 3 LU louder
-   than the lead while both play (by playing loudness too, so a held bass is not judged against
-   the silence between a sparse lead's notes) and a bass whose low end is more than 1 dB louder
-   than the kick's, and it gives
-   the `vol=` to set for each; set it and run again. Fix everything it lists, or explain a deliberate
-   one in the song itself with `# balance-ok @<from>-<to> <track>: <reason>` (`@<bar>` for one bar,
-   no `@` for the whole song): it is then printed under `Explained in the song` with its
-   reason and asks for no change. Use it for a part the brief wants soft,
-   for instance a touch of colour under the lead, so the check still reports the gap and the song
-   says why it is right. It starts and stops its own server, so there is nothing to clean up. The
-   lead should be on top: in Velvet Freeway's bars 33-40 it plays at −29 LU with the stabs at −41
-   (11.5 LU under, well inside the 19 for chords), the pad at −33, the arp at −35, and the drums at
-   −28. Nothing should sit buried under the rest while it plays. Keep the bass under the kick:
-   Porch Light's and Riverfront's first versions had the bass nearly as loud as the drums, which
-   sounds boomy and hides the chords. The bass and drums columns show the level below 150 Hz in
-   brackets; the bass's low level should sit a few dB under the drums' low level. Wayfarer's Rest's
-   first version had its arp, the part that drives the song, 23 dB under the lead, and its bass
-   louder than the lead. When only some bars are wrong it gives a factor for their velocities
-   instead of a `vol=`.
-5. For a song built by a script, `npx toneweft scripts <script folder>` lists any plumbing it copies instead
-   of importing from `toneweft/compose`. Fix each one, or for a musical helper that matches another song's
-   on purpose, add it to the check's `ALIKE` list and say why. It is a report and never fails, but
-   a song shouldn't add to it.
-6. Add the song to the originals list in `README.md`.
-7. The user listens and decides; a passing check is not the same as sounding good.
+- `npx toneweft compose <script> <song folder> --watch` rebuilds the song and checks it on every save.
+- `npx toneweft check <song>.song` says what is broken, and which notes clash or sit outside the chord. Read those for slips, such as a
+  repeat shorter than the chords. Keep the ones you like.
+- `--detail` has how loud each part plays while it plays. What the radio learned with it: a counter-line shares the lead's range and is masked
+  sooner than a bright arp or stab, which cuts through far under the lead; a bass as loud as the drums sounds boomy and hides the
+  chords; patches differ by 30 LU, so a first `vol=` from [patch-levels.md](patch-levels.md) saves guessing.
+- `npx toneweft check <song folder> --siblings <style>` shows whether it is a twin of another song.
+- Someone listens, and decides.
 
 ## Credits
 

@@ -1,23 +1,27 @@
 # Sound effects
 
-A game's sound effects live in one `.sfx` file, which `GameAudio` plays: `audio.sfx('hit')`.
+A game's sound effects live in one `.sfx` file, which `GameAudio` plays: `audio.sfx('hit')`. Designing a sound is not writing a short
+song. Nobody listens to a sound effect; they feel it while they play.
 
-## Match the game first
+## Think about the moment
 
-A game that already has sounds has a style, and a sound that is good alone can ruin it. Realistic sounds once replaced
-the short, soft ones of a game with hundreds of hits a minute: a cannon cut down to fit was heard as gunshots, a church
-bell rang all run long, and the owner lost a night. So, in a game that has sounds:
+- **What just happened?** I hit something, I gained something, something is about to hurt me. The sound should say that with eyes shut.
+- **How often?** A hit plays hundreds of times and has to stay pleasant. A boss arrives once and can take its time.
+- **What is around it?** The music, and ten other sounds. A small, clear sound often does more than a big one.
+- **Does it feel right?** That matters more than being realistic. A real cannon, hundreds of times a minute, is unbearable.
 
-1. Read its `.sfx` file and the code that plays it. Note how many layers its sounds have, how long they are, and
-   **everything** that plays the one you want to change.
-2. Write the new sound the same way. If the game's have two or three short layers, so does yours. Use a measured library
-   sound only when the game's own sounds are that kind, and then whole: never pitched down, muffled and cut to fit.
-3. Change **one** sound. Run `npx toneweft sfx <file.sfx>`: it holds each new or changed sound against the last commit and
-   fails with `DOES NOT FIT`. Then rework the sound or drop it. Don't commit to silence the check.
-4. Have the owner hear it in the game, in a busy fight, before the next one and before it goes live.
-5. If they say it is wrong, put the old sound back first. Don't patch the new one.
+## Start from a sound that works
 
-## Example
+A game that has sounds already has a voice. Read its `.sfx` file and begin from the sound nearest to the one you need: copy it, then
+change what makes this moment different. In a new game, begin from `node_modules/toneweft/starter.sfx` (`click`, `hover`, `confirm`,
+`back`, `error`, `hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`, `boss`,
+`victory`, `defeat`, `message`, `alarm`, `drop`), or for science fiction `node_modules/toneweft/library/sounds/scifi.sfx` (`blaster`, `heavy-laser`,
+`charge-up`, `force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`, `sparks`).
+They are short and easy to change.
+
+If someone says a sound is wrong, put the last good one back first, and then try a different idea.
+
+## An example
 
 ```text
 sfx hit
@@ -35,58 +39,24 @@ sfx click
   limit voices=2 gap=0.04
 ```
 
-## Ready sounds
+## What the pieces do
 
-These are short, light and easy to change.
+One way to hear a sound is in parts: the contact (a tick of `noise`), the body (a falling `tone`), some weight (a low `sine`) and a tail.
+Few sounds need all four.
 
-`node_modules/toneweft/starter.sfx` has 23 common game sounds: `click`, `hover`, `confirm`, `back`, `error`,
-`hit`, `crit`, `block`, `heal`, `powerup`, `ult`, `coin`, `pickup`, `jump`, `land`, `explode`, `laser`,
-`boss`, `victory`, `defeat`, `message`, `alarm`, `drop`. Copy it into the project and
-retune it.
+- A pitch that falls feels like an impact or a loss; one that rises, like a gain or a question. `notes` with `step` makes a little tune.
+- `attack=0` is a strike, a long `attack` a swell. `hold`, `decay` and `sustain` shape what follows.
+- A bare `sawtooth` buzzes: `lowpass=2600>300` plucks it, `lowpass=200>1300` opens it like a horn. `drive` adds grit, `fm` metal.
+- `wobble=<hz>:<semitones>` wavers under 10 Hz, is rough and alarming from 30 to 150, and metallic in the hundreds.
+- `vary` makes each play a little different, which a sound heard often needs.
+- `limit` keeps a crowd of them from piling up: `voices` at once, and a `gap` between starts. `type attack voices=4` limits a whole kind of
+  sound together, and `type danger duck=6` turns the rest down under a warning.
 
-`node_modules/toneweft/library/sounds/scifi.sfx` has 12 for science fiction: `blaster`, `heavy-laser`, `charge-up`,
-`force-field-hit`, `force-field-up`, `force-field-down`, `teleport`, `scanner`, `computer`, `robot`, `red-alert`,
-`sparks`.
+Toneweft makes sounds and plays no recordings. For a real door, animal or voice, say so and let the person bring a recording.
 
-Toneweft makes sounds and plays no recordings. A gunshot, a door, glass, an animal or a voice that must sound real is a
-recording: say so, and let the person bring one for the game to play itself. Otherwise write two or three lines:
+## Hearing it
 
-- A laser, a shield, an alarm: a falling or rising `tone` with `wobble=<hz>:<semitones>`. 30 to 150 Hz is rough and
-  alarming, hundreds is metallic, under 10 wavers. Two or three layers, one of them low, beat one.
-- A held tone, such as a horn or a warning: `hold=<s>` keeps a layer at full level before it dies away. A bare `sawtooth`
-  buzzes: `lowpass=2600>300` makes it a pluck, `lowpass=200>1300` a horn that opens.
-- A burst: `limit` and three plays 90 ms apart.
-
-## Workflow
-
-1. Read the installed `node_modules/toneweft/docs/sfx-format.md` before writing a bank. It lists
-   every keyword, option, default and range.
-2. Put the `.sfx` file where the page can fetch it, such as `public/sounds.sfx`.
-3. Run `npx toneweft check public/sounds.sfx`. A `.sfx` parse error fails the command with line numbers.
-4. Run `npx toneweft sfx public/sounds.sfx`. It prints length, `hit`, peak, RMS loudness, the peak of
-   eight rapid repeats and how many repeats the `limit` accepted. Fix every `clip` (single peak over
-   −1 dBFS) and `spam-clip` (repeat peak over −1 dBFS). `hit` is the milliseconds from the start to the
-   loudest 5 ms: keep it low for anything that answers the player, but a swing, thunder, wind or knocks are
-   slow on purpose.
-5. Ask the person to audition the bank with `npx toneweft audition public`. Each `.sfx` card has a
-   button per sound and a **×8** button that reports `played k/8`, so both the sound and its repeat
-   limit can be judged.
-6. Give `GameAudio` the file's address (SKILL.md) and play sounds by name.
-
-## Craft notes
-
-- Start with a short attack on impacts; the default `0.01` is already short, but a click or UI
-  sound may want `attack=0`.
-- Use `vary` on any sound heard often, so repeated footsteps, hits or pickups do not sound
-  mechanical. Keep pitch variation small (a few percent) for UI sounds.
-- Use `limit` on anything that can fire many times per frame or per input event. `voices` caps the
-  number still sounding and `gap` stops the same sound from stacking.
-- In a busy game, sort the sounds into types: `type attack voices=4` caps all attacks together, `type danger duck=6`
-  turns the rest down under a warning, and `sfx slash type=attack` puts a sound in one.
-- Mix UI sounds quieter than combat sounds. `npx toneweft sfx` reports loudness so the bank can be
-  matched without guessing.
-- Build stingers and pickups with `notes` and `step`; build impacts and whooshes with `noise` and a
-  frequency glide.
-- Shape a sound with what instruments have: `lowpass` with `sweep` for a snap, `decay` and `sustain` for a hit over a body,
-  `drive` for grit, `fm` for metal. Most sounds need none of them.
-- A long sound (over 3 s) is flagged. Boss or ambience beds belong in music, not in one-shot SFX.
+`npx toneweft sfx public/sounds.sfx` prints each sound's length, loudness and what eight quick plays add up to (`played` is how many its
+`limit` let through). Only `clip` and `spam-clip`, which are distortion, are broken. After a change it says how the sound differs from
+the last commit. The person hears them with `npx toneweft audition public`, where **×8** plays a burst, or in a busy moment of the game,
+which is where a sound is really judged. Change one at a time, so they can tell what made the difference.

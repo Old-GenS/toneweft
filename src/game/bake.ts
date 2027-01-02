@@ -15,8 +15,6 @@ export interface BakeOptions {
   style?: StyleId;
   /** Half the memory in the game. */
   mono?: boolean;
-  /** The most synth sources sounding at once; none left out unless set. */
-  maxSources?: number;
 }
 
 // Fade the last 0.25 s of a stem, so a delay echo still ringing at the end of the tail stops
@@ -43,7 +41,7 @@ export async function bakeCue(song: Song, options: BakeOptions = {}): Promise<Ba
     const length = Math.ceil((plan.preroll + part.seconds + tailSeconds) * sampleRate);
     for (const layer of layers) {
       const ctx = new OfflineAudioContext(channels, length, sampleRate);
-      const engine = new Engine(ctx, { masterChain: false, meters: false, maxSources: options.maxSources ?? Infinity });
+      const engine = new Engine(ctx, { masterChain: false, meters: false });
       try {
         engine.load(song);
         engine.setStyle(options.style ?? song.meta.style);

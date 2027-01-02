@@ -191,8 +191,10 @@ describe('the checker', () => {
     expect(errors.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('rejects a note outside the role range', () => {
-    expect(errorsFor('track b role=bass\n| C6/1 |').some((e) => e.includes('out of range'))).toBe(true);
+  it('takes any note the instruments play, in any part, and rejects one they do not', () => {
+    expect(errorsFor('track b role=bass\n| C6/1 |')).toEqual([]);
+    expect(errorsFor('track a role=lead\n| A0/1 |')).toEqual([]);
+    expect(errorsFor('track a role=lead\n| D8/1 |').some((e) => e.includes('the instruments play A0 to C8'))).toBe(true);
   });
 
   it('rejects tracks with different bar counts', () => {

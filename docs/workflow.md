@@ -65,22 +65,11 @@ npx toneweft check music/ashen-gate.song
 npx toneweft check music
 ```
 
-With one song, `check` prints how much plays and how loud in each section, with and without each layer, how
-loud every part plays, and a list of what to fix with the edit to try: clashes, notes outside the
-`# chords:` map, parts lost under or covering the lead, a boss layer too weak to notice, a loop that is too
-long or rings over its own start. It renders the song in a browser, so it takes about 15 seconds. `--detail`
-adds each part's density, range and load.
+It says what is broken, such as a bar that doesn't add up, and lists notes music theory would question, in case one was a slip. If you meant
+it, it is right. With a folder it prints a line for each song. `--detail` adds numbers, such as how loud each part plays.
 
-With a folder it prints one quick line for each song. It exits nonzero on a parse error or an empty folder.
-
-Fix a level with `vol=` on the track or `vol.<style>=` for one style; use a `# balance-ok` comment when it is
-deliberate. For a starting `vol`, read the instrument's measured playing loudness in
-`node_modules/toneweft/docs/patch-levels.md` (or `docs/patch-levels.md` in the Toneweft repo): two patches that
-differ by d LU need volumes in the ratio 10^(d/20).
-
-A clash or off-chord count is a report, not a failure. If a note is intentional, explain it in the
-song with a `# ok @<bar> <track> <note>: <reason>` line. The reason should say what the note is
-doing, not just “intentional”.
+For a starting `vol`, `node_modules/toneweft/docs/patch-levels.md` (`docs/patch-levels.md` in the Toneweft repo) has how loud each instrument
+plays: two that differ by d LU need volumes in the ratio 10^(d/20).
 
 ## 4. Listen in the audition page
 
@@ -183,7 +172,7 @@ npx toneweft sfx music/hit.sfx           # length, timing, peak, loudness and re
 npx toneweft audition music              # listen to sounds and try ×8
 ```
 
-Fix any `clip` or `spam-clip` flag from `sfx`, and use `limit` on sounds that can fire many times
+`clip` and `spam-clip` mean distortion. Use `limit` on sounds that can fire many times
 in one frame. On the audition page, an `.sfx` card has one button per sound and a `×8` button that
 plays it eight times 12 ms apart and reports how many plays the limit accepted.
 
