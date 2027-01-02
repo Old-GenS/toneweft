@@ -73,8 +73,8 @@ interface Entry<Theme> {
   slot: Slot<Theme> | null;
 }
 
-/** What the finished mix is turned up by, 18 dB. */
-const OUTPUT_GAIN = 8;
+/** What the finished mix is turned up by, 21 dB. */
+const OUTPUT_GAIN = 11;
 
 /** What exists once the context does. */
 interface Graph {
@@ -457,24 +457,17 @@ export class GameAudio<Theme extends string = string> {
       return node;
     };
 
-    const master = gain(0.9);
-    const compressor = own(ctx.createDynamicsCompressor());
-    compressor.threshold.value = -18;
-    compressor.knee.value = 20;
-    compressor.ratio.value = 6;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.25;
     // The buses mix music and effects with room to spare, so the whole game is turned up here, last, to about -24 LUFS,
-    // where games are usually mixed. Without it a game played some 25 dB under any other tab. The limiter catches a
-    // crowded fight.
-    const loud = gain(OUTPUT_GAIN);
+    // where games are usually mixed. Without it a game played some 25 dB under any other tab.
+    const master = gain(OUTPUT_GAIN);
+    // One limiter at the very end: it catches a crowded fight, and a second would cost as much as the rest together.
     const output = own(ctx.createDynamicsCompressor());
     output.threshold.value = -4;
     output.knee.value = 3;
     output.ratio.value = 20;
     output.attack.value = 0.001;
     output.release.value = 0.12;
-    master.connect(compressor).connect(loud).connect(output).connect(ctx.destination);
+    master.connect(output).connect(ctx.destination);
 
     const musicBus = gain(this.musicGain * this.musicLevel);
     musicBus.connect(master);

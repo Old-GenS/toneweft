@@ -862,6 +862,6 @@ EmberSwarm's four songs, matched by `bake`, came out within 1.2 dB of the volume
 
 A game that moves to this version must drop the `gainDb` values that evened its songs out, or they apply twice.
 
-0.20.1 turned the whole game up by 18 dB, with a limiter after it. At full volume EmberSwarm's menu had reached the speakers at
-about −42 dB and now does at −23; a fight is at about −19 and peaks at 0.90. Every check had measured buses and files, and none the
+0.20.1 turned the whole game up, with one limiter at the end in place of the old compressor (two cost too much CPU). At full volume EmberSwarm's menu had reached the speakers at
+about −42 dB and now does at −23; a fight is at about −18 and peaks at 0.91. Every check had measured buses and files, and none the
 output. `check:game-audio` now does (`loudEnough`).
