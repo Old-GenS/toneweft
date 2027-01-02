@@ -12,9 +12,21 @@ const manifest = (change = {}) => ({
 });
 
 describe('toneweft bake options', () => {
+  it('has a light mode for games and a full one for the best sound, each with its own limits', () => {
+    const pick = ({ bitrate, maxMb, maxSources }) => ({ bitrate, maxMb, maxSources });
+    expect(pick(parseBakeArgs(['music']))).toEqual({ bitrate: 96, maxMb: 50, maxSources: 200 });
+    expect(pick(parseBakeArgs(['music', '--quality', 'full']))).toEqual({ bitrate: 256, maxMb: Infinity, maxSources: Infinity });
+    // Any one setting can be tuned in either mode.
+    expect(pick(parseBakeArgs(['music', '--quality', 'full', '--max-mb', '80']))).toEqual({ bitrate: 256, maxMb: 80, maxSources: Infinity });
+    expect(pick(parseBakeArgs(['music', '--max-sources', '400']))).toEqual({ bitrate: 96, maxMb: 50, maxSources: 400 });
+    expect(() => parseBakeArgs(['music', '--quality', 'best'])).toThrow('game or full');
+    const hash = (...args) => sourceHash('song', parseBakeArgs(['music', ...args]), '1');
+    expect(new Set([hash(), hash('--quality', 'full'), hash('--max-sources', '400'), hash('--loudness', '-28')]).size).toBe(4);
+  });
+
   it('bakes to 96 kbps stereo MP3s beside the songs by default', () => {
     expect(parseBakeArgs(['music'])).toEqual({
-      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, maxMb: 50, loudness: -31, reverb: 2.8, style: null, mono: false, force: false, check: false,
+      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, maxMb: 50, maxSources: 200, loudness: -31, reverb: 2.8, style: null, mono: false, force: false, check: false,
     });
   });
 

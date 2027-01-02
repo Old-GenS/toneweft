@@ -39,6 +39,8 @@ export interface SongFiles {
   baked: { manifest: BakedManifest; audio: Map<string, ArrayBuffer> } | null;
   /** Why the song plays live. */
   reason: string;
+  /** What the last bake changed the song's level by, so it plays as loud live, while it is edited, as it ships. */
+  matchDb: number;
 }
 
 /** The text at an address. When there is none it is null, or an Error that says why if the text is needed. */
@@ -98,9 +100,11 @@ export async function downloadSong(folder: string, name: string): Promise<SongFi
   const [text, json] = await Promise.all([readText(`${address}.song`), readText(`${address}.baked.json`)]);
   let baked: SongFiles['baked'] = null;
   let reason = 'it has not been baked';
+  let matchDb = 0;
   if (json !== null) {
     try {
       const manifest = readBakedManifest(json);
+      matchDb = manifest.matchDb ?? 0;
       if (text !== null && manifest.song !== textHash(text)) throw new Error('it changed since it was baked');
       baked = { manifest, audio: await downloadAudio(folder, manifest) };
     } catch (error) {
@@ -111,7 +115,7 @@ export async function downloadSong(folder: string, name: string): Promise<SongFi
   if (text === null && !baked) {
     throw new Error(`no song called '${name}': there is no ${address}.song. Is it in the folder, and spelled the same?`);
   }
-  return { name, address, text, baked, reason };
+  return { name, address, text, baked, reason, matchDb };
 }
 
 async function openBaked(ctx: BaseAudioContext, { manifest, audio }: NonNullable<SongFiles['baked']>): Promise<GameSong> {
@@ -144,7 +148,7 @@ export async function openSong(ctx: BaseAudioContext, files: SongFiles): Promise
   const { liveSong } = await import('./live-song');
   let song: GameSong;
   try {
-    song = liveSong(ctx, files.text);
+    song = liveSong(ctx, files.text, 10 ** (files.matchDb / 20));
   } catch (error) {
     throw new Error(`${files.address}.song has mistakes:\n${(error as Error).message}`);
   }

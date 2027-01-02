@@ -14,6 +14,14 @@ const FORMATS = ['mp3', 'wav'];
 const LOUDNESS = -31;
 /** Memory one song may take in a game, in MB: a minute's loop with a boss layer fits in stereo. */
 const MAX_MB = 50;
+/**
+ * The two ways to bake. `game` is light on the player's device, and its limits are there for that. `full` is for the
+ * best sound, whatever it costs, and has none. Each setting can be changed by itself with its own option.
+ */
+export const QUALITIES = {
+  game: { bitrate: 96, maxMb: MAX_MB, maxSources: 200 },
+  full: { bitrate: 256, maxMb: Infinity, maxSources: Infinity },
+};
 const ONE_TARGET = 'give one .song or .sfx file, or a folder of them';
 
 const isBakeable = (file) => ['.song', '.sfx'].includes(extname(file));
@@ -28,7 +36,7 @@ export function parseBakeArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith('--')) positional.push(arg);
     else if (['--mono', '--force', '--check'].includes(arg)) flags.add(arg);
-    else if (['--out', '--format', '--bitrate', '--style', '--max-mb', '--reverb', '--loudness'].includes(arg)) {
+    else if (['--out', '--format', '--bitrate', '--style', '--max-mb', '--reverb', '--loudness', '--quality', '--max-sources'].includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
       values[arg] = value;
@@ -38,10 +46,15 @@ export function parseBakeArgs(argv) {
   if (positional.length !== 1) throw new Error(ONE_TARGET);
   const format = values['--format'] ?? 'mp3';
   if (!FORMATS.includes(format)) throw new Error(`--format must be ${FORMATS.join(' or ')}`);
-  const bitrate = Number(values['--bitrate'] ?? 96);
+  const quality = values['--quality'] ?? 'game';
+  if (!Object.hasOwn(QUALITIES, quality)) throw new Error(`--quality must be ${Object.keys(QUALITIES).join(' or ')}`);
+  const preset = QUALITIES[quality];
+  const bitrate = Number(values['--bitrate'] ?? preset.bitrate);
   if (!Number.isInteger(bitrate) || bitrate < 32 || bitrate > 320) throw new Error('--bitrate needs kbps from 32 to 320');
-  const maxMb = Number(values['--max-mb'] ?? MAX_MB);
+  const maxMb = Number(values['--max-mb'] ?? preset.maxMb);
   if (!(maxMb > 0)) throw new Error('--max-mb needs a number above 0');
+  const maxSources = Number(values['--max-sources'] ?? preset.maxSources);
+  if (!(maxSources > 0)) throw new Error('--max-sources needs a number above 0');
   const reverb = Number(values['--reverb'] ?? 2.8);
   if (!(reverb >= 0 && reverb <= 10)) throw new Error('--reverb needs seconds from 0 to 10');
   const loudness = Number(values['--loudness'] ?? LOUDNESS);
@@ -55,6 +68,7 @@ export function parseBakeArgs(argv) {
     format,
     bitrate,
     maxMb,
+    maxSources,
     loudness,
     /** For sounds: the game's `reverbSeconds`. */
     reverb,
@@ -79,8 +93,8 @@ export function songFiles(target) {
 
 /** Identifies a bake: the same text, options and Toneweft version give the same files. */
 export function sourceHash(text, options, version, sounds = false) {
-  const { format, bitrate, style, mono } = options;
-  const settings = [version, format, format === 'mp3' ? bitrate : null, sounds ? options.reverb : style, mono];
+  const { format, bitrate, style, mono, maxSources, loudness } = options;
+  const settings = [version, format, format === 'mp3' ? bitrate : null, sounds ? options.reverb : style, mono, ...(sounds ? [] : [String(maxSources), loudness])];
   return createHash('sha256').update(JSON.stringify(settings)).update(text.replaceAll('\r\n', '\n')).digest('hex').slice(0, 16);
 }
 

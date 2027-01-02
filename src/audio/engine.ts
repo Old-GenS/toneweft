@@ -123,6 +123,9 @@ export interface EngineOptions {
   masterChain?: boolean;
   /** Cap the convolution reverb impulse, in seconds; defaults to no cap. */
   reverbMaxSeconds?: number;
+  /** The most synth sources sounding at once; past it the quietest older notes fade. Defaults to `OSCILLATOR_BUDGET`
+   *  (200), which a phone keeps up with. Raise it where sound matters more than speed. */
+  maxSources?: number;
   /** Create the splitter and analysers behind `levels()`; defaults to true. */
   meters?: boolean;
 }
@@ -203,6 +206,7 @@ export class Engine {
   constructor(ctx: BaseAudioContext, options: EngineOptions = {}) {
     this.ctx = ctx;
     this.voiceKit = createVoiceKit(ctx);
+    if (options.maxSources !== undefined) this.voiceKit.oscillatorBudget = options.maxSources;
     // If playback started on the interval before the worklet module loaded, switch to the
     // audio-thread ticker once it is ready.
     void this.voiceKit.measuredWorkletLoad.then((loaded) => {

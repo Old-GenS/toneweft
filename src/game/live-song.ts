@@ -5,12 +5,13 @@ import { gameLoop } from '../music/cue';
 import { parseSong } from '../music/song';
 import type { GameSong } from './song';
 
-/** Parses the song and builds its engine. Throws with the parser's messages when it has mistakes. */
-export function liveSong(ctx: BaseAudioContext, text: string): GameSong {
+/** Parses the song and builds its engine. `level` is what its last bake turned it to. Throws with the parser's messages when it has mistakes. */
+export function liveSong(ctx: BaseAudioContext, text: string, level = 1): GameSong {
   const parsed = parseSong(text);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   const { song } = parsed;
   const output = ctx.createGain();
+  output.gain.value = level;
   const engine = new Engine(ctx, { destination: output, masterChain: false, meters: false });
   engine.load(song);
   engine.setLoop(gameLoop(song));

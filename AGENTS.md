@@ -173,6 +173,15 @@ For games that one way is `GameAudio`:
 
 ## Two kinds of limit
 
+Making a game and shipping it are two stages with two sets of numbers. While it is made, songs play live on the developer's machine:
+`song-cpu` measures that, and only the live source cap applies. What ships is a file on a player's device: `check:game-cpu`, memory and
+download measure that. Never judge one stage by the other's numbers.
+
+A limit belongs to a mode. `bake --quality game` is light on the player's device and has limits for that; `--quality full` is for the
+best sound and has none; a developer can tune each. Live playback keeps to 200 sources unless the app sets `maxSources`. Never
+let one mode's limit reach the other. These modes existed from 2026-12-05 until the rewrite of 2026-12-26 dropped them, and every
+limit then hit everything.
+
 Some protect the player, on purpose, and stay, with their tests: at most 200 synth sources at once in live playback, at most 50 MB for
 a baked song, the repeat limits on sounds, the check that a changed sound fits the game, and `check:game-cpu`. Without them
 a phone lags or crackles, or a fight turns to mush. Changing one is the owner's call.
