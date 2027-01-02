@@ -98,9 +98,8 @@ npx toneweft bake public/sounds.sfx
 Nothing changes in your code. While you work, a song is played live by the synth, so an edit is heard on
 the next reload. `bake` saves each song as audio files beside it, and `GameAudio` plays those as long as
 the song hasn't changed since. A shipped game then never downloads or runs the synth: its
-file is in your build (`live-song-….js`), but no player fetches it. To check a build, look for `'files'` in
-`audio.playing.source`. `bake` also brings every
-song to one volume, just under the sound effects, and refuses a silent one; played from its text, a song has its own.
+file is in your build (`live-song-….js`), but no player fetches it. In a build, `audio.playing.source` is `'files'`.
+`bake` also brings every song to one volume, just under the sound effects, and refuses a silent one.
 
 The sounds work the same way: made from their text while you work, which takes a few seconds as the page loads, and
 played from one audio file, `sounds.sfx.mp3`, once baked. If the game sets `reverbSeconds`, bake with the same number,

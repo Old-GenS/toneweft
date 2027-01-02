@@ -126,7 +126,7 @@ const filesMatch = (folder) => `
   const cue = await bakeCue(parseSong(${JSON.stringify(seamTest)}).song);
   const song = await openSong(new OfflineAudioContext(2, 1, 44100), await downloadSong(${JSON.stringify(folder)}, 'seam test'));
   if (song.source !== 'files') return { error: 'played live' };
-  // `bake` moves every song to one loudness; here only the files are judged, so that move is taken back out.
+  // The bake moves every song to one loudness; here only the files are judged, so that move is taken back out.
   const { matchDb } = await (await fetch(${JSON.stringify(folder)} + 'seam test.baked.json')).json();
   const level = song.output.gain.value / 10 ** (matchDb / 20);
   // Each bake draws its own reverb noise, so one quiet part can differ by a dB or two; the total can't.
