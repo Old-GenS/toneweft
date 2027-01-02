@@ -550,7 +550,8 @@ It installs Toneweft from npm. The original steps:
 20. A check that shipped `GameAudio` never costs more CPU than the same job in simple hand-written Web Audio —
     done (`npm run check:game-cpu`: 0.7% of a core each, and 0.9% against 4.4% with reverb). It found that
     the reverb on the sound effects cost more than all the rest, so sounds are now rendered with it.
-21. Release 0.11.0 and move EmberSwarm and Emberfall to it. Tried on a copy of EmberSwarm (2026-12-26): in a
+21. Release 0.11.0 and move EmberSwarm and Emberfall to it — done; both play baked songs and sounds through
+    `GameAudio`. Tried on a copy of EmberSwarm (2026-12-26): in a
     run its audio took 1.5% of the audio thread's time instead of 37%, and its script shrank from 292 to
     159 KB. Its loops of 2 to 3 minutes would take about 100 MB of memory each in stereo, over the
     50 MB that `bake` allows, so it needs shorter loops, and mono for some.
@@ -698,8 +699,8 @@ bangs also get a low tone and `squash`. Since 2026-12-31 a layer can hold its le
 (`lowpass`), so steady tones such as a car horn no longer need a recording.
 
 Removed on 2027-01-01, with the `band` layer and the tool that measured them: they rang too long for a busy game and could
-not be changed by hand. A game that wants a real sound plays a recording itself. Emberfall still has 15 such sounds in its
-own file, and must replace them before it moves past 0.18.1.
+not be changed by hand. A game that wants a real sound plays a recording itself. Emberfall had 15 such sounds, and
+replaced them when it moved to 0.19.0.
 
 ### Sound types and the rest of the controls (2026-12-31)
 
@@ -711,7 +712,7 @@ Tones and noises also got the controls instruments have: `drive` (the same code,
 `decay` with `sustain`. FM and `wobble` share one oscillator inside `Sfx`; the synth's version also handles bends and
 velocity, which sounds don't have. Left out: chorus, formants, delay sends and delayed vibrato, until a sound needs one.
 
-Next, in EmberSwarm (not done yet): keep every sound as it is, make no new ones, and give each a type.
+In EmberSwarm (done): every sound stayed as it was, and each got a type.
 
 | Type | Sounds | Rule |
 | --- | --- | --- |
