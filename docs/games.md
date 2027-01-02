@@ -99,7 +99,7 @@ Nothing changes in your code. While you work, a song is played live by the synth
 the next reload. `bake` saves each song as audio files beside it, and `GameAudio` plays those as long as
 the song hasn't changed since. A shipped game then never downloads or runs the synth: its
 file is in your build (`live-song-….js`), but no player fetches it. In a build, `audio.playing.source` is `'files'`.
-`bake` also brings every song to one volume, just under the sound effects, and refuses a silent one.
+`bake` also brings every song to one volume, just under the sound effects (`--loudness <lufs>` changes it).
 
 The sounds work the same way: made from their text while you work, which takes a few seconds as the page loads, and
 played from one audio file, `sounds.sfx.mp3`, once baked. If the game sets `reverbSeconds`, bake with the same number,
@@ -129,6 +129,7 @@ fails when a file was edited and not baked again. `bake` needs `vite` and Chrome
 | `layer`, `fadeSeconds` | `'boss'`, 1.5 | The layer `setIntensity()` fades, and how long it takes. |
 | `duckDb` | -9 | How far ducking turns the music down. |
 | `musicGain`, `sfxGain` | 0.36, 0.55 | The balance between music and effects. |
+| `outputGain` | 8 | How loud the whole game is, music and effects together. |
 | `reverbSeconds` | 2.8 | The hall that sounds with `verb` ring in; 0 for none. Bake the sounds with the same `--reverb`. |
 | `createContext` | | Returns your own `AudioContext`, if the game has one. |
 

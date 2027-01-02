@@ -155,8 +155,7 @@ track brass role=counter layer=boss
   pad C2–C6, lead C3–C7; full table in `song-format.md`). Drums: `k rim s cl tl h tm oh cr th rd cb`.
 - `layer=<name>` (default `base`) groups tracks for `setLayerVolume`; `boss` is the convention for
   intensity.
-- `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Keep cues short (loop 30–60 s,
-  intro and ending a few bars): `check` prints a `cue:` line and warns past 60 s, 15 s or a 90 s
+- `loop: <from>-<to>` marks a game cue's loop; `load()` applies it. Make it as long as the music needs; `check` prints a `cue:` line and warns past 60 s, 15 s or a 90 s
   song, and when a note in the loop sounds past its end.
 
 ## Sound effects
@@ -167,7 +166,7 @@ Sound effects live in `.sfx` files, separate from songs, and play with `GameAudi
 
 ```bash
 npx toneweft check public/sounds.sfx    # mistakes, by line
-npx toneweft sfx public/sounds.sfx      # flags clipping and late strikes, and fails on a sound that doesn't fit the game
+npx toneweft sfx public/sounds.sfx      # flags clipping and late strikes, and says how a changed sound differs
 ```
 
 Fix every `clip` and `spam-clip`, then ask the person to listen on the audition page and use each

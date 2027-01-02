@@ -6,6 +6,12 @@ import { basename, extname, join, resolve } from 'node:path';
 import { STYLES } from './styles.mjs';
 
 const FORMATS = ['mp3', 'wav'];
+/**
+ * How loud every song plays in a game, in LUFS, before `GameAudio`'s music bus. Every song is measured and
+ * brought here, as `song-levels` does for a music app, so nobody sets volumes by hand. It is the level the
+ * mixes of EmberSwarm's songs were accepted at, just under the sound effects (a mono file counted from both speakers).
+ */
+const LOUDNESS = -31;
 /** Memory one song may take in a game, in MB: a minute's loop with a boss layer fits in stereo. */
 const MAX_MB = 50;
 const ONE_TARGET = 'give one .song or .sfx file, or a folder of them';
@@ -22,7 +28,7 @@ export function parseBakeArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith('--')) positional.push(arg);
     else if (['--mono', '--force', '--check'].includes(arg)) flags.add(arg);
-    else if (['--out', '--format', '--bitrate', '--style', '--max-mb', '--reverb'].includes(arg)) {
+    else if (['--out', '--format', '--bitrate', '--style', '--max-mb', '--reverb', '--loudness'].includes(arg)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('--')) throw new Error(`${arg} needs a value`);
       values[arg] = value;
@@ -38,6 +44,8 @@ export function parseBakeArgs(argv) {
   if (!(maxMb > 0)) throw new Error('--max-mb needs a number above 0');
   const reverb = Number(values['--reverb'] ?? 2.8);
   if (!(reverb >= 0 && reverb <= 10)) throw new Error('--reverb needs seconds from 0 to 10');
+  const loudness = Number(values['--loudness'] ?? LOUDNESS);
+  if (!Number.isFinite(loudness)) throw new Error('--loudness needs a number of LUFS');
   const style = values['--style'] ?? null;
   if (style !== null && !STYLES.includes(style)) throw new Error(`unknown style ${style}; use ${STYLES.join(', ')}`);
   return {
@@ -47,6 +55,7 @@ export function parseBakeArgs(argv) {
     format,
     bitrate,
     maxMb,
+    loudness,
     /** For sounds: the game's `reverbSeconds`. */
     reverb,
     style,

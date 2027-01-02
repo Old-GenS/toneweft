@@ -43,6 +43,7 @@ Commands:
         [--format mp3|wav] [--style <id>] unchanged songs are skipped, --force bakes them anyway, and
         [--force] [--check]              --check only fails if a song needs baking; a song over
         [--max-mb <n>]                   50 MB of game memory is refused unless --max-mb allows it
+        [--loudness <lufs>]              --loudness is how loud every song plays; default -31
         [--reverb <s>]                   --reverb is the game's reverbSeconds, for sounds; default 2.8
   sfx <file.sfx>                         Render each sound and report peak, loudness and repeat stacking,
         [--against <commit|file>]        and fail if one changed since the last commit doesn't fit the game

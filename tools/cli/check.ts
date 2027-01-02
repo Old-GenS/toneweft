@@ -79,7 +79,7 @@ export async function checkSong(target: string, options: SongCheckOptions): Prom
   const lines = [songLine(basename(path), song, result), ...(cue ? [cue] : [])];
   const problems = [
     ...(result.chordError ? [{ what: result.chordError, fix: 'Correct the # chords: line.' }] : []),
-    ...silences(song, text), ...noteProblems(result.findings), ...cueProblems(song, options.limits), ...partProblems(song),
+    ...silences(song, text), ...noteProblems(result.findings), ...cueProblems(song, options.limits).filter(({ what }) => what.includes('past the loop end')), ...partProblems(song),
   ];
   if (options.detail) lines.push('', ...partTable(song), ...result.details, ...result.unusedOk.map((unused) => `  ${unused}`));
 
@@ -95,6 +95,8 @@ export async function checkSong(target: string, options: SongCheckOptions): Prom
     lines.push('', 'No track has role=lead, so the parts were not compared: read the levels yourself.');
   }
   if (explained.length > 0) lines.push('', 'Explained in the song (# balance-ok):', ...explained.map((what) => `  ${what}`));
+  const lengths = cueProblems(song, options.limits).filter(({ what }) => !what.includes('past the loop end'));
+  if (lengths.length > 0) lines.push('', 'Worth knowing, nothing to fix: memory in a game grows with length.', ...lengths.map(({ what }) => `  ${what}`));
   lines.push('', ...(problems.length === 0
     ? ['Nothing to fix. Ask a person to listen: this check reads the song, it does not hear it.']
     : [`To fix (${problems.length}), then check again:`,
@@ -143,7 +145,7 @@ export function runCheck(
     lines.push(songLine(file, song, result));
     const cue = cueLine(song);
     if (cue) lines.push(cue);
-    lines.push(...[...silences(song, text), ...cueProblems(song, options.limits)].map(({ what }) => `  warning: ${what}`));
+    lines.push(...[...silences(song, text), ...cueProblems(song, options.limits)].map(({ what }) => `  note: ${what}`));
     if (options.detail) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);

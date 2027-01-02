@@ -31,6 +31,8 @@ export interface GameAudioOptions<Theme extends string = string> {
   musicGain?: number;
   /** Gain of the effects bus at full level; default 0.55. */
   sfxGain?: number;
+  /** What the finished mix, music and effects together, is turned up by before the limiter; default 8. */
+  outputGain?: number;
   /** Length in seconds of the reverb that sounds with `verb` ring in; default 2.8. Longer takes more memory. Baked
    *  sounds must be baked with the same `--reverb`. */
   reverbSeconds?: number;
@@ -40,7 +42,7 @@ export interface GameAudioOptions<Theme extends string = string> {
 
 const OPTIONS: Record<keyof GameAudioOptions, true> = {
   music: true, sfx: true, gainDb: true, layer: true, fadeSeconds: true, crossfadeSeconds: true, duckDb: true,
-  musicGain: true, sfxGain: true, reverbSeconds: true, createContext: true,
+  musicGain: true, sfxGain: true, outputGain: true, reverbSeconds: true, createContext: true,
 };
 
 export interface GameMusicOptions {
@@ -73,8 +75,8 @@ interface Entry<Theme> {
   slot: Slot<Theme> | null;
 }
 
-/** What the finished mix is turned up by, 21 dB. */
-const OUTPUT_GAIN = 11;
+/** What the finished mix is turned up by, 18 dB. */
+const OUTPUT_GAIN = 8;
 
 /** What exists once the context does. */
 interface Graph {
@@ -457,17 +459,23 @@ export class GameAudio<Theme extends string = string> {
       return node;
     };
 
-    // The buses mix music and effects with room to spare, so the whole game is turned up here, last, to about -24 LUFS,
-    // where games are usually mixed. Without it a game played some 25 dB under any other tab.
-    const master = gain(OUTPUT_GAIN);
-    // One limiter at the very end: it catches a crowded fight, and a second would cost as much as the rest together.
+    const master = gain(0.9);
+    const compressor = own(ctx.createDynamicsCompressor());
+    compressor.threshold.value = -18;
+    compressor.knee.value = 20;
+    compressor.ratio.value = 6;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.25;
+    // The mix above leaves room to spare, so the whole game is turned up here, last, to about -24 LUFS, where games are
+    // usually mixed. Without it a game played some 25 dB under any other tab. The limiter catches a crowded fight.
+    const loud = gain(this.options.outputGain ?? OUTPUT_GAIN);
     const output = own(ctx.createDynamicsCompressor());
     output.threshold.value = -4;
     output.knee.value = 3;
     output.ratio.value = 20;
     output.attack.value = 0.001;
     output.release.value = 0.12;
-    master.connect(output).connect(ctx.destination);
+    master.connect(compressor).connect(loud).connect(output).connect(ctx.destination);
 
     const musicBus = gain(this.musicGain * this.musicLevel);
     musicBus.connect(master);

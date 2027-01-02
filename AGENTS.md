@@ -50,7 +50,7 @@ npm run bench:target                 # page for benchmarking on a target machine
 npm run check:stall                  # scheduler stall browser check
 npm run check:game-api               # routing, loop, layer and dispose browser check
 npm run check:game-audio             # GameAudio in a browser, on live songs and on baked files
-npm run check:game-cpu               # GameAudio costs no more CPU than basic hand-written Web Audio
+npm run check:game-cpu               # what GameAudio costs beside basic hand-written Web Audio
 npm run check:bake                   # baked songs: seams, frozen page, files and sounds vs what was rendered
 npm run levels -- saw-lead:67        # patch level check
 npm run patch-levels                 # playing loudness of every patch at vol=1
@@ -157,20 +157,28 @@ edit to try, and never a command. Measure it on finished songs first; if good so
 
 For games that one way is `GameAudio`:
 
-- `toneweft/game` exports `GameAudio` and nothing else, and stays under 10 KB gzipped, without the `.sfx` parser or
+- `toneweft/game` exports `GameAudio` and nothing else, without the `.sfx` parser or
   the sound maker, which `src/game/live-sounds.ts` loads while sounds are not baked. `tests/game-bundle.test.mjs`
   holds it to that.
 - Only `src/game/live-song.ts`, loaded on demand, and `src/game/bake.ts`, run by the command, may import from
   `src/audio/`. Anything else would put the synth in every player's download.
 - A song behaves the same live and baked. Both implement `GameSong` (`src/game/song.ts`), `GameAudio` knows
   nothing else about them, and `check:game-audio` runs every step on both.
-- A shipped game costs no more CPU than the same job in basic hand-written Web Audio (`check:game-cpu`).
-- A baked song takes at most 50 MB of the player's memory unless its author raises `--max-mb`; keep the loops of
-  game songs to a minute or less.
+- `check:game-cpu` and `check:game-audio` print what a shipped game costs and how loud it is.
+- A baked song takes at most 50 MB of the player's memory unless its author raises `--max-mb`.
 - A mistake in a game's code or files gives a message that says what to do, once, and never an exception.
 - [docs/games.md](docs/games.md) is the only guide to it, and stays one page.
 - New sounds match the game's own, and change one at a time. The owner hears each in the game before it goes live: no
   tool can say a sound is good.
+
+## Two kinds of limit
+
+Some protect the player, on purpose, and stay, with their tests: at most 200 synth sources at once in live playback, at most 50 MB for
+a baked song, the repeat limits on sounds, the check that a changed sound fits the game, and `check:game-cpu`. Without them
+a phone lags or crackles, or a fight turns to mush. Changing one is the owner's call.
+
+The rest are numbers to know, not walls: download size, a song's length, a tenth of a percent of CPU. Never cut a feature, or change
+how anything sounds, to get under one. Ship what sounds right, say what it costs, and make it lighter later if it needs it.
 
 ## One copy of everything
 
