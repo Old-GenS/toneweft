@@ -137,7 +137,21 @@ function pageCode(base, text, style, perSection) {
             plays: t.notes.some((n) => n.tick < s.endTick && n.tick + n.ticks > s.startTick) };
         });
       });
-      return { style, home: song.meta.style, tracks: tracks.map((t) => ({ id: t.id, role: t.role, layer: t.layer, vol: t.styleVol?.[style] ?? t.vol })), sections, levels };
+      // What a game always plays, second by second: the base layer, or the whole song when it has none.
+      const base = tracks.flatMap((t, i) => (t.layer === 'base' ? [i] : []));
+      const heard = new Float32Array(buffer.length);
+      for (const i of base.length > 0 ? base : tracks.keys()) {
+        const data = buffer.getChannelData(i + 2);
+        for (let n = 0; n < heard.length; n += 1) heard[n] += data[n];
+      }
+      const end = Math.floor(sections[sections.length - 1].end * rate);
+      const mix = [];
+      for (let from = 0; from + rate <= end; from += rate) {
+        let sq = 0;
+        for (let n = from; n < from + rate; n += 1) sq += heard[n] * heard[n];
+        mix.push(sq > 0 ? Math.max(-120, -0.691 + 10 * Math.log10(sq / rate)) : -120);
+      }
+      return { mix, whole: gatedLoudness(heard, 0, end, rate), style, home: song.meta.style, tracks: tracks.map((t) => ({ id: t.id, role: t.role, layer: t.layer, vol: t.styleVol?.[style] ?? t.vol })), sections, levels };
     } catch (e) { return { error: String(e && e.stack || e) }; }
   })()`;
 }

@@ -8,7 +8,8 @@ import { parseSfx } from '../../src/sfx/parse';
 import { cueLine, cueProblems } from '../check/cue';
 import { analyzeSong } from '../check/analyze';
 import type { SongAnalysis } from '../check/analyze';
-import { energyTable, levelProblems, levelTable } from '../check/levels';
+import { silenceProblems } from '../check/heard';
+import { energyTable, levelProblems, levelTable, readExceptions } from '../check/levels';
 import type { MeasuredSong } from '../check/levels';
 import { noteProblems } from '../check/notes';
 import { partProblems, partTable } from '../check/stats';
@@ -33,6 +34,9 @@ function siblingRow(file: string, song: Song, mins: string): string {
   const parts = [...new Set(tracks.map(patch))].join(', ');
   return `${file.padEnd(30)} ${song.meta.key.padEnd(5)} ${`${song.meta.tempo} BPM`.padEnd(8)} ${String(song.bars.length).padStart(4)}  ${mins.padStart(5)}  kit: ${first('drums').padEnd(18)}  bass: ${first('bass').padEnd(18)}  lead: ${first('lead').padEnd(18)}  parts: ${parts}${song.meta.hidden ? '  hidden' : ''}`;
 }
+
+/** Silence in a song, but for the bars that `# balance-ok song:` explains. */
+const silences = (song: Song, text: string) => silenceProblems(song, (from, to) => readExceptions(text)('song', from, to) !== null);
 
 const minutes = (seconds: number): string => {
   const total = Math.round(seconds);
@@ -75,7 +79,7 @@ export async function checkSong(target: string, options: SongCheckOptions): Prom
   const lines = [songLine(basename(path), song, result), ...(cue ? [cue] : [])];
   const problems = [
     ...(result.chordError ? [{ what: result.chordError, fix: 'Correct the # chords: line.' }] : []),
-    ...noteProblems(result.findings), ...cueProblems(song, options.limits), ...partProblems(song),
+    ...silences(song, text), ...noteProblems(result.findings), ...cueProblems(song, options.limits), ...partProblems(song),
   ];
   if (options.detail) lines.push('', ...partTable(song), ...result.details, ...result.unusedOk.map((unused) => `  ${unused}`));
 
@@ -139,7 +143,7 @@ export function runCheck(
     lines.push(songLine(file, song, result));
     const cue = cueLine(song);
     if (cue) lines.push(cue);
-    lines.push(...cueProblems(song, options.limits).map(({ what }) => `  warning: ${what}`));
+    lines.push(...[...silences(song, text), ...cueProblems(song, options.limits)].map(({ what }) => `  warning: ${what}`));
     if (options.detail) {
       lines.push(...result.details);
       for (const unused of result.unusedOk) lines.push(`  ${unused}`);

@@ -52,6 +52,13 @@ Commands:
         [--write] [--resume]             (dB) that brings it to -14 LUFS; --write saves the
         [--songs a,b] [--styles a,b|home] table (.json or .ts) after every song
         [--target <lufs>]
+  compose <script> <dir> [--watch]       Run a song's script and check the song it writes in <dir>;
+                                         --watch does both again on every save
+  midi <file.mid> [--time 3/8]           Turn a MIDI file into bars for a song script
+        [--pickup <ticks>] [--grid <n>] [--json <file>]
+  groove <file.mid> [--time 4/4]         Print a beat's swing, hit positions and velocities, to write
+        [--grid <n>] [--json <file>]     the same into a song
+  scripts <dir>                          Fail if song scripts copy toneweft/compose or each other
   copies <dir...>                        Fail if an app holds code copied from Toneweft
   patch-levels [style]                   Measure how loud every instrument plays at vol=1
   levels <id:note,...>                   Compare instruments' level and low/mid/high energy
@@ -139,6 +146,18 @@ async function main(argv) {
     if (args.length === 0) fail('toneweft copies: missing <dir...>');
     const { main: findCopies } = await import('../tools/copies.mjs');
     process.exitCode = findCopies(args);
+    return;
+  }
+  if (command === 'midi') {
+    if (args.length === 0) fail('toneweft midi: missing <file.mid>');
+    (await import('../tools/compose/midi.mjs')).main(args);
+    return;
+  }
+  const compose = { groove: 'groove.mjs', compose: 'loop.mjs', scripts: 'scripts.mjs' };
+  if (Object.hasOwn(compose, command)) {
+    if (command === 'scripts') await requireVite(command);
+    const script = resolve(ROOT, 'tools/compose', compose[command]);
+    process.exitCode = spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' }).status ?? 1;
     return;
   }
   if (Object.hasOwn(SCRIPTS, command)) {

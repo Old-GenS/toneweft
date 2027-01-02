@@ -58,6 +58,10 @@ npx toneweft song-levels music --table src/song-levels.ts --write
 npx toneweft patch-levels
 npx toneweft levels saw-lead:67,oboe:67
 npx toneweft timbre synthwave saw-lead
+npx toneweft compose tools/songs/title.mjs public/music --watch  # build a song from its script and check it
+npx toneweft midi tune.mid --time 3/4 --json tune.json           # a MIDI file as bars for a script
+npx toneweft groove beat.mid                                     # swing, hits and velocities of a beat
+npx toneweft scripts tools/songs                                 # song scripts that copy a shared tool
 npx toneweft copies src tools
 ```
 
@@ -255,7 +259,9 @@ intervals and bass, and `drumForMidi(38)` names the drum for a General MIDI numb
 
 `toneweft/tools/browser` exports `openEdge()` (a headless browser with audio muted; pass
 `{ proxy: true }` to open a page on the internet through the environment's proxy) and `sleep()`;
-`toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
+`toneweft/compose` exports the tools a script needs to write a song: chord symbols, voicings, drum grids, sections and the
+file itself. Drumline Radio's songs and a game's are built with the same ones
+([guide](skills/toneweft/references/composing.md)). `toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
 
 ### Cues
 

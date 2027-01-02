@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { misfits, soundsBefore } from '../tools/browser/sfx-fit.mjs';
+import { flagsOf, misfits, soundsBefore } from '../tools/browser/sfx-fit.mjs';
 
 const row = (name, ring, weight, fill, text = '') => ({ name, ring, weight, fill, text });
 // EmberSwarm's own numbers, 2026-12-30: the sounds it had, and the realistic ones that ruined it.
@@ -47,5 +47,13 @@ describe('sounds that do not fit the game', () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe('flagsOf', () => {
+  it('flags a sound effect nobody can hear', () => {
+    const fine = { peakDb: -15, spamPeakDb: -14, length: 0.1, loudnessDb: -29 };
+    expect(flagsOf(fine)).toEqual([]);
+    expect(flagsOf({ ...fine, peakDb: -66, loudnessDb: -120 })).toEqual(['silent']);
   });
 });

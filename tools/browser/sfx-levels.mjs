@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { openEdge } from './cdp.mjs';
 import { kWeighting } from './k-weighting.mjs';
 import { startServer } from './server.mjs';
-import { misfits, soundsBefore } from './sfx-fit.mjs';
+import { flagsOf, misfits, soundsBefore } from './sfx-fit.mjs';
 
 const args = process.argv.slice(2);
 const flag = args.indexOf('--against');
@@ -185,11 +185,7 @@ try {
   } else {
     const rows = result.rows.map((row) => ({
       ...row,
-      flags: [
-        row.peakDb > -1 ? 'clip' : '',
-        row.spamPeakDb > -1 ? 'spam-clip' : '',
-        row.length > 3 ? 'long' : '',
-      ].filter(Boolean).join(','),
+      flags: flagsOf(row).join(','),
     }));
     const db = (value) => (value <= -120 ? '-120.0' : value.toFixed(1));
     console.log('name                 length   hit    peak  loudness  spam-peak  played  flags');
@@ -216,7 +212,7 @@ try {
       if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight.');
       if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
     }
-    process.exitCode = wrong.length > 0 || rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
+    process.exitCode = wrong.length > 0 || rows.some((row) => /clip|silent/.test(row.flags)) ? 1 : 0;
   }
 } catch (error) {
   console.error('sfx failed:', error);

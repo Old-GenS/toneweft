@@ -19,8 +19,10 @@ export interface BakedManifest {
   song: string;
   /** Seconds of lead-in at the start of every file, before the part's first bar. */
   preroll: number;
-  /** Turns the files back to the song's own level, when they were lowered so they don't clip. */
+  /** Turns the files, saved as loud as they can be, to the loudness that every song plays at. */
   level: number;
+  /** What `bake` changed the song's own level by to get there, in dB. */
+  matchDb?: number;
   layers: string[];
   intro: BakedFilesPart | null;
   loop: BakedFilesPart;
