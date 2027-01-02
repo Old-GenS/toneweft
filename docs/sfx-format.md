@@ -101,7 +101,7 @@ parser as songs. A glide's end frequency is also range-checked.
 | `dur` | all layers | required | greater than 0 and at most 30 seconds |
 | `vol` | all layers | required | greater than 0 and at most 1 |
 | `at` | all layers | `0` | 0 to 30 seconds |
-| `attack` | all layers | `0.01` for `tone`/`notes`, `0` for `noise` | 0 to 1 second |
+| `attack` | all layers | `0.01` for `tone`/`notes`, `0` for `noise` | 0 to 30 seconds |
 | `verb` | all layers | `0` | 0 to 1 |
 | `decay`, `sustain` | all layers | no fall | up to 30 seconds, and more than 0 up to 1; used together |
 | `hold` | all layers | `0` | 0 to 30 seconds; `attack` + `decay` + `hold` must be shorter than `dur` |
@@ -110,7 +110,7 @@ parser as songs. A glide's end frequency is also range-checked.
 | `sweep` | `noise`; `tone` and `notes` with `lowpass` | the whole `dur` | up to 30 seconds |
 | `drive` | all layers | `0` | 0 to 1 |
 | `fm` | `tone`, `notes` | none | `<ratio>:<index>[><index>]`, 0.05 to 20 and up to 20 |
-| `step` | `notes` | `0` | 0 to 2 seconds |
+| `step` | `notes` | `0` | 0 to 30 seconds |
 | `glide` | `notes` | no glide | 0.05 to 20 |
 | `wobble` | all layers | none | `<hz>:<semitones>`, 0.1 to 2000 Hz and up to 24 semitones |
 
