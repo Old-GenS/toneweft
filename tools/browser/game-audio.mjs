@@ -83,6 +83,10 @@ const inPage = (base, folder, source) => `(async () => { try {
   await wait(1200);
   const steady = mean(await rms(game.musicBus, 800));
   checks.heard = steady > 0.001;
+  // What reaches the speakers, not a bus inside: a baked song, at full volume, as loud as games are mixed.
+  const spoken = mean(await rms(game.graph.output, 800));
+  report.outputDb = 20 * Math.log10(spoken);
+  checks.loudEnough = ${source === 'files'} ? report.outputDb > -28 && report.outputDb < -14 : report.outputDb > -40;
   report.steady = steady;
 
   const layerLevel = (name) => slot(name).song.source === 'files' ? slot(name).song.layerGains.get('boss').fader.levelAt(game.ctx.currentTime) : null;

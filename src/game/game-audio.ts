@@ -73,8 +73,13 @@ interface Entry<Theme> {
   slot: Slot<Theme> | null;
 }
 
+/** What the finished mix is turned up by, 18 dB. */
+const OUTPUT_GAIN = 8;
+
 /** What exists once the context does. */
 interface Graph {
+  /** The last node before the speakers. */
+  output: AudioNode;
   ctx: AudioContext;
   musicBus: GainNode;
   sfxBus: GainNode;
@@ -459,7 +464,17 @@ export class GameAudio<Theme extends string = string> {
     compressor.ratio.value = 6;
     compressor.attack.value = 0.004;
     compressor.release.value = 0.25;
-    master.connect(compressor).connect(ctx.destination);
+    // The buses mix music and effects with room to spare, so the whole game is turned up here, last, to about -24 LUFS,
+    // where games are usually mixed. Without it a game played some 25 dB under any other tab. The limiter catches a
+    // crowded fight.
+    const loud = gain(OUTPUT_GAIN);
+    const output = own(ctx.createDynamicsCompressor());
+    output.threshold.value = -4;
+    output.knee.value = 3;
+    output.ratio.value = 20;
+    output.attack.value = 0.001;
+    output.release.value = 0.12;
+    master.connect(compressor).connect(loud).connect(output).connect(ctx.destination);
 
     const musicBus = gain(this.musicGain * this.musicLevel);
     musicBus.connect(master);
@@ -470,6 +485,6 @@ export class GameAudio<Theme extends string = string> {
     sfxBus.connect(master);
     const player = new SfxPlayer(ctx, sfxBus);
 
-    return { ctx, musicBus, sfxBus, duckGain, ducker: new Ducker(duckGain.gain), player, owned };
+    return { ctx, output, musicBus, sfxBus, duckGain, ducker: new Ducker(duckGain.gain), player, owned };
   }
 }
