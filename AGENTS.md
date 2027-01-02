@@ -134,6 +134,9 @@ Music apps and games are one engine with one set of tools, and both get all of t
 (`toneweft/compose`), checking it, and matching its loudness (`song-levels` for a music app, `bake` for a game). A tool
 neither side ships to a player costs a game nothing, so "too heavy for games" is no reason to keep one from them.
 
+Each tool has one copy, here. An app imports it and deletes its own. `toneweft/compose` runs while a song is made,
+`toneweft/game` is all a game ships, and `toneweft` is the engine a music app plays with.
+
 Before replacing or rewriting anything, list what the old one did, and check the new one against the list. What it no
 longer does goes first in the pull request, in plain words, and so does every test that goes with it. Delete a test only
 with the behaviour it checks, and only once the owner has agreed to lose that behaviour. A song that plays, at the right

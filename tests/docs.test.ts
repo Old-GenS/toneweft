@@ -44,7 +44,7 @@ describe('docs coverage', () => {
 
   it('documents every CLI command in the README', () => {
     const readme = read('README.md');
-    const missing = ['check', 'render', 'bake', 'sfx', 'audition', 'song-levels', 'patch-levels', 'levels', 'timbre', 'copies']
+    const missing = ['check', 'render', 'bake', 'sfx', 'audition', 'song-levels', 'patch-levels', 'levels', 'timbre', 'compose', 'midi', 'groove', 'scripts', 'copies']
       .filter((command) => !readme.includes(`npx toneweft ${command}`));
     expect(missing).toEqual([]);
   });

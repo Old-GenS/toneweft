@@ -37,9 +37,9 @@ const MAX_PEAK = 0.89;
 /**
  * How loud every song plays in a game, in LUFS, before `GameAudio`'s music bus. Every song is measured and
  * brought here, as `song-levels` does for a music app, so nobody sets volumes by hand. It is the level the
- * mixes of EmberSwarm's songs were accepted at, just under the sound effects.
+ * mixes of EmberSwarm's songs were accepted at, just under the sound effects (a mono file counted from both speakers).
  */
-const LOUDNESS = -34;
+const LOUDNESS = -31;
 
 const work = songs.map((song) => {
   const text = readFileSync(song, 'utf8');

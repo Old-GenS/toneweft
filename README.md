@@ -58,6 +58,10 @@ npx toneweft song-levels music --table src/song-levels.ts --write
 npx toneweft patch-levels
 npx toneweft levels saw-lead:67,oboe:67
 npx toneweft timbre synthwave saw-lead
+npx toneweft compose tools/songs/title.mjs public/music --watch  # build a song from its script and check it
+npx toneweft midi tune.mid --time 3/4 --json tune.json           # a MIDI file as bars for a script
+npx toneweft groove beat.mid                                     # swing, hits and velocities of a beat
+npx toneweft scripts tools/songs                                 # song scripts that copy a shared tool
 npx toneweft copies src tools
 ```
 

@@ -44,10 +44,16 @@ ${writeBlock(drums)}
 `);
 ```
 
-Run it with `node tools/songs/title.mjs`, edit the script and never the `.song` it writes, and keep both in the game's
+Run it with `npx toneweft compose tools/songs/title.mjs public/music --watch`, which checks the song after every save. Edit the script and never the `.song` it writes, and keep both in the game's
 repo. Write every musical choice fresh: melody, chords, voicings, grooves. Write a short song without repeats by hand.
 
+`npx toneweft midi <file.mid>` turns a score's MIDI into bars for a script, and `npx toneweft groove <file.mid>` prints the
+swing, hits and velocities of a beat you like, to write into `drumGrid`.
+
 ## What the radio's songs taught
+
+The whole guide, with the reasons, is `node_modules/toneweft/docs/composing.md`. `docs/song-prompt.md` beside it is the brief to
+fill in before a song, with notes for each style, and `docs/sound.md` describes every instrument and style.
 
 - **Start on the first beat**, with something at full level. Silence or a slow fade sounds like a broken game.
 - **A singable tune is mostly steps**, with a leap saved for the top of a phrase. A tune made of chord tones alone leaps

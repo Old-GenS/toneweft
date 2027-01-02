@@ -3,3 +3,4 @@
 // skills/toneweft/references/composing.md.
 export * from './score.mjs';
 export * from './arranger.mjs';
+export { quantise, readMidi, splitVoices, writeBars } from './midi.mjs';

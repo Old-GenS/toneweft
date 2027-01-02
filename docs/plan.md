@@ -854,6 +854,10 @@ The radio matched its songs' loudness from a measured table, and its songs were 
 and drum grids. The games had neither. `bakeCue()` took a trim from 2026-12-13, but nothing filled it in; the rewrite of
 2026-12-26 removed it with its test, and the pull request did not say so. The song tools were kept out by a rule meant to
 keep the engine small, though they never reach a player. Now `bake` measures and matches every song itself, and
-`toneweft/compose` holds the song tools for both.
+`toneweft/compose` holds the song tools for both. Every radio tool and guide was gone
+through file by file: the song tools, the arranger, the MIDI tools, the write-and-check loop, the copied-script check, the song
+guide and brief, and the sound guide and audit moved here whole, and the radio deletes its own. What stays there is the
+player, its page checks, its notes on past songs, and the songs with the script that makes each.
+EmberSwarm's four songs, matched by `bake`, came out within 1.2 dB of the volumes its owner had accepted by hand.
 
 A game that moves to this version must drop the `gainDb` values that evened its songs out, or they apply twice.
