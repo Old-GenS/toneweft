@@ -9,6 +9,8 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { gatedLoudness } from './gated-loudness.mjs';
+import { kWeighting } from './k-weighting.mjs';
 import { isCurrent, isSounds, manifestFile, manifestFiles, parseBakeArgs, readManifest, songFiles, songId, sourceHash, stemArgs, stemFile } from './bake-options.mjs';
 
 function fail(message, code = 1) {
@@ -32,6 +34,12 @@ const { version } = JSON.parse(readFileSync(new URL('../../package.json', import
 const TIMEOUT = Number(process.env.BAKE_TIMEOUT) || 600;
 /** 16-bit files clip above full scale, and an MP3 can overshoot its source a little. */
 const MAX_PEAK = 0.89;
+/**
+ * How loud every song plays in a game, in LUFS, before `GameAudio`'s music bus. Every song is measured and
+ * brought here, as `song-levels` does for a music app, so nobody sets volumes by hand. It is the level the
+ * mixes of EmberSwarm's songs were accepted at, just under the sound effects.
+ */
+const LOUDNESS = -34;
 
 const work = songs.map((song) => {
   const text = readFileSync(song, 'utf8');
@@ -78,13 +86,33 @@ function bakeInPage(page, base, text) {
     for (const [, part] of parts) for (const stem of Object.values(part.stems)) {
       for (let c = 0; c < stem.numberOfChannels; c += 1) for (const x of stem.getChannelData(c)) peak = Math.max(peak, Math.abs(x));
     }
+    // The base layer's loudness is the song's: the others come and go over it.
+    const kWeighting = ${kWeighting.toString()};
+    ${gatedLoudness.toString()}
+    const heard = cue.layers.includes('base') ? ['base'] : cue.layers;
+    const first = cue.loop.stems[heard[0]];
+    const weigh = new OfflineAudioContext(first.numberOfChannels, Math.round(cue.loop.seconds * first.sampleRate), first.sampleRate);
+    const { input, output } = kWeighting(weigh);
+    output.connect(weigh.destination);
+    for (const layer of heard) {
+      const source = weigh.createBufferSource();
+      source.buffer = cue.loop.stems[layer];
+      source.connect(input);
+      source.start(0, cue.preroll);
+    }
+    const weighed = await weigh.startRendering();
+    // BS.1770 adds the channels' powers; a mono file comes out of both speakers.
+    const power = new Float32Array(weighed.length);
+    for (let c = 0; c < weighed.numberOfChannels; c += 1) weighed.getChannelData(c).forEach((x, i) => { power[i] += x * x; });
+    const lufs = gatedLoudness(power.map((x) => Math.sqrt(x * (weighed.numberOfChannels === 1 ? 2 : 1))), 0, power.length, weigh.sampleRate);
+    if (!(lufs > -70)) return { error: 'its loop is silent, so there is nothing to bake. \`toneweft check\` on the song says where' };
     window.__toWav = (name, layer, gain) => {
       const stem = cue[name].stems[layer];
       const channels = Array.from({ length: stem.numberOfChannels }, (_, c) => stem.getChannelData(c).map((x) => x * gain));
       window.__wav = new Uint8Array(encodeWav(channels, stem.sampleRate));
       return window.__wav.length;
     };
-    return { song: textHash(text), preroll: cue.preroll, layers: cue.layers, peak, memory,
+    return { song: textHash(text), preroll: cue.preroll, layers: cue.layers, peak, memory, lufs,
       parts: parts.map(([name, { seconds }]) => ({ name, seconds })) };
   } catch (error) { return { error: String(error && error.stack || error) }; } })()`);
 }
@@ -158,10 +186,13 @@ async function bakeSong(page, base, { song, id, text, hash }) {
   const started = Date.now();
   const cue = await withDeadline(bakeInPage(page, base, text));
 
-  const gain = cue.peak > MAX_PEAK ? MAX_PEAK / cue.peak : 1;
+  // The files are saved as loud as they can be, so they sound right in any player and a quiet song loses nothing to
+  // MP3. The manifest's level turns them to the game's loudness.
+  const gain = MAX_PEAK / cue.peak;
+  const matchDb = LOUDNESS - cue.lufs;
   const before = manifestFiles(readManifest(out, id));
   const manifest = {
-    format: 'toneweft-cue', version: 1, song: cue.song, preroll: cue.preroll, level: 1 / gain,
+    format: 'toneweft-cue', version: 1, song: cue.song, preroll: cue.preroll, level: 10 ** (matchDb / 20) / gain, matchDb: +matchDb.toFixed(2),
     layers: cue.layers, intro: null, loop: null, source: hash,
   };
   let bytes = 0;
@@ -180,7 +211,7 @@ async function bakeSong(page, base, { song, id, text, hash }) {
   const now = new Set(manifestFiles(manifest));
   for (const file of before) if (!now.has(file) && file === basename(file)) rmSync(join(out, file), { force: true });
 
-  console.log(`${basename(song)}: ${now.size} files, ${(bytes / 1e6).toFixed(2)} MB to download, ${cue.memory.toFixed(0)} MB of memory, ${Math.round((Date.now() - started) / 1000)} s`);
+  console.log(`${basename(song)}: ${now.size} files, ${(bytes / 1e6).toFixed(2)} MB to download, ${cue.memory.toFixed(0)} MB of memory, volume ${matchDb < 0 ? '' : '+'}${matchDb.toFixed(1)} dB to match, ${Math.round((Date.now() - started) / 1000)} s`);
 }
 
 let server;

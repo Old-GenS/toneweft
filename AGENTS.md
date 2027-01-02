@@ -97,6 +97,7 @@ tests/        unit tests and fixture song
 docs/         overview, plan, song and sfx formats, workflow, games, measured instruments, patch levels,
               song levels and its example CI workflow
 skills/       agent skill (SKILL.md + references), shipped in the package
+tools/compose/  `toneweft/compose`: the tools song scripts share, for music apps and games
 tools/        song and sfx checks, audition page, browser level/scheduler checks, CLI bodies
 tools/cli/    the check command's body, used by the CLI bundle
 tools/measure/  measured-instrument recording analysis, take splitter and comparison page (dev-only, not shipped)
@@ -121,12 +122,22 @@ Toneweft does **not** own:
 - an editor or DAW; `tools/audition/` is a dev-only review page, not a product UI
 - a growing song library: `library/` is a trial. Its six songs ship as starter files to copy, one for each common job; more than that becomes its own
   package
-- song-generation/arranger scripts
+- the scripts of single songs, each with its own melody, chords and grooves (the tools they share are `toneweft/compose`)
 - a full game SFX system beyond one-shot synthesized sounds: sample playback and spatial audio stay in
   the host game (`GameAudio` ducks the music and crossfades themes)
 
-Do not copy the radio UI, `src/songs`, `src/pwa`, `src/music/library.ts` or `tools/arranger` into
-this repo.
+Do not copy the radio UI, `src/songs`, `src/pwa` or `src/music/library.ts` into this repo.
+
+## Every tool on both sides
+
+Music apps and games are one engine with one set of tools, and both get all of them: writing a song
+(`toneweft/compose`), checking it, and matching its loudness (`song-levels` for a music app, `bake` for a game). A tool
+neither side ships to a player costs a game nothing, so "too heavy for games" is no reason to keep one from them.
+
+Before replacing or rewriting anything, list what the old one did, and check the new one against the list. What it no
+longer does goes first in the pull request, in plain words, and so does every test that goes with it. Delete a test only
+with the behaviour it checks, and only once the owner has agreed to lose that behaviour. A song that plays, at the right
+volume, from its first second, always outranks speed and size.
 
 ## One way to do each thing
 

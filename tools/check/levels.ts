@@ -4,6 +4,7 @@
 // A section (8 bars) is judged against its loudest lead, by loudness while playing, so the rests in a
 // sparse part don't count against it.
 import type { Song } from '../../src/music/song';
+import { faintProblems } from './heard';
 import { barsText } from './problem';
 import type { Problem } from './problem';
 import { notesPerBar } from './stats';
@@ -28,6 +29,10 @@ export interface MeasuredSong {
   sections: { from: number; to: number; start: number }[];
   /** `levels[track][section]`. */
   levels: PartLevel[][];
+  /** Loudness of every second of what a game always plays, its base layer. */
+  mix: number[];
+  /** Loudness of that over the whole song, while it plays. */
+  whole: number;
 }
 
 // How far under the lead a supporting part may play, in LU: one above the largest gap that role shows
@@ -105,7 +110,7 @@ function findSlips({ tracks, sections, levels }: MeasuredSong): Slip[] {
 }
 
 /** Reads `# balance-ok [@<from>-<to>|@<bar>] <track>: <reason>`; gives the reason for a track's bars. */
-function readExceptions(text: string): (track: string, from: number, to: number) => string | null {
+export function readExceptions(text: string): (track: string, from: number, to: number) => string | null {
   const found = [...text.matchAll(/^#\s*balance-ok\s+(?:@(\d+)(?:-(\d+))?\s+)?([A-Za-z0-9_-]+):\s*(\S.*)$/gm)].map((match) => ({
     track: match[3],
     from: match[1] ? Number(match[1]) : -Infinity,
@@ -153,7 +158,7 @@ export function levelProblems(measured: MeasuredSong, text: string): LevelReport
     else explained.push(`${say([slip])}: ${reason}`);
   }
 
-  const problems: Problem[] = [];
+  const problems: Problem[] = faintProblems(measured, (from, to) => exception('song', from, to) !== null);
   // In another style the change goes in `vol.<style>=`, so the song's own mix stays as it is.
   const remix = measured.style !== measured.home;
   const key = remix ? `vol.${measured.style}` : 'vol';

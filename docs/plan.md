@@ -615,6 +615,9 @@ ship in the package.
     flagged 73 of the 76 songs, so its flags said nothing.
   - A lead is judged wherever it has notes. `balance` skipped a lead under −45 LU as silent, so a lead turned
     down far enough gave "No flags"; none of 87 finished songs plays its lead under −43.
+  - A song must be heard (2027-01-02). `check` compared parts with each other and gated silence out of its loudness,
+    so a song silent for its first 11 s, or at −60 LU throughout, had "Nothing to fix", and `bake` saved it. None of the
+    radio's 77 songs, the games' seven or the library's six is flagged by the new checks.
   - A layer must add 2.5 LU to the base. EmberSwarm's first Ashen boss layer added 2.3 and its fight was heard
     as unchanged; the layers accepted by ear add 3 to 6.
 - **Late notes** (`npm run check:late`): starts its own server, plays, seeks, changes styles and
@@ -844,3 +847,13 @@ Full notes in [measured-instruments.md](measured-instruments.md).
 - Measure the hammer knock, or tune it by ear.
 - Electric piano: no free, commercially usable multisampled Rhodes found (jRhodes3 is CC BY-NC);
   `fm-rhodes` stays until a recording is available.
+
+## 19. One set of tools for both sides (2027-01-02)
+
+The radio matched its songs' loudness from a measured table, and its songs were built with shared tools for chords, voicings
+and drum grids. The games had neither. `bakeCue()` took a trim from 2026-12-13, but nothing filled it in; the rewrite of
+2026-12-26 removed it with its test, and the pull request did not say so. The song tools were kept out by a rule meant to
+keep the engine small, though they never reach a player. Now `bake` measures and matches every song itself, and
+`toneweft/compose` holds the song tools for both.
+
+A game that moves to this version must drop the `gainDb` values that evened its songs out, or they apply twice.

@@ -99,7 +99,8 @@ Nothing changes in your code. While you work, a song is played live by the synth
 the next reload. `bake` saves each song as audio files beside it, and `GameAudio` plays those as long as
 the song hasn't changed since. A shipped game then never downloads or runs the synth: its
 file is in your build (`live-song-….js`), but no player fetches it. To check a build, look for `'files'` in
-`audio.playing.source`.
+`audio.playing.source`. `bake` also brings every
+song to one volume, just under the sound effects, and refuses a silent one; played from its text, a song has its own.
 
 The sounds work the same way: made from their text while you work, which takes a few seconds as the page loads, and
 played from one audio file, `sounds.sfx.mp3`, once baked. If the game sets `reverbSeconds`, bake with the same number,
@@ -124,7 +125,7 @@ fails when a file was edited and not baked again. `bake` needs `vite` and Chrome
 | Option | Default | What it is |
 | --- | --- | --- |
 | `music`, `sfx` | | The songs' folder and the sounds' file. Leave out the one you don't use. |
-| `gainDb` | `{}` | Evens out songs, such as `{ boss: -3 }`. |
+| `gainDb` | `{}` | Makes a baked song louder or quieter than the rest on purpose, such as `{ boss: 2 }`. |
 | `crossfadeSeconds` | 0 | Fade between songs, for every change. |
 | `layer`, `fadeSeconds` | `'boss'`, 1.5 | The layer `setIntensity()` fades, and how long it takes. |
 | `duckDb` | -9 | How far ducking turns the music down. |

@@ -15,6 +15,8 @@ function measured(parts: Part[], style = 'studio'): MeasuredSong {
     home: 'studio',
     tracks: parts.map(([id, role, , more]) => ({ id, role, layer: more?.layer ?? 'base', vol: more?.vol ?? 0.5 })),
     sections: parts[0][2].map((_, i) => ({ from: i * 8 + 1, to: i * 8 + 8, start: i * 16 })),
+    mix: [-30, -30],
+    whole: -30,
     levels: parts.map(([, , loudness, more]) =>
       loudness.map((play) => ({ loud: play, play, peak: play + 12, low: more?.low ?? null, plays: play > -120 }))),
   };

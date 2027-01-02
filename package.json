@@ -24,6 +24,7 @@
     "tools/audition",
     "tools/browser",
     "tools/copies.mjs",
+    "tools/compose",
     "tools/check/analyze.ts",
     "starter.sfx",
     "library/pieces/*.song",
@@ -53,6 +54,7 @@
       "types": "./dist/game/index.d.ts",
       "import": "./dist/game.js"
     },
+    "./compose": "./tools/compose/index.mjs",
     "./starter.sfx": "./starter.sfx",
     "./library/*": "./library/*",
     "./tools/browser": "./tools/browser/cdp.mjs",

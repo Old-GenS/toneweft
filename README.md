@@ -255,7 +255,9 @@ intervals and bass, and `drumForMidi(38)` names the drum for a General MIDI numb
 
 `toneweft/tools/browser` exports `openEdge()` (a headless browser with audio muted; pass
 `{ proxy: true }` to open a page on the internet through the environment's proxy) and `sleep()`;
-`toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
+`toneweft/compose` exports the tools a script needs to write a song: chord symbols, voicings, drum grids, sections and the
+file itself. Drumline Radio's songs and a game's are built with the same ones
+([guide](skills/toneweft/references/composing.md)). `toneweft/tools/loudness` exports `gatedLoudness()` and `kWeighting()`, the BS.1770 meter.
 
 ### Cues
 

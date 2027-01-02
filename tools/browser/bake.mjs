@@ -126,7 +126,9 @@ const filesMatch = (folder) => `
   const cue = await bakeCue(parseSong(${JSON.stringify(seamTest)}).song);
   const song = await openSong(new OfflineAudioContext(2, 1, 44100), await downloadSong(${JSON.stringify(folder)}, 'seam test'));
   if (song.source !== 'files') return { error: 'played live' };
-  const level = song.output.gain.value;
+  // `bake` moves every song to one loudness; here only the files are judged, so that move is taken back out.
+  const { matchDb } = await (await fetch(${JSON.stringify(folder)} + 'seam test.baked.json')).json();
+  const level = song.output.gain.value / 10 ** (matchDb / 20);
   // Each bake draws its own reverb noise, so one quiet part can differ by a dB or two; the total can't.
   let partDb = 0, renderSum = 0, fileSum = 0, shift = 0;
   for (const part of ['intro', 'loop']) for (const layer of cue.layers) {
@@ -242,6 +244,37 @@ try {
     report('files', { check: 'files', pass, format, ...match, files, refusesTooBig, skipsUnchanged, checkExit, checkExitAfterEdit, ...(pass ? {} : { output: first.stderr }) });
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+
+  // A song written 20 dB quieter than another must play as loud as it in the game, and its file must be loud
+  // enough to hear in any player. A song that is silent is refused. Nobody types a volume in.
+  const volumes = mkdtempSync(resolve(root, 'tmp/bake-check-'));
+  try {
+    const at = (vol) => seamTest.replace(/^(track .*?)( vol=\S+)?$/gm, `$1 vol=${vol}`);
+    writeFileSync(join(volumes, 'loud.song'), at(0.9));
+    writeFileSync(join(volumes, 'faint.song'), at(0.09));
+    const format = spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).status === 0 ? 'mp3' : 'wav';
+    const bake = () => spawnSync(process.execPath, [resolve(root, 'bin/toneweft.mjs'), 'bake', volumes, '--format', format], { encoding: 'utf8' });
+    const first = bake();
+    const heard = await inPage(`
+      const { downloadSong, openSong } = await from('game/song-files.ts');
+      const out = {};
+      for (const name of ['loud', 'faint']) {
+        const song = await openSong(new OfflineAudioContext(2, 1, 44100), await downloadSong(${JSON.stringify(`${base}tmp/${basename(volumes)}/`)}, name));
+        const data = song.cue.loop.stems[song.layers[0]].getChannelData(0);
+        let sum = 0, peak = 0;
+        for (const x of data) { sum += x * x; peak = Math.max(peak, Math.abs(x)); }
+        out[name] = { played: 10 * Math.log10(sum / data.length) + 20 * Math.log10(song.output.gain.value), peak };
+      }
+      return out;`);
+    const apartDb = Math.abs(heard?.loud?.played - heard?.faint?.played);
+    writeFileSync(join(volumes, 'silent.song'), at(0));
+    const silent = bake();
+    const refusesSilence = silent.status === 1 && silent.stderr.includes('is silent');
+    const pass = first.status === 0 && apartDb < 1 && heard.faint.peak > 0.5 && refusesSilence;
+    report('volumes', { check: 'volumes', pass, apartDb: +apartDb.toFixed(2), faintFilePeak: +heard?.faint?.peak.toFixed(2), refusesSilence, ...(pass ? {} : { output: first.stderr + silent.stderr, error: heard?.error }) });
+  } finally {
+    rmSync(volumes, { recursive: true, force: true });
   }
 
   report('sfx', await inPage(sfx));

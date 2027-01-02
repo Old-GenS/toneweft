@@ -126,6 +126,8 @@ describe('toneweft check on one song', () => {
     return [{
       style: meta.style, home: meta.style, tracks,
       sections: [{ from: 1, to: bars.length, start: 0 }],
+      mix: [-30, -30],
+      whole: -30,
       levels: tracks.map((track) => {
         const level = at[track.id] ?? -30;
         return [{ loud: level, play: level, peak: level + 12, low: null, plays: track.notes.length > 0 }];

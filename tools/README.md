@@ -73,6 +73,16 @@ songs get too teaches people to skip the list.
 load) and every counted note. A deliberate level is explained in the song with
 `# balance-ok @<from>-<to> <track>: <reason>` (or `@<bar>` for one bar, or no `@` for the whole song).
 
+It also finds what a player can't hear: silence at the start, in the middle or at the end, a start far quieter than the
+song, and a song that is almost silent as a whole. A silence that is meant is explained with
+`# balance-ok @<from>-<to> song: <reason>`.
+
+## Writing a song with a script
+
+`compose/` is `toneweft/compose`: what song scripts share, for a music app and a game alike. It came from Drumline Radio's
+`tools/arranger` (2027-01-02). `score.mjs` is plumbing and holds no musical choices; `arranger.mjs` turns a melody and
+chords into a whole song. The guide is [composing.md](../skills/toneweft/references/composing.md).
+
 ## Sound effects
 
 ```bash

@@ -42,3 +42,13 @@ export function misfits(before, after) {
     return [{ name: row.name, isNew: false, why, note: [] }];
   });
 }
+
+/** What is wrong with a sound by itself. The quietest sound of the games and the starter file is at -38 dBFS. */
+export function flagsOf({ peakDb, spamPeakDb, length, loudnessDb }) {
+  return [
+    peakDb > -1 ? 'clip' : '',
+    spamPeakDb > -1 ? 'spam-clip' : '',
+    length > 3 ? 'long' : '',
+    loudnessDb < -50 ? 'silent' : '',
+  ].filter(Boolean);
+}
