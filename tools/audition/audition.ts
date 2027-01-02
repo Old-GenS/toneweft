@@ -9,7 +9,7 @@ import {
   secondsToTick,
 } from '../../src/index';
 import type { Song, StyleId } from '../../src/index';
-import { Sfx } from '../../src/game/sfx';
+import { Sfx } from '../../src/sfx/maker';
 import { parseSfx } from '../../src/sfx/parse';
 import type { SfxBank } from '../../src/sfx/parse';
 import { analyzeSong } from '../check/analyze';

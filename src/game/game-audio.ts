@@ -3,14 +3,14 @@
 // game names its files once and calls playMusic() and sfx(). See docs/games.md.
 import { Ducker, equalPowerFade, Fader } from './fader';
 import { Hints, suggest } from './hints';
-import { SfxPlayer } from './sfx-player';
-import type { SfxPlayOptions } from './sfx-player';
+import { SfxPlayer } from '../sfx/player';
+import type { SfxPlayOptions } from '../sfx/player';
 import { CUT_FADE } from './song';
 import type { GameSong } from './song';
 import { downloadSong, openSong } from './song-files';
 import type { SongFiles } from './song-files';
-import { loadSounds } from './sound-files';
-import type { GameSounds } from './sound-files';
+import { loadSounds } from '../sfx/sound-files';
+import type { GameSounds } from '../sfx/sound-files';
 
 export interface GameAudioOptions<Theme extends string = string> {
   /** Address of the folder with the songs, such as `music/`: `playMusic('boss')` plays `music/boss.song`. */

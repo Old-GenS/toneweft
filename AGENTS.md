@@ -314,7 +314,7 @@ command and that its example song parses.
   checks and hosts share them.
 - Songs stay text while a game is made and ship as audio files, made by `toneweft bake`, and so do sound
   effects: nothing is rendered on the player's device. `src/game/song-files.ts` plays the files
-  while their manifest's hash matches the `.song`, else the song itself; `src/game/sound-files.ts` does the same for a `.sfx` file. A change to the manifest needs a new
+  while their manifest's hash matches the `.song`, else the song itself; `src/sfx/sound-files.ts` does the same for a `.sfx` file. A change to the manifest needs a new
   `version`, and `readBakedManifest()` must refuse one it can't read.
 - A baked loop starts each pass exactly one loop length after the last, over the last pass's ringing tail
   (`src/game/baked-song.ts`). The bake uses `Engine`; do not give it a synth or mix of its own.

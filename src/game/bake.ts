@@ -7,8 +7,8 @@ import type { StyleId } from '../music/roles';
 import type { Song } from '../music/song';
 import type { SfxBank } from '../sfx/parse';
 import type { BakedCue, BakedPart } from './baked-song';
-import { RENDER_RATE, Sfx } from './sfx';
-import type { BakedSound } from './sound-files';
+import { RENDER_RATE, Sfx } from '../sfx/maker';
+import type { BakedSound } from '../sfx/sound-files';
 
 export interface BakeOptions {
   /** Defaults to the song's own style. */

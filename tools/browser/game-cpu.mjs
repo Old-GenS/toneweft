@@ -92,7 +92,7 @@ const inPage = (base, folder) => `(async () => { try {
     done?.();
   }
   // Memory for the sounds, and how long they took to render.
-  const { Sfx } = await import(${JSON.stringify(`${base}src/game/sfx.ts`)});
+  const { Sfx } = await import(${JSON.stringify(`${base}src/sfx/maker.ts`)});
   const { parseSfx } = await import(${JSON.stringify(`${base}src/sfx/parse.ts`)});
   const { bank } = parseSfx(await (await fetch(${JSON.stringify(`${folder}sounds.sfx`)})).text());
   const ctx = new OfflineAudioContext(1, 1, rate);

@@ -152,7 +152,7 @@ const filesMatch = (folder) => `
 
 // A rendered sound must be as loud as the one built live; only sounds with verb may ring on in the reverb.
 const sfx = `
-  const { Sfx } = await from('game/sfx.ts');
+  const { Sfx } = await from('sfx/maker.ts');
   const { parseSfx } = await from('sfx/parse.ts');
   const { bank } = parseSfx(${JSON.stringify(demoSfx)});
   const measure = async (sound, rendered, reverbSeconds) => {
@@ -178,8 +178,8 @@ const sfx = `
 
 /** The baked sounds beside the same ones made on the spot. */
 const soundsMatch = (address) => `
-  const { loadSounds } = await from('game/sound-files.ts');
-  const { liveSounds } = await from('game/live-sounds.ts');
+  const { loadSounds } = await from('sfx/sound-files.ts');
+  const { liveSounds } = await from('sfx/live-sounds.ts');
   const address = ${JSON.stringify(address)};
   const baked = await loadSounds(address, 1.6), live = await liveSounds(await (await fetch(address)).text(), 1.6);
   if (!('at' in baked.sounds[0])) return { error: 'made from the text' };
@@ -290,7 +290,7 @@ try {
     const checkExit = bake('--check').status;
     const result = await inPage(soundsMatch(`${base}tmp/${basename(sounds)}/game.sfx`));
     writeFileSync(join(sounds, 'game.sfx'), `${demoSfx}# edited\n`);
-    const edited = await inPage(`const { loadSounds } = await from('game/sound-files.ts');
+    const edited = await inPage(`const { loadSounds } = await from('sfx/sound-files.ts');
       return { live: !('at' in (await loadSounds(${JSON.stringify(`${base}tmp/${basename(sounds)}/game.sfx`)}, 1.6)).sounds[0]) };`);
     const pass = run.status === 0 && checkExit === 0 && bake('--check').status === 1 && result?.worstDb < 1 && result.match > 0.97 &&
       result.sameShape && result.otherReverbIsLive && edited?.live === true;

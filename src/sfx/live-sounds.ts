@@ -1,7 +1,7 @@
 // Makes a game's sounds from their `.sfx` text, for sounds that have not been baked. sound-files.ts imports it on
 // demand, so a shipped game never downloads the parser or the sound maker.
-import { parseSfx } from '../sfx/parse';
-import { RENDER_RATE, Sfx } from './sfx';
+import { parseSfx } from './parse';
+import { RENDER_RATE, Sfx } from './maker';
 import type { GameSounds } from './sound-files';
 
 /** Parses the text and renders every sound that has no mistake. */

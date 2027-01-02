@@ -49,7 +49,7 @@ describe('toneweft/game', () => {
     expect(modules).toContain('game/game-audio.ts');
     expect(modules.filter((id) => id.startsWith('audio/'))).toEqual([]);
     // Nor the parser and maker of the sound effects: a shipped game plays baked ones.
-    expect(modules.filter((id) => id.startsWith('sfx/') || id === 'game/sfx.ts')).toEqual([]);
+    expect(modules.filter((id) => ['sfx/parse.ts', 'sfx/maker.ts', 'sfx/live-sounds.ts'].includes(id))).toEqual([]);
   }, 30_000);
 
   it('touches the engine only in the file it loads on demand, and in the bake', () => {

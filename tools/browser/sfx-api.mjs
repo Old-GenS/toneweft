@@ -19,7 +19,7 @@ try {
   const setup = await b.ev(`(async () => {
     try {
       const { parseSfx } = await import(${JSON.stringify(base + 'src/sfx/parse.ts')});
-      const { Sfx } = await import(${JSON.stringify(base + 'src/game/sfx.ts')});
+      const { Sfx } = await import(${JSON.stringify(base + 'src/sfx/maker.ts')});
       const demoText = ${JSON.stringify(demo)};
 
       function bank(text) {

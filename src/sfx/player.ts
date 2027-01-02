@@ -1,8 +1,8 @@
 // Plays finished sounds: one buffer source per play, with the sound's own limit and variation. The buffers
 // come from the files `toneweft bake` made, or from `live-sounds.ts` while there are none. This is all that a
 // shipped game needs of the sound effects; `Sfx` (sfx.ts), which makes them, builds on it.
-import type { SfxSound, SfxType } from '../sfx/parse';
-import { Ducker } from './fader';
+import type { SfxSound, SfxType } from './parse';
+import { Ducker } from '../game/fader';
 
 /** What a player needs to know of a sound besides its audio. */
 export type PlayedSound = Pick<SfxSound, 'name' | 'type' | 'length' | 'vary' | 'voices' | 'gap'>;

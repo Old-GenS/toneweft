@@ -3,8 +3,8 @@
 // together. Until a sound is rendered it is built from oscillators as it plays, without reverb. A shipped game
 // plays baked files and never downloads this: only live-sounds.ts, on demand, and the bake import it.
 import { driveMakeup, driveNode } from '../drive';
-import type { Range, SfxBank, SfxLayer, SfxSound } from '../sfx/parse';
-import { SfxPlayer, TAIL } from './sfx-player';
+import type { Range, SfxBank, SfxLayer, SfxSound } from './parse';
+import { SfxPlayer, TAIL } from './player';
 
 export interface SfxOptions {
   destination: AudioNode;

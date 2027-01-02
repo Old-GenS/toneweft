@@ -1,9 +1,9 @@
 // Finds a game's sounds: the audio `npx toneweft bake` made, or, when there is none or the sounds changed
 // since, the `.sfx` text, made into audio on the player's device. The files are described in docs/games.md.
-import { textHash } from './text-hash';
-import type { SfxType } from '../sfx/parse';
-import type { PlayedSound } from './sfx-player';
-import { readText } from './song-files';
+import { textHash } from '../game/text-hash';
+import type { SfxType } from './parse';
+import type { PlayedSound } from './player';
+import { readText } from '../game/song-files';
 
 /** One sound in the baked audio: where it starts, how long it is, and the gain that brings back its own level. */
 export interface BakedSound extends PlayedSound {
