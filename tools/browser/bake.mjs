@@ -247,7 +247,7 @@ try {
   }
 
   // A song written 20 dB quieter than another must play as loud as it in the game, and its file must be loud
-  // enough to hear in any player. A song that is silent is refused. Nobody types a volume in.
+  // enough to hear in any player. A silent song is baked with a warning. Nobody types a volume in.
   const volumes = mkdtempSync(resolve(root, 'tmp/bake-check-'));
   try {
     const at = (vol) => seamTest.replace(/^(track .*?)( vol=\S+)?$/gm, `$1 vol=${vol}`);
@@ -270,9 +270,9 @@ try {
     const apartDb = Math.abs(heard?.loud?.played - heard?.faint?.played);
     writeFileSync(join(volumes, 'silent.song'), at(0));
     const silent = bake();
-    const refusesSilence = silent.status === 1 && silent.stderr.includes('is silent');
-    const pass = first.status === 0 && apartDb < 1 && heard.faint.peak > 0.5 && refusesSilence;
-    report('volumes', { check: 'volumes', pass, apartDb: +apartDb.toFixed(2), faintFilePeak: +heard?.faint?.peak.toFixed(2), refusesSilence, ...(pass ? {} : { output: first.stderr + silent.stderr, error: heard?.error }) });
+    const warnsSilence = silent.status === 0 && silent.stderr.includes('is silent');
+    const pass = first.status === 0 && apartDb < 1 && heard.faint.peak > 0.5 && warnsSilence;
+    report('volumes', { check: 'volumes', pass, apartDb: +apartDb.toFixed(2), faintFilePeak: +heard?.faint?.peak.toFixed(2), warnsSilence, ...(pass ? {} : { output: first.stderr + silent.stderr, error: heard?.error }) });
   } finally {
     rmSync(volumes, { recursive: true, force: true });
   }

@@ -26,7 +26,7 @@ try {
 } catch (error) {
   fail(error.message, 2);
 }
-const { format, bitrate, maxMb, reverb, style, mono } = options;
+const { format, bitrate, maxMb, reverb, style, mono, loudness } = options;
 const out = options.out ?? (statSync(options.target).isDirectory() ? options.target : dirname(options.target));
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
@@ -34,12 +34,6 @@ const { version } = JSON.parse(readFileSync(new URL('../../package.json', import
 const TIMEOUT = Number(process.env.BAKE_TIMEOUT) || 600;
 /** 16-bit files clip above full scale, and an MP3 can overshoot its source a little. */
 const MAX_PEAK = 0.89;
-/**
- * How loud every song plays in a game, in LUFS, before `GameAudio`'s music bus. Every song is measured and
- * brought here, as `song-levels` does for a music app, so nobody sets volumes by hand. It is the level the
- * mixes of EmberSwarm's songs were accepted at, just under the sound effects (a mono file counted from both speakers).
- */
-const LOUDNESS = -31;
 
 const work = songs.map((song) => {
   const text = readFileSync(song, 'utf8');
@@ -80,6 +74,7 @@ function bakeInPage(page, base, text) {
     const memory = mb(${mono ? 1 : 2});
     if (memory > ${maxMb}) return { error: 'would take ' + memory.toFixed(0) + ' MB of memory in the game, over the limit of ${maxMb} MB. '
       + 'Loop fewer bars (its loop: header)' + (${!mono} ? ', or bake with --mono for ' + mb(1).toFixed(0) + ' MB' : '') + '. --max-mb raises the limit.' };
+    const warnings = [];
     const cue = await bakeCue(parsed.song, ${JSON.stringify({ mono, ...(style ? { style } : {}) })});
     const parts = Object.entries({ intro: cue.intro, loop: cue.loop }).filter(([, part]) => part);
     let peak = 0;
@@ -105,14 +100,15 @@ function bakeInPage(page, base, text) {
     const power = new Float32Array(weighed.length);
     for (let c = 0; c < weighed.numberOfChannels; c += 1) weighed.getChannelData(c).forEach((x, i) => { power[i] += x * x; });
     const lufs = gatedLoudness(power.map((x) => Math.sqrt(x * (weighed.numberOfChannels === 1 ? 2 : 1))), 0, power.length, weigh.sampleRate);
-    if (!(lufs > -70)) return { error: 'its loop is silent, so there is nothing to bake. \`toneweft check\` on the song says where' };
+    const silent = !(lufs > -70);
+    if (silent) warnings.push('its loop is silent: a player will hear nothing. \`toneweft check\` on the song says where.');
     window.__toWav = (name, layer, gain) => {
       const stem = cue[name].stems[layer];
       const channels = Array.from({ length: stem.numberOfChannels }, (_, c) => stem.getChannelData(c).map((x) => x * gain));
       window.__wav = new Uint8Array(encodeWav(channels, stem.sampleRate));
       return window.__wav.length;
     };
-    return { song: textHash(text), preroll: cue.preroll, layers: cue.layers, peak, memory, lufs,
+    return { song: textHash(text), preroll: cue.preroll, layers: cue.layers, peak, memory, lufs: silent ? null : lufs, warnings,
       parts: parts.map(([name, { seconds }]) => ({ name, seconds })) };
   } catch (error) { return { error: String(error && error.stack || error) }; } })()`);
 }
@@ -188,8 +184,9 @@ async function bakeSong(page, base, { song, id, text, hash }) {
 
   // The files are saved as loud as they can be, so they sound right in any player and a quiet song loses nothing to
   // MP3. The manifest's level turns them to the game's loudness.
-  const gain = MAX_PEAK / cue.peak;
-  const matchDb = LOUDNESS - cue.lufs;
+  const gain = cue.peak > 0 ? MAX_PEAK / cue.peak : 1;
+  const matchDb = cue.lufs === null ? 0 : loudness - cue.lufs;
+  for (const warning of cue.warnings) console.warn(`${basename(song)}: warning: ${warning}`);
   const before = manifestFiles(readManifest(out, id));
   const manifest = {
     format: 'toneweft-cue', version: 1, song: cue.song, preroll: cue.preroll, level: 10 ** (matchDb / 20) / gain, matchDb: +matchDb.toFixed(2),

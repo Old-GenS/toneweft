@@ -212,7 +212,7 @@ try {
       if (wrong.length > 0) console.log('Put the old sound back, or rework the new one to its length and weight.');
       if (changed.length > 1) console.log(`${changed.length} sounds changed at once: change one, play it in the game, and let the owner hear it there before the next.`);
     }
-    process.exitCode = wrong.length > 0 || rows.some((row) => /clip|silent/.test(row.flags)) ? 1 : 0;
+    process.exitCode = wrong.length > 0 || rows.some((row) => row.flags.includes('clip')) ? 1 : 0;
   }
 } catch (error) {
   console.error('sfx failed:', error);

@@ -105,7 +105,7 @@ describe('toneweft check on cues', () => {
     const result = runCheck(dir, { limits: { loopSeconds: 10 } });
     expect(result.code).toBe(0);
     expect(result.output).toContain('  cue: no intro · loop 16 s · no ending');
-    expect(result.output).toContain('  warning: loop is 16 s, over 10 s');
+    expect(result.output).toContain('  note: loop is 16 s, over 10 s');
   });
 
   it('prints no cue line for a song without a loop header', () => {

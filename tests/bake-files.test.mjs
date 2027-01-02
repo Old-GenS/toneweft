@@ -14,7 +14,7 @@ const manifest = (change = {}) => ({
 describe('toneweft bake options', () => {
   it('bakes to 96 kbps stereo MP3s beside the songs by default', () => {
     expect(parseBakeArgs(['music'])).toEqual({
-      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, maxMb: 50, reverb: 2.8, style: null, mono: false, force: false, check: false,
+      target: resolve('music'), out: null, format: 'mp3', bitrate: 96, maxMb: 50, loudness: -31, reverb: 2.8, style: null, mono: false, force: false, check: false,
     });
   });
 

@@ -103,9 +103,8 @@ written to fit on top of every bar of the loop.
 
 - The loop region is whole bars, written as a `loop: <from>-<to>` header. A pickup bar (bar 0) is
   never part of a loop.
-- Keep it short: a 30–60 s loop is normal for a game, and `check` warns past 60 s, an intro or
-  ending past 15 s, or a song past 90 s. For a game, keep the loop to a minute or less: each
-  layer takes about 21 MB of the player's memory a minute, and `npx toneweft bake` refuses a song over 50 MB.
+- Make the loop as long as the music needs. Each layer takes about 21 MB of the player's memory a minute, which `bake`
+  prints, so a very long one is worth a look on a phone.
 - Make the last bar of the loop lead into its first: a turnaround chord, a drum fill, a melodic
   pickup into the downbeat.
 - Notes that start before the loop end ring out across the seam; they are not cut. A long reverb
